@@ -34,8 +34,10 @@ cargo test            73 项：72 passed / 1 ignored
 pnpm run typecheck    0 error
 pnpm run build        328.47 kB / CSS 72.42 kB
 pnpm run check:all    0 FAIL（1 既有 PORT-001 WARN；3 条 baseline_caps 封顶内 DEBT）
-行数预算              match_state.rs 956/960 · match_service.rs 535/650 ·
-                      match_snapshot.rs 311/650 · manager.rs 680（封顶 910）
+行数预算              match_state.rs 956/960 · match_service.rs 583/650 ·
+                      match_snapshot.rs 311/650 · calibration.rs 66/650 ·
+                      manager.rs 680（封顶 910）· lib.rs 357/650
+                      （均按 arch_guard 的换行计数口径）
 ```
 
 新增回归测试：`services/match_snapshot` 的 `just_changed` 一次性标记、基本地/产费文本解析；
@@ -46,6 +48,13 @@ pnpm run check:all    0 FAIL（1 既有 PORT-001 WARN；3 条 baseline_caps 封�
 
 1. **胶囊开关位置**：裁决写 `app_settings.match_preferences.openManaCapsule`；实际落在已有的 `AppPreferences.openManaCapsule`（`app_settings.app_preferences`）——复用已存在的跨窗口 `app:preferences_changed` 同步与设置命令，避免为单个布尔再开一套 setting/命令；语义与默认值不变。
 2. **打开目录**：`tauri-plugin-shell` 的 `open` 被上游标记 deprecated；为不新增 `tauri-plugin-opener` 权限面，保留并局部 `#[allow(deprecated)]`，仅用于打开数据/日志目录。
+
+> Neon 2026-12-08 代码审查（`653cb40`）：**Go（0 × P1 / 0 × P2 / 1 × P3 文档勘误）**；
+> 两处实现微调均已同意；P3 行数口径已在本报告修正。
+>
+> **Phase 4 前置约束**：`match_state.rs` 当前 **956/960**（仅余 4 行），Phase 4 的
+> 17Lands 评分 / `threat_eval.rs` / 诡计评估等新逻辑必须落在独立引擎/服务模块，
+> 禁止再向 `match_state.rs` 追加行数；必要时先拆分既有子模块。
 
 ## 5. 待用户实机复测清单（3c 版）
 

@@ -77,3 +77,4 @@ python tools\arch_guard.py .
 - Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行（见 `reviews/phase3/review-round-1.md`）。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - `arch_guard` 现存 0 FAIL；3 条 `SIZE-002`（Rust 大文件）在 `baseline_caps` 封顶内，只降不增。
+- **Phase 4 前置约束**：`engine/match_state.rs` 已到 956/960，新逻辑（17Lands 评分、`threat_eval`、诡计评估）必须落在独立模块，禁止再向该文件追加行数。

@@ -34,3 +34,13 @@
 - 结论：Q1 选 A（× = 最小化托盘；退出仅托盘/顶栏按钮）；Q2–Q6 全部批准（无延后）；
   确认 3c-1/3c-2/3c-4 零偏离；批准实施 3c-3。
 - 说明：网页中继回传的原文首行 HTML 转义保留原样，以 SHA-256 为准。
+
+### 交换 3 回程（2026-12-08T03:1x+08:00，网页中继）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-3c-code-review.md` | `DE1218ADC6346CB7976BB10969F1AF1C7242071A8288BA16D0BA4BA223466E0A` |
+
+- 结论：**Go**（0 × P1 / 0 × P2 / 1 × P3 文档勘误）——准予实机 8 项复测，通过后打 `phase3c` tag 并启动 Phase 4。
+- P3-1：`phase3c-implementation-report.md` §3 的 `match_service.rs 535/650` 应为 `583/650`（arch_guard 计数口径），本轮已顺手修正。
+- Phase 4 预提醒：`match_state.rs` 956/960，新逻辑必须放独立模块，不得再追加行数。
