@@ -31,7 +31,7 @@
 
 | 路径 | 职责摘要 |
 |---|---|
-| `src/lib.rs`, `src/main.rs`, `app.manifest` | Tauri v2 双窗口初始化、Per-Monitor DPI v2、`Alt+L` 全局热键（250ms 防抖）、17 个 IPC 命令注册 |
+| `src/lib.rs`, `src/main.rs`, `app.manifest` | Tauri v2 双窗口初始化、Per-Monitor DPI v2、`Alt+L` 全局热键（250ms 防抖）、单实例守卫（重复启动拉起已有 dashboard 而非抢 WebView2 目录）、关主窗口即 `exit(0)` 释放 overlay/WebView2、17 个 IPC 命令注册 |
 | `src/state.rs`, `src/commands/{mod,overlay,sync,system,settings}.rs` | 全局 `AppState`（paths/db/sync/overlay/inference）+ 按领域拆分的 IPC 命令层（17 条命令与拆分前逐字节一致） |
 | `src/config.rs` | 应用目录解析（`mtga_tracker.sqlite`、`cache/images/{crop,zhs,en,back}`、`logs/`）、Steam VDF 与 MTGA 安装/BepInEx/Player.log 健康检查 |
 | `src/models.rs`, `src/error.rs`, `src/traits.rs` | `AppError`、卡牌/对局/轮抓/悬浮窗/偏好 IPC 结构体、`OverlayPlatform`/`CardDataProvider`/`InferenceProvider` Trait |
@@ -135,6 +135,8 @@ git status
 > **架构审查**：`python tools\arch_guard.py .` 读取 `tools/arch_rules.json` 的声明式规则（文件存在性 / 单文件行数 / 禁止模式 / 模块依赖边界 / JSON 配置断言），并自动加载 `tools/rules/*.py` 插件（契约见 `tools/rules/README.md`）。
 > **提交门禁**：每个 Phase 提交前必须跑通；除已登记在 `baseline` / `baseline_caps` 的既有欠账外不允许 FAIL，**严禁新增违规或突破既有行数封顶**。加 `--strict` 时 P3 警告也算失败。
 > **当前状态（Step 2 整改后）**：`0 FAIL / 1 WARN / 3 DEBT`。唯一 WARN 是 `PORT-001`（`tauri.conf.json` 的 `pnpm.cmd`，Windows 下暂留）；3 条 DEBT 是 `SIZE-002` 的三个 Rust 大文件，均在 `baseline_caps` 封顶内，只降不增。`FILE-001`、`SEC-003`、`ARCH-002`、`SIZE-001` 已全部转绿。
+
+> **启动报错排查**：若启动报 `WebView2 error 0x800700AA（请求的资源在使用中）`，说明同 identifier 的另一个实例仍占着 `%LOCALAPPDATA%\com.mtgacoach.tracker\EBWebView`。现已接入 `tauri-plugin-single-instance`（二次启动改为聚焦已有 dashboard）与「关主窗口即 `exit(0)`」；若仍撞上，先在任务管理器结束残留的 `mtga-tracker.exe`（其 WebView2 子进程会随之退出）再启动。注意别误杀 `SearchHost.exe` / `GameViewer.exe` 名下的 `msedgewebview2.exe`，那是系统搜索和其他应用的。
 
 ---
 
