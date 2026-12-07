@@ -27,6 +27,14 @@ $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 cargo test -- --nocapture       # Rust 全量测试
 ```
 
+> **排障**：若构建报 `Cannot create temporary file in ...\Temp: Permission denied` 并伴随 `0xc0000409`，
+> 说明当前终端对系统临时目录无写权限（常见于受限令牌/沙箱）。把 `TMP`/`TEMP` 指到项目内可写目录后重试：
+>
+> ```powershell
+> New-Item -ItemType Directory -Force _scratch\tmp | Out-Null
+> $env:TMP = (Resolve-Path _scratch\tmp).Path; $env:TEMP = $env:TMP
+> ```
+
 ## 文档
 
 - [HANDOFF.md](HANDOFF.md) —— 进度、模块索引、Phase 3 施工记录与下一步
