@@ -20,7 +20,7 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— Tauri v2
 | `_scratch/` | 一次性脚本与草稿 | 能，每周清空 |
 | `_inbox/` | 未归位散文件 | 归位前不删 |
 | `_junk/` | 确定无用 | 能 |
-| `tools/` | `check_layout.py` 收尾体检 | 不能 |
+| `tools/` | `check_layout.py` 目录体检 + `arch_guard.py` 架构审查（规则 `arch_rules.json`、插件 `rules/`） | 不能 |
 
 ## 硬规则（红线）
 
@@ -54,15 +54,19 @@ cargo test -- --nocapture
 | 三层建库、中文源、卡图缓存 | `src-tauri/src/sync/` |
 | Win32 穿透、DPI、热区 | `src-tauri/src/overlay/` |
 | SQLite 表结构与迁移 | `src-tauri/src/db/` |
+| 架构红线 / 文件行数封顶 | `tools/arch_rules.json`（插件放 `tools/rules/`） |
 | 阶段审查与放行 | `reviews/` |
 
 ## 收尾（闭环，别只跑前半截）
 
 ```powershell
 python tools\check_layout.py . --fix --yes
+python tools\arch_guard.py .
 ```
 
-白名单外的根目录散文件会被收进 `_inbox/`，逐个归位后重跑确认清空。
+- 白名单外的根目录散文件会被收进 `_inbox/`，逐个归位后重跑确认清空。
+- `arch_guard` 是架构与文件管理的程序化审查（`tools/arch_rules.json` 声明式规则 + `tools/rules/*.py` 插件，契约见 `tools/rules/README.md`）。**每个 Phase 提交前必须跑通**：除已登记在 `baseline` / `baseline_caps` 里的既有欠账外，不允许出现 FAIL；**严禁新增违规，也严禁突破既有行数封顶**（封顶只降不增）。
+- 一条命令跑全量：`pnpm run check:all`（typecheck + `check_layout` + `arch_guard`）。
 
 ## 已知欠账
 
@@ -71,3 +75,4 @@ python tools\check_layout.py . --fix --yes
 - Phase 3b 未做：`overlay:match_update` IPC、`matchStore` 真数据模式、完赛摘要写入 `matches` 表。
 - Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行（见 `reviews/phase3/review-round-1.md`）。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
+- `arch_guard` 现存 2 条 FAIL，是 Step 2 的整改目标（不在本文件登记为长期欠账）：`FILE-001-root-tsconfig`、`SEC-003-tauri-prod-security-config`。Step 2 完成后必须转绿。

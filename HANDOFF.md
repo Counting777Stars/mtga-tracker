@@ -120,12 +120,17 @@ cd src-tauri
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 cargo check; if ($LASTEXITCODE -eq 0) { cargo test -- --nocapture }
 
-# 4. 收尾体检
+# 4. 收尾体检（Phase 提交前必须跑通）
 python tools\check_layout.py . --fix --yes
+python tools\arch_guard.py .
 git status
 ```
 
 > Python 侧红线（`python -m unittest discover -s tests`）属于旧仓库 `MTGA-Coach`，本项目不再包含。
+
+> **架构审查**：`python tools\arch_guard.py .` 读取 `tools/arch_rules.json` 的声明式规则（文件存在性 / 单文件行数 / 禁止模式 / 模块依赖边界 / JSON 配置断言），并自动加载 `tools/rules/*.py` 插件（契约见 `tools/rules/README.md`）。
+> **提交门禁**：每个 Phase 提交前必须跑通；除已登记在 `baseline` / `baseline_caps` 的既有欠账外不允许 FAIL，**严禁新增违规或突破既有行数封顶**。加 `--strict` 时 P3 警告也算失败。
+> **当前状态（Step 1 落地后）**：`2 FAIL / 1 WARN / 5 DEBT`，其中 2 条 FAIL（`FILE-001-root-tsconfig`、`SEC-003-tauri-prod-security-config`）是 Step 2 的整改目标，Step 2 完成后必须转绿。
 
 ---
 

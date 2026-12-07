@@ -7,6 +7,8 @@
     "dev": "vite --config config/vite.config.ts",
     "build": "tsc -p config/tsconfig.json --noEmit && vite build --config config/vite.config.ts",
     "typecheck": "tsc -p config/tsconfig.json --noEmit",
+    "check:arch": "python tools/arch_guard.py .",
+    "check:all": "pnpm run typecheck && python tools/check_layout.py . && python tools/arch_guard.py .",
     "tauri": "tauri"
   },
   "dependencies": {

@@ -1,0 +1,208 @@
+{
+  "$schema_note": "MTGA Tracker 声明式架构与文件管理审查规则清单（配合 tools/arch_guard.py 使用）。增删改规则只需编辑本文件，历史欠账通过 baseline / baseline_caps 管理实现只降不增。",
+  "ignore_dirs": [
+    ".git",
+    "node_modules",
+    "target",
+    "dist",
+    "build",
+    "__pycache__",
+    "out",
+    "_scratch"
+  ],
+  "rules": [
+    {
+      "id": "FILE-001-root-tsconfig",
+      "phase": "all",
+      "severity": "P2",
+      "enabled": true,
+      "type": "file_exists",
+      "required_files": [
+        "tsconfig.json",
+        "docs/mtga_tracker_spec.md",
+        "AGENTS.md"
+      ],
+      "message": "根目录缺少工具链或规范契约文件（如 tsconfig.json 缺失会导致 IDE 别名失效与裸 tsc 漏检）",
+      "hint": "在根目录放置转发 tsconfig.json（{\"extends\": \"./config/tsconfig.json\"}）并加入 layout.json 白名单。"
+    },
+    {
+      "id": "SIZE-001-tsx-max-lines",
+      "phase": "all",
+      "severity": "P2",
+      "enabled": true,
+      "type": "max_lines",
+      "paths": ["src/**/*.tsx"],
+      "exclude": ["src/mock/**"],
+      "max_lines": 500,
+      "baseline_caps": {
+        "src/windows/DashboardApp.tsx": 950
+      },
+      "hint": "单 TSX 文件超过 500 行应按页面/子组件拆分至 src/pages/ 或 src/components/。"
+    },
+    {
+      "id": "SIZE-002-rust-max-lines",
+      "phase": "all",
+      "severity": "P3",
+      "enabled": true,
+      "type": "max_lines",
+      "paths": ["src-tauri/src/**/*.rs"],
+      "max_lines": 650,
+      "baseline_caps": {
+        "src-tauri/src/engine/match_state.rs": 960,
+        "src-tauri/src/overlay/manager.rs": 910,
+        "src-tauri/src/sync/mtga_db.rs": 720
+      },
+      "hint": "单 Rust 文件接近千行时应按职责拆分为子模块，防止形成上帝文件。"
+    },
+    {
+      "id": "ARCH-001-engine-pure-logic",
+      "phase": "all",
+      "severity": "P1",
+      "enabled": true,
+      "type": "import_boundary",
+      "paths": ["src-tauri/src/engine/**/*.rs"],
+      "forbid_imports": [
+        "\\buse\\s+tauri\\b",
+        "\\buse\\s+crate::overlay\\b"
+      ],
+      "message": "engine/ 游戏状态与算法层禁止反向依赖 tauri:: 或 crate::overlay::",
+      "hint": "保持 engine/ 为纯逻辑层以便离线单测，Tauri 事件派发放在上层 service/commands 中。"
+    },
+    {
+      "id": "ARCH-002-overlay-no-business-commands",
+      "phase": "all",
+      "severity": "P2",
+      "enabled": true,
+      "type": "import_boundary",
+      "paths": ["src-tauri/src/overlay/**/*.rs"],
+      "exclude": [],
+      "forbid_imports": [
+        "\\buse\\s+crate::sync::",
+        "\\buse\\s+crate::db::repo\\b"
+      ],
+      "baseline": [
+        "src-tauri/src/overlay/commands.rs"
+      ],
+      "message": "overlay/ 模块只负责窗口穿透/DPI/热区，不应耦合 sync/ 或 db::repo 业务命令",
+      "hint": "将 AppState 抽至 src-tauri/src/state.rs，IPC 命令按领域拆分至 src-tauri/src/commands/。"
+    },
+    {
+      "id": "ARCH-003-card-components-no-windows",
+      "phase": "all",
+      "severity": "P2",
+      "enabled": true,
+      "type": "import_boundary",
+      "paths": ["src/components/card/**/*.{ts,tsx}"],
+      "forbid_imports": [
+        "from\\s+[\"'](@/|\\.\\./\\.\\./)windows/"
+      ],
+      "message": "基础卡牌组件 src/components/card/ 禁止反向依赖 src/windows/",
+      "hint": "通过 props 或 Zustand store 通信，保持基础 UI 组件可复用。"
+    },
+    {
+      "id": "I18N-001-card-lang-isolation",
+      "phase": "all",
+      "severity": "P1",
+      "enabled": true,
+      "type": "forbid_pattern",
+      "paths": ["src/**/*.{ts,tsx}"],
+      "pattern": "getDisplayFrontName\\([^\\n]*i18n\\.language",
+      "message": "界面语言（i18n.language）禁止直接传入 getDisplayFrontName，卡名必须由 preferredArtLang 控制",
+      "hint": "从 useSettingsStore 读取 preferredArtLang（'zh' | 'en'）传入 getDisplayFrontName。"
+    },
+    {
+      "id": "SEC-001-wotc-no-memory-or-input-injection",
+      "phase": "all",
+      "severity": "P1",
+      "enabled": true,
+      "type": "forbid_pattern",
+      "paths": ["src-tauri/src/**/*.rs"],
+      "pattern": "\\b(ReadProcessMemory|WriteProcessMemory|SendInput|mouse_event|keybd_event)\\b",
+      "message": "触发 WotC 合规红线：严禁读写游戏内存或模拟输入操作",
+      "hint": "仅允许被动尾追 Player.log 与 ?mode=ro 只读读取 .mtga 静态库。"
+    },
+    {
+      "id": "SEC-002-fixture-no-raw-wotc-account-id",
+      "phase": "all",
+      "severity": "P1",
+      "enabled": true,
+      "type": "forbid_pattern",
+      "paths": ["src-tauri/tests/fixtures/**"],
+      "pattern": "Match to (?!REDACTED_USER_ID)[A-Z0-9]{20,}:",
+      "message": "测试日志 Fixture 中疑似残留未脱敏的真实 WotC 账号 ID",
+      "hint": "请将真实账号 ID 替换为 REDACTED_USER_ID 后再提交。"
+    },
+    {
+      "id": "SEC-003-tauri-prod-security-config",
+      "phase": "all",
+      "severity": "P2",
+      "enabled": true,
+      "type": "json_assert",
+      "file": "src-tauri/tauri.conf.json",
+      "assertions": [
+        {
+          "path": "app.withGlobalTauri",
+          "op": "equals",
+          "value": false,
+          "message": "app.withGlobalTauri 必须保持 false"
+        },
+        {
+          "path": "app.security.assetProtocol.enable",
+          "op": "equals",
+          "value": true,
+          "message": "必须开启 assetProtocol 以通过 convertFileSrc 加载本地卡图"
+        },
+        {
+          "path": "app.security.csp",
+          "op": "not_contains",
+          "value": "localhost:1420",
+          "message": "正式 CSP 不应硬编码明文开发端口 localhost:1420（应交由 devCsp 处理）"
+        }
+      ],
+      "hint": "检查 src-tauri/tauri.conf.json 的 app.security 配置，将开发端口移至 devCsp 或依赖 Tauri 自动注入。"
+    },
+    {
+      "id": "SEC-004-overlay-capability-least-privilege",
+      "phase": "all",
+      "severity": "P1",
+      "enabled": true,
+      "type": "json_assert",
+      "file": "src-tauri/capabilities/overlay.json",
+      "assertions": [
+        {
+          "path": "permissions",
+          "op": "not_contains",
+          "value": "shell:allow-open",
+          "message": "overlay 窗口遵循最小权限原则，禁止授予 shell:allow-open"
+        }
+      ],
+      "hint": "仅在 dashboard 窗口的 capabilities/default.json 中按域名白名单授予 shell:allow-open。"
+    },
+    {
+      "id": "RUST-001-no-unwrap-in-parser-or-engine",
+      "phase": "all",
+      "severity": "P2",
+      "enabled": true,
+      "type": "forbid_pattern",
+      "paths": [
+        "src-tauri/src/log_parser/**/*.rs",
+        "src-tauri/src/engine/**/*.rs"
+      ],
+      "skip_rust_tests": true,
+      "pattern": "\\.unwrap\\s*\\(",
+      "message": "外部日志解析与状态机非测试代码中禁止使用裸 .unwrap()，防止畸形日志导致 panic",
+      "hint": "改用 ?、unwrap_or_default() 或 if let 安全退化。"
+    },
+    {
+      "id": "PORT-001-no-win-cmd-hardcode-in-tauri-conf",
+      "phase": "all",
+      "severity": "P3",
+      "enabled": true,
+      "type": "forbid_pattern",
+      "paths": ["src-tauri/tauri.conf.json"],
+      "pattern": "pnpm\\.cmd",
+      "message": "tauri.conf.json 硬编码了 Windows 专属的 pnpm.cmd，不利于 CI 与跨平台扩展",
+      "hint": "优先验证改为 pnpm dev / pnpm build 或在 CI/跨平台阶段移除 .cmd 后缀。"
+    }
+  ]
+}
