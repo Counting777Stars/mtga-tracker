@@ -1,0 +1,16 @@
+﻿# Phase 3c 文件交换留痕（lead <-> neon）
+
+> 通道：`agy` CLI 非交互模式（`--model gemini-4-neon-high`，即 Gemini 4 Neon，官方 CLI；不涉及桌面鼠标/键盘控制）
+> 协议：lead 写 `outbox/`，Neon 读并写 `inbox/`；每份文件记录 SHA-256 与时间，全部入库 git。
+
+## 交换 1（2026-12-08T02:4x+08:00）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-08-lead-kickoff.md` | `775CF959F8DB02B51D129742AB220C002815055A2BC123B20D014B8761145BF6` |
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-reply.md` | `1A68AE6E4F63B2484E984E50A5D1D7F3CA73A344E1BA290B984C4C223F6B74AD` |
+| 运行记录 | `reviews/phase3/exchange/agy-run-2026-12-08.md` | `9E94BF2F7A7D180F4F357C4F68D5318B1C5D92CFF2CE78E2BFD574B338E486CC` |
+
+- 去程内容：`reviews/phase3/phase3c-kickoff.md`（3c 启动回执 + outside_library A/B/C 待裁决 + 请求可导出回复文件）
+- 回程内容：Neon 裁决 **A（现在补 `outside_library`）**，确认 6 字段快照清单，要求 `effective_remaining` 抽共享折算函数，批准进入 3c-1 实现
+- 处理：3c-1 已按裁决 A 实现（`completed.rs` +1 字段、`build_completed_summary` +1 行、`build_match_record` 复用 `resolve_remaining`），并加异画折算回归断言
