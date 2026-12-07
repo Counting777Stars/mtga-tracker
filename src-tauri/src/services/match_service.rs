@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use tauri::{AppHandle, Emitter};
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::db::{repo, Database};
 use crate::engine::{CompletedMatch, MatchEngine, MatchState};
@@ -230,69 +230,84 @@ impl MatchService {
     }
 
     fn persist(&self, completed: &CompletedMatch, started: Option<Instant>) {
-        let Some(match_id) = completed.match_id.clone() else {
-            warn!("completed match without a room matchId; skipping matches upsert");
-            return;
-        };
-        let state = self
-            .last_state
-            .lock()
-            .ok()
-            .and_then(|guard| guard.clone())
-            .unwrap_or_default();
-
-        let deck_ids: Vec<i64> = state
-            .my_initial_deck
-            .keys()
-            .map(|id| i64::from(*id))
-            .collect();
-        let deck_rows = repo::get_cards_batch(&self.db, &deck_ids).unwrap_or_default();
-        let opp_ids: Vec<i64> = state
-            .opponent_played_cards
-            .iter()
-            .map(|played| i64::from(played.grp_id))
-            .collect();
-        let opp_rows = repo::get_cards_batch(&self.db, &opp_ids).unwrap_or_default();
-
-        let deck_json = serde_json::json!({
-            "initial": state.my_initial_deck,
-            "remaining": state.remaining_deck(),
-            "sideboard": state.my_sideboard,
-            "commander": state.my_commander_grp_ids,
-        })
-        .to_string();
-        let opp_cards_json =
-            serde_json::to_string(&state.opponent_played_cards).unwrap_or_else(|_| "[]".to_string());
-
-        let record = repo::MatchRecord {
-            match_id,
-            event_name: completed.event_name.clone(),
-            format_category: completed.format_category.clone(),
-            format_label: completed.format_key.clone(),
-            set_code: (!completed.set_code.is_empty()).then(|| completed.set_code.clone()),
-            deck_colors: colors_of(&deck_rows, &deck_ids),
-            opp_name: (!completed.opponent_name.is_empty()).then(|| completed.opponent_name.clone()),
-            opp_colors: colors_of(&opp_rows, &opp_ids),
-            result: completed.result.clone(),
-            on_play: completed.on_play,
-            turns: completed.turns,
-            duration_sec: started
-                .map(|start| start.elapsed().as_secs().min(i32::MAX as u64) as i32)
-                .unwrap_or(0),
-            deck_json,
-            opp_cards_json,
-            played_at: Utc::now().timestamp(),
-        };
-        if let Err(err) = repo::upsert_match(&self.db, &record) {
-            warn!(error = %err.message, "matches upsert failed");
+        match build_match_record(&self.db, completed, started) {
+            Some(record) => {
+                if let Err(err) = repo::upsert_match(&self.db, &record) {
+                    warn!(error = %err.message, "matches upsert failed");
+                }
+            }
+            None => warn!("completed match without a room matchId; skipping matches upsert"),
         }
     }
+}
+
+/// Builds the `matches` row from the completion-time snapshot.
+///
+/// The engine clears `opponent_*` / `my_outside_library` / zones via `begin_new_game()` right after
+/// emitting a completion, so reading live state here would persist an empty match (Phase 3b F1).
+pub fn build_match_record(
+    db: &Database,
+    completed: &CompletedMatch,
+    started: Option<Instant>,
+) -> Option<repo::MatchRecord> {
+    let match_id = completed.match_id.clone()?;
+
+    let deck_ids: Vec<i64> = completed
+        .initial_deck
+        .keys()
+        .map(|id| i64::from(*id))
+        .collect();
+    let deck_rows = repo::get_cards_batch(db, &deck_ids).unwrap_or_default();
+    let opp_ids: Vec<i64> = completed
+        .opponent_played_cards
+        .iter()
+        .map(|played| i64::from(played.grp_id))
+        .collect();
+    let opp_rows = repo::get_cards_batch(db, &opp_ids).unwrap_or_default();
+
+    let remaining = resolve_remaining(
+        db,
+        &completed.initial_deck,
+        &completed.outside_library,
+        completed.remaining_deck.clone(),
+    );
+    let deck_json = serde_json::json!({
+        "initial": completed.initial_deck,
+        "remaining": remaining,
+        "sideboard": completed.sideboard,
+        "commander": completed.commander_grp_ids,
+    })
+    .to_string();
+    let opp_cards_json = serde_json::to_string(&completed.opponent_played_cards)
+        .unwrap_or_else(|_| "[]".to_string());
+
+    Some(repo::MatchRecord {
+        match_id,
+        event_name: completed.event_name.clone(),
+        format_category: completed.format_category.clone(),
+        format_label: completed.format_key.clone(),
+        set_code: (!completed.set_code.is_empty()).then(|| completed.set_code.clone()),
+        deck_colors: colors_of(&deck_rows, &deck_ids),
+        opp_name: (!completed.opponent_name.is_empty()).then(|| completed.opponent_name.clone()),
+        opp_colors: colors_of(&opp_rows, &opp_ids),
+        result: completed.result.clone(),
+        on_play: completed.on_play,
+        turns: completed.turns,
+        duration_sec: started
+            .map(|start| start.elapsed().as_secs().min(i32::MAX as u64) as i32)
+            .unwrap_or(0),
+        deck_json,
+        opp_cards_json,
+        played_at: Utc::now().timestamp(),
+    })
 }
 
 /// Pure engine wrapper: everything that does not need `AppHandle`/DB, kept testable.
 pub(crate) struct EnginePump {
     engine: MatchEngine,
     started: Option<Instant>,
+    /// First poll replays the whole `Player.log`; completions from that replay must not be persisted.
+    initial_replay_done: bool,
 }
 
 pub(crate) struct IngestOutcome {
@@ -307,6 +322,7 @@ impl EnginePump {
         Self {
             engine: MatchEngine::new(),
             started: None,
+            initial_replay_done: false,
         }
     }
 
@@ -327,7 +343,17 @@ impl EnginePump {
         if self.engine.state().active && self.started.is_none() {
             self.started = Some(Instant::now());
         }
-        let completed = self.engine.drain_completed_matches();
+        let mut completed = self.engine.drain_completed_matches();
+        if !self.initial_replay_done {
+            if !completed.is_empty() {
+                debug!(
+                    dropped = completed.len(),
+                    "dropping completions produced by the initial Player.log replay"
+                );
+                completed.clear();
+            }
+            self.initial_replay_done = true;
+        }
         if !completed.is_empty() {
             changed = true;
         }
@@ -355,26 +381,25 @@ impl EnginePump {
 /// `MatchState::remaining_deck()` only decrements ids present in the initial deck, so an alternate
 /// printing of a deck card is silently ignored. Spec v4 §2.4: resolve the alt id through
 /// `alt_to_base` first, then fall back to a case-insensitive `name_en` match against the deck.
-pub fn effective_remaining(
+///
+/// Shared by the live snapshot and the completion-time persistence path so recorded deck数据 and
+/// the overlay always agree (Phase 3c ruling A).
+pub fn resolve_remaining(
     db: &Database,
-    state: &MatchState,
+    initial_deck: &std::collections::BTreeMap<i32, i32>,
+    outside_library: &std::collections::BTreeMap<i32, i32>,
+    mut remaining: std::collections::BTreeMap<i32, i32>,
 ) -> std::collections::BTreeMap<i32, i32> {
-    let mut remaining = state.remaining_deck();
-    let unaccounted: Vec<(i32, i32)> = state
-        .my_outside_library
+    let unaccounted: Vec<(i32, i32)> = outside_library
         .iter()
-        .filter(|(id, count)| **count > 0 && !state.my_initial_deck.contains_key(id))
+        .filter(|(id, count)| **count > 0 && !initial_deck.contains_key(id))
         .map(|(id, count)| (*id, *count))
         .collect();
     if unaccounted.is_empty() {
         return remaining;
     }
 
-    let mut ids: Vec<i64> = state
-        .my_initial_deck
-        .keys()
-        .map(|id| i64::from(*id))
-        .collect();
+    let mut ids: Vec<i64> = initial_deck.keys().map(|id| i64::from(*id)).collect();
     ids.extend(unaccounted.iter().map(|(id, _)| i64::from(*id)));
     let rows = repo::get_cards_batch(db, &ids).unwrap_or_default();
 
@@ -384,10 +409,10 @@ pub fn effective_remaining(
         let target = row
             .map(|row| row.arena_id)
             .and_then(|base| i32::try_from(base).ok())
-            .filter(|base| state.my_initial_deck.contains_key(base))
+            .filter(|base| initial_deck.contains_key(base))
             .or_else(|| {
                 let name = row?.name_en.to_ascii_lowercase();
-                state.my_initial_deck.keys().copied().find(|id| {
+                initial_deck.keys().copied().find(|id| {
                     rows.get(&i64::from(*id))
                         .is_some_and(|candidate| candidate.name_en.to_ascii_lowercase() == name)
                 })
@@ -399,6 +424,19 @@ pub fn effective_remaining(
         }
     }
     remaining
+}
+
+/// Live-snapshot wrapper around [`resolve_remaining`].
+pub fn effective_remaining(
+    db: &Database,
+    state: &MatchState,
+) -> std::collections::BTreeMap<i32, i32> {
+    resolve_remaining(
+        db,
+        &state.my_initial_deck,
+        &state.my_outside_library,
+        state.remaining_deck(),
+    )
 }
 
 fn is_land(row: &repo::StoredCardRow) -> bool {
@@ -561,6 +599,28 @@ mod tests {
         assert!(!outcome.changed || outcome.restarted);
         assert!(pump.state().my_initial_deck.is_empty());
         assert!(!pump.state().active);
+    }
+
+    #[test]
+    fn initial_replay_drops_old_completions() {
+        let mut pump = EnginePump::new();
+        let outcome = pump.ingest(&batch(vec![
+            room_line("m-old"),
+            connect_line(),
+            gre_line(3, true),
+        ]));
+        assert!(
+            outcome.completed.is_empty(),
+            "first poll replays history: its completion must not be persisted"
+        );
+
+        let outcome = pump.ingest(&batch(vec![
+            room_line("m-new"),
+            connect_line(),
+            gre_line(3, true),
+        ]));
+        assert_eq!(outcome.completed.len(), 1);
+        assert_eq!(outcome.completed[0].match_id.as_deref(), Some("m-new"));
     }
 
     #[test]

@@ -73,7 +73,7 @@ python tools\arch_guard.py .
 
 与 `layout.json` 的 `debt` 保持同步。
 
-- Phase 3b 已实现且代码审查两轮通过（`c8a2e66` 对端签字 Go），**待实机一局终验**（见 `HANDOFF.md` §4.2 与 `reviews/phase3/phase3b-code-review-signoff.md`）。
+- Phase 3b 已实现且两轮代码审查通过（`c8a2e66` 签字 Go）；**Phase 3c-1 已完成**（完赛快照落库 `CompletedMatch` 6 字段、F2 对手已出 ×0、F3 首轮重放丢弃），3c-2..4 待做；文件交换通道见 `reviews/phase3/exchange/`（agy CLI，非桌面控制）。
 - Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行（见 `reviews/phase3/review-round-1.md`）。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - `arch_guard` 现存 0 FAIL；3 条 `SIZE-002`（Rust 大文件）在 `baseline_caps` 封顶内，只降不增。

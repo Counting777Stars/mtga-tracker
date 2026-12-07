@@ -210,3 +210,64 @@ fn effective_remaining_falls_back_for_alt_printings_and_same_name_cards() {
     );
     assert_eq!(remaining.get(&2), Some(&4));
 }
+
+#[test]
+fn build_match_record_uses_completion_snapshot_instead_of_live_state() {
+    use mtga_tracker_lib::engine::{CompletedMatch, OpponentPlayed};
+    use mtga_tracker_lib::services::match_service::build_match_record;
+    use std::collections::BTreeMap;
+
+    let db = Database::open_in_memory().expect("in-memory db");
+    repo::upsert_cards_seed_only(
+        &db,
+        &[
+            card(1, "Alpha", &["U"], &["Instant"]),
+            card(2, "Beta", &["B"], &["Creature"]),
+            card(3, "Gamma", &["R"], &["Sorcery"]),
+        ],
+        0,
+    )
+    .expect("seed cards");
+
+    repo::upsert_alt_to_base_batch(&db, &[(100, 1)]).expect("alt mapping");
+
+    let completed = CompletedMatch {
+        match_id: Some("m-snapshot".to_string()),
+        event_name: "Traditional_Ladder".to_string(),
+        format_category: "constructed".to_string(),
+        format_key: "constructed.traditional_bo3".to_string(),
+        result: "win".to_string(),
+        turns: 7,
+        initial_deck: BTreeMap::from([(1, 4), (2, 4)]),
+        remaining_deck: BTreeMap::from([(1, 2), (2, 4)]),
+        // Alternate printing 100 maps to deck card 1: folded remaining must be 2 - 1 = 1.
+        outside_library: BTreeMap::from([(100, 1)]),
+        sideboard: BTreeMap::from([(3, 2)]),
+        opponent_played_cards: vec![OpponentPlayed {
+            grp_id: 3,
+            count: 2,
+            zone: "battlefield".to_string(),
+        }],
+        ..Default::default()
+    };
+
+    let record = build_match_record(&db, &completed, None).expect("record");
+    let deck: serde_json::Value = serde_json::from_str(&record.deck_json).expect("deck json");
+    assert_ne!(
+        deck["remaining"], deck["initial"],
+        "remaining must reflect draws, not mirror the initial deck"
+    );
+    assert_eq!(
+        deck["remaining"]["1"], 1,
+        "alt printing 100 must fold onto card 1 before persisting"
+    );
+    assert_eq!(deck["sideboard"]["3"], 2);
+    let opp_cards: serde_json::Value =
+        serde_json::from_str(&record.opp_cards_json).expect("opp json");
+    assert_eq!(opp_cards.as_array().map(|items| items.len()), Some(1));
+    assert_eq!(record.opp_colors.as_deref(), Some("R"));
+    assert_eq!(record.deck_colors.as_deref(), Some("UB"));
+
+    repo::upsert_match(&db, &record).expect("upsert");
+    assert_eq!(repo::count_matches(&db).expect("count"), 1);
+}

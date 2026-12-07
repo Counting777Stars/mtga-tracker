@@ -58,12 +58,16 @@ function resolveCard(cardCache: CardCache, arenaId: number): CardMeta {
 
 function toDeckCardEntries(
   counts: MatchLiveCardCount[],
-  cardCache: CardCache
+  cardCache: CardCache,
+  useInitialAsRemaining = false
 ): DeckCardEntry[] {
   return counts.map((count) => ({
     card: resolveCard(cardCache, count.arenaId),
     initialCount: count.initialCount,
-    remainingCount: count.remainingCount,
+    // 对手已出牌没有「剩余」概念：用已见张数渲染 ×N（Phase 3b F2，消灭 ×0）。
+    remainingCount: useInitialAsRemaining
+      ? count.initialCount
+      : count.remainingCount,
     // 后端已按 0~1 给出（playerDeck: hypergeom(draws=1)；opponentPlayed: 0），原样透传。
     drawProbability: count.drawProbability,
   }));
@@ -168,7 +172,7 @@ export function adaptLiveSnapshotToOverlayState(
     playerLibraryCount: snapshot.playerLibraryCount,
     playerLandsRemaining: snapshot.playerLandsRemaining,
     playerDeck: toDeckCardEntries(snapshot.playerDeck, cardCache),
-    opponentPlayed: toDeckCardEntries(snapshot.opponentPlayed, cardCache),
+    opponentPlayed: toDeckCardEntries(snapshot.opponentPlayed, cardCache, true),
     opponentHandSlots: buildOpponentHandSlots(snapshot, cardCache),
     // Phase 4 之前：威胁 / 诡计 / 炸弹预警由适配层统一取空。
     opponentThreats: [],

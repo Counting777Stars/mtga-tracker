@@ -597,6 +597,12 @@ impl MatchEngine {
             result: result.to_string(),
             turns: self.state.turn_number,
             game_number: self.state.game_number,
+            initial_deck: self.state.my_initial_deck.clone(),
+            sideboard: self.state.my_sideboard.clone(),
+            commander_grp_ids: self.state.my_commander_grp_ids.clone(),
+            remaining_deck: self.state.remaining_deck(),
+            outside_library: self.state.my_outside_library.clone(),
+            opponent_played_cards: self.state.opponent_played_cards.clone(),
         }
     }
 
