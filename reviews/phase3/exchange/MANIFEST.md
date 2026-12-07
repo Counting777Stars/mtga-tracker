@@ -14,3 +14,13 @@
 - 去程内容：`reviews/phase3/phase3c-kickoff.md`（3c 启动回执 + outside_library A/B/C 待裁决 + 请求可导出回复文件）
 - 回程内容：Neon 裁决 **A（现在补 `outside_library`）**，确认 6 字段快照清单，要求 `effective_remaining` 抽共享折算函数，批准进入 3c-1 实现
 - 处理：3c-1 已按裁决 A 实现（`completed.rs` +1 字段、`build_completed_summary` +1 行、`build_match_record` 复用 `resolve_remaining`），并加异画折算回归断言
+
+## 交换 2（2026-12-08T02:5x+08:00，manual relay）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-08-lead-3c3-questions.md` | `27EE45EDB35A555465DBFC3E5899A2D0CB936F99ACC010B42BED6A893967E12F` |
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-3c3-reply.md`（待回） | — |
+
+- 内容：3c-1/3c-2/3c-4 完成回执 + 3c-3 的 Q1–Q6 待确认（关窗语义、托盘范围、非限制赛降级、费用颜色口径、校准回退、等待状态条）
+- 通道：agy Gemini 周额度剩 1%（12-13 14:22 北京时间重置），本轮改用网页人工中继
