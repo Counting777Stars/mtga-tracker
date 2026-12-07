@@ -73,11 +73,20 @@
 - 面板本身只在编辑态可拖：`DraggableOverlayPanel.tsx:50`（`if (!isEditMode) return;`），锁定态全局穿透；
 - 校准画布以 `gameRect.safeViewport` 为基准（`DraftCardOverlays.tsx:161-172, 190-193`），`gameRect` 来自 Rust `overlay:game_rect`（逻辑坐标），overlay 窗口本身由 `align_overlay_physical()`（`overlay/manager.rs`）按 MTGA 物理 rect 定位/缩放 → **物理 rect × DPI 换算 × WebView CSS 尺寸**三者任一不一致都会"看起来没对齐"。
 
+**补充证据（用户编辑态截图，2026-12-08）**：HUD 显示 `编辑 / 校准态 (Alt+L) · 1280×720 @ 175%`，青色虚线校准框只占屏幕约一半、与真实桌面窗口不重合；截图时前台是 Steam，**MTGA 未运行**。据此可定性：
+
+- `show_and_align_overlay()` 只在检测到 MTGA 窗口时才调用 `align_overlay_physical()`；检测不到时 overlay 保持 `tauri.conf.json` 的默认 `1280×720`（逻辑尺寸）；
+- `OverlayApp.syncLocalViewport()` 用 `window.innerWidth/innerHeight` 兜底写 `gameRect`（= 1280×720），HUD 与校准框都基于它 → **MTGA 未运行时，校准的是一块 1280×720 的"假画布"，不是真实屏幕**；
+- `@175%` 只是该显示器的 `devicePixelRatio`（overlay 物理尺寸 = 1280×720×1.75），并不改变"校准画布 ≠ 屏幕"这个根本问题。
+- 直接后果：用户在任何"MTGA 没开/未检测到"的时刻按 Alt+L，看到的都是错位的框；此外等待胶囊也因此落在 overlay 默认窗口的中心，而不是真实屏幕。
+
 **修复方向**：
 
-1. 把等待胶囊做成迷你 `DraggableOverlayPanel`（可拖、anchor 持久化），默认位置建议：牌库面板上方或屏幕底部居中；或并入 `PlayerDeckPanel` 顶部状态条；
-2. 校准条增加**诊断读数**：MTGA 物理 rect / 逻辑 rect / overlay WebView `innerWidth/innerHeight` / `devicePixelRatio` / `gameRect.scaleFactor` / `safeViewport`，并在校准态显示 1px 棋盘格 + 安全框，便于定位偏差源；
-3. 需要现场截图：编辑态下 overlay 与 MTGA 窗口的边界偏移量，才能确定是 DPI、窗口 rect 还是 safeViewport 的问题。
+1. **编辑态进入时若无 MTGA 窗口 → 主动把 overlay 对齐到主显示器工作区（physical）**，并在 HUD 明确提示「MTGA 未检测到，已按主屏校准」；检测到 MTGA 后再切回 MTGA rect；
+2. HUD 增加诊断读数：overlay 逻辑尺寸 / 物理尺寸 / `devicePixelRatio` / MTGA 物理 rect / `safeViewport`（现只显示 `gameRect.width×height @ scale`）；
+3. 校准画布加 1px 棋盘格 + 安全框，便于肉眼判断偏差来源；
+4. 等待胶囊做成可拖迷你面板（anchor 持久化），默认位置建议牌库面板上方或屏幕底部居中；或并入 `PlayerDeckPanel` 顶部状态条；
+5. （可选）编辑态允许拖动整个校准画布/窗口本身，方便多屏用户选择目标屏。
 
 **需 Neon 定**：等待态默认位置与可拖性；是否合并进牌库面板。
 
@@ -171,7 +180,7 @@
 | D4 | U3 非限制赛：隐藏诡计挂件 vs 降级为费用徽标 | **降级为"对手开放费用 N"**（保留有用信息，不误导） |
 | D5 | U4/U5 信息架构：坟场明细 vs 计数、对手坟场牌名、区块顺序 | 明细（公开信息）+ 可折叠；对手坟场显示牌名 |
 | D6 | U7 关窗默认行为与托盘范围 | 关窗=最小化到托盘（需用户改习惯），托盘含退出；但 3b 验收标准是"关窗即退出"→ 需同步改验收 |
-| D7 | U1 等待态默认位置/可拖性；校准诊断读数方案 | 做迷你可拖面板 + 校准诊断条 |
+| D7 | U1 编辑态无 MTGA 时是否按「主显示器工作区」校准、HUD 诊断字段、等待态默认位置与可拖性 | 按主屏校准 + HUD 显示逻辑/物理/dpr/MTGA rect/safeViewport；等待态做成可拖迷你面板 |
 | D8 | 阶段归属：3c vs Phase 4 | 见下节建议 |
 
 ---
