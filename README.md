@@ -1,0 +1,39 @@
+# mtga-tracker
+
+MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— **Tauri v2 + React/TS + Rust** 原生客户端。
+
+严格只读：只尾追官方 `Player.log` 与以 `?mode=ro` 打开 `.mtga` 卡库，不碰游戏内存、不模拟操作。
+
+## 现状
+
+| 阶段 | 状态 |
+|---|---|
+| Phase 1 三层混合建库（seed / .mtga / mtgch / Scryfall） | ✅ 放行 |
+| Phase 2 悬浮窗 UI + Win32 高 DPI 穿透 | ✅ 放行（2026-12-07 实机终验） |
+| Phase 3a `Player.log` 尾追 + GRE 状态机 + 回放测试 | 🚧 待复审（Round 1 Hold，修复已完成） |
+| Phase 3b IPC 接线 · Phase 4–6 | ⏳ 待施工 |
+
+## 开发
+
+```powershell
+pnpm.cmd install
+pnpm.cmd tauri dev              # 双窗口开发态
+
+pnpm.cmd exec tsc --noEmit      # 类型检查
+pnpm.cmd run build              # 前端构建
+
+cd src-tauri
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+cargo test -- --nocapture       # Rust 全量测试
+```
+
+## 文档
+
+- [HANDOFF.md](HANDOFF.md) —— 进度、模块索引、Phase 3 施工记录与下一步
+- [docs/mtga_tracker_spec.md](docs/mtga_tracker_spec.md) —— v6.0 完整施工蓝图
+- [reviews/phase3/review-round-1.md](reviews/phase3/review-round-1.md) —— 独立审查单
+- [AGENTS.md](AGENTS.md) —— 工程契约与红线
+
+## 署名
+
+17Lands Public Datasets (CC BY 4.0)；大学院废墟 mtgch.com / magic-cards-zhs (CC BY-SA 4.0)。Magic: The Gathering Arena 为 Wizards of the Coast LLC 版权。

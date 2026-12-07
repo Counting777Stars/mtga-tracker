@@ -1,0 +1,232 @@
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type {
+  AppError,
+  AppPreferences,
+  CardMeta,
+  CursorPosEvent,
+  DbStats,
+  DraftGridCalibration,
+  EditModeEvent,
+  GameRectEvent,
+  HealthCheckStatus,
+  InteractiveHotzone,
+  ManualOpenManaPayload,
+  MockControlEvent,
+  OverlayLayoutConfig,
+  SyncSummary,
+} from "@/types/tracker";
+
+export interface VisibilityEvent {
+  visible: boolean;
+}
+
+export function isTauriRuntime(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export function toAssetUrl(localPath: string | null | undefined): string | null {
+  if (!localPath || !isTauriRuntime()) {
+    return null;
+  }
+  return convertFileSrc(localPath);
+}
+
+export function normalizeAppError(err: unknown): AppError {
+  if (typeof err === "object" && err !== null && "code" in err && "message" in err) {
+    const candidate = err as Partial<AppError>;
+    return {
+      code: String(candidate.code ?? "UNKNOWN"),
+      message: String(candidate.message ?? "Unexpected error"),
+      retryable: Boolean(candidate.retryable ?? false),
+    };
+  }
+  return {
+    code: "UNKNOWN",
+    message: err instanceof Error ? err.message : String(err),
+    retryable: false,
+  };
+}
+
+export async function runHealthCheck(): Promise<HealthCheckStatus> {
+  return invoke<HealthCheckStatus>("run_health_check");
+}
+
+export async function getDbStats(): Promise<DbStats> {
+  return invoke<DbStats>("get_db_stats");
+}
+
+export async function syncLocalAndMtgch(setCode?: string): Promise<SyncSummary> {
+  return invoke<SyncSummary>("sync_local_and_mtgch", {
+    setCode: setCode?.trim() ? setCode.trim().toUpperCase() : null,
+  });
+}
+
+export async function lookupCard(
+  arenaId: number,
+  preferredLang: "zh" | "en",
+  fetchImages: boolean
+): Promise<CardMeta> {
+  return invoke<CardMeta>("lookup_card", {
+    arenaId,
+    preferredLang,
+    fetchImages,
+  });
+}
+
+export async function toggleOverlayWindow(visible?: boolean): Promise<boolean> {
+  if (!isTauriRuntime()) {
+    return Boolean(visible ?? true);
+  }
+  return invoke<boolean>("toggle_overlay_window", {
+    visible: visible ?? null,
+  });
+}
+
+export async function showDashboardWindow(): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  return invoke<void>("show_dashboard_window");
+}
+
+export async function getAppPreferences(): Promise<AppPreferences | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<AppPreferences>("get_app_preferences");
+}
+
+export async function setAppPreferences(
+  preferences: AppPreferences
+): Promise<AppPreferences> {
+  if (!isTauriRuntime()) {
+    return preferences;
+  }
+  return invoke<AppPreferences>("set_app_preferences", { preferences });
+}
+
+export async function setInteractiveHotzones(
+  zones: InteractiveHotzone[]
+): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  return invoke<void>("set_interactive_hotzones", { zones });
+}
+
+export async function setManualOpenMana(
+  manaState: ManualOpenManaPayload
+): Promise<ManualOpenManaPayload> {
+  if (!isTauriRuntime()) {
+    return manaState;
+  }
+  return invoke<ManualOpenManaPayload>("set_manual_open_mana", { manaState });
+}
+
+export async function getDraftCalibration(): Promise<DraftGridCalibration | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<DraftGridCalibration>("get_draft_calibration");
+}
+
+export async function saveDraftCalibration(
+  calibration: DraftGridCalibration
+): Promise<DraftGridCalibration> {
+  if (!isTauriRuntime()) {
+    return calibration;
+  }
+  return invoke<DraftGridCalibration>("save_draft_calibration", { calibration });
+}
+
+export async function getOverlayLayout(): Promise<OverlayLayoutConfig | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<OverlayLayoutConfig>("get_overlay_layout");
+}
+
+export async function saveOverlayLayout(
+  layout: OverlayLayoutConfig
+): Promise<OverlayLayoutConfig> {
+  if (!isTauriRuntime()) {
+    return layout;
+  }
+  return invoke<OverlayLayoutConfig>("save_overlay_layout", { layout });
+}
+
+export async function setOverlayEditMode(isEditMode: boolean): Promise<boolean> {
+  if (!isTauriRuntime()) {
+    return isEditMode;
+  }
+  return invoke<boolean>("set_overlay_edit_mode", { isEditMode });
+}
+
+export async function setOverlayFollowFocus(
+  followFocus: boolean
+): Promise<OverlayLayoutConfig | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<OverlayLayoutConfig>("set_overlay_follow_focus", { followFocus });
+}
+
+export async function dispatchOverlayMockControl(
+  event: MockControlEvent
+): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  return invoke<void>("dispatch_overlay_mock_control", { event });
+}
+
+async function safeListen<T>(
+  eventName: string,
+  handler: (payload: T) => void
+): Promise<UnlistenFn> {
+  if (!isTauriRuntime()) {
+    return () => {};
+  }
+  return listen<T>(eventName, (ev) => handler(ev.payload));
+}
+
+export function onGameRect(handler: (payload: GameRectEvent) => void): Promise<UnlistenFn> {
+  return safeListen<GameRectEvent>("overlay:game_rect", handler);
+}
+
+export function onCursorPos(handler: (payload: CursorPosEvent) => void): Promise<UnlistenFn> {
+  return safeListen<CursorPosEvent>("overlay:cursor_pos", handler);
+}
+
+export function onEditModeChanged(handler: (payload: EditModeEvent) => void): Promise<UnlistenFn> {
+  return safeListen<EditModeEvent>("overlay:edit_mode_changed", handler);
+}
+
+export function onMockControl(handler: (payload: MockControlEvent) => void): Promise<UnlistenFn> {
+  return safeListen<MockControlEvent>("overlay:mock_control", handler);
+}
+
+export function onDraftCalibrationSaved(
+  handler: (payload: DraftGridCalibration) => void
+): Promise<UnlistenFn> {
+  return safeListen<DraftGridCalibration>("overlay:draft_calibration_saved", handler);
+}
+
+export function onLayoutSaved(
+  handler: (payload: OverlayLayoutConfig) => void
+): Promise<UnlistenFn> {
+  return safeListen<OverlayLayoutConfig>("overlay:layout_saved", handler);
+}
+
+export function onVisibilityChanged(
+  handler: (payload: VisibilityEvent) => void
+): Promise<UnlistenFn> {
+  return safeListen<VisibilityEvent>("overlay:visibility_changed", handler);
+}
+
+export function onAppPreferencesChanged(
+  handler: (payload: AppPreferences) => void
+): Promise<UnlistenFn> {
+  return safeListen<AppPreferences>("app:preferences_changed", handler);
+}

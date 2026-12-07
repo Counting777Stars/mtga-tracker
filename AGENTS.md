@@ -1,0 +1,72 @@
+# AGENTS.md — mtga-tracker 工程契约
+
+> 给 AI agent 的契约，不是给人看的说明书。项目背景看 `HANDOFF.md`，完整蓝图看 `docs/mtga_tracker_spec.md`。
+
+## 项目一句话
+
+MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— Tauri v2 + React/TS + Rust 原生客户端（原 MTGA-Coach 商业客户端的重写版）。
+
+## 目录约定
+
+| 路径 | 放什么 | 能不能删 |
+|---|---|---|
+| `src/` | React 18 + TS 前端（`windows/` 双窗口、`components/`、`stores/`、`i18n/`、`mock/`） | 不能 |
+| `src-tauri/` | Rust 后端：`config` 路径探测、`db` SQLite、`sync` 三层建库、`log_parser` 日志尾追、`engine` GRE 状态机、`overlay` Win32 穿透 | 不能 |
+| `docs/` | 长期文档（`mtga_tracker_spec.md` 施工蓝图） | 不能 |
+| `reviews/` | 阶段审查单与双方答复（唯一审查通道） | 不能 |
+| `refs/` | 外部输入：真实日志样本、参考材料 | 不能 |
+| `out/` | 产物：前端构建输出、导出报告 | 能，可重生成 |
+| `_scratch/` | 一次性脚本与草稿 | 能，每周清空 |
+| `_inbox/` | 未归位散文件 | 归位前不删 |
+| `_junk/` | 确定无用 | 能 |
+| `tools/` | `check_layout.py` 收尾体检 | 不能 |
+
+## 硬规则（红线）
+
+1. **100% 严格只读**：只允许尾追官方 `Player.log`、以 `?mode=ro` 打开 `.mtga`。禁止读写游戏内存、注入、模拟鼠标/键盘。
+2. **不打包 WotC 资产**：不随包分发官方卡库、卡图、版权字体；必须保留 17Lands (CC BY 4.0)、mtgch.com / magic-cards-zhs (CC BY-SA 4.0) 署名。
+3. **Rust 不依赖 Python**：`src-tauri` 运行时不得调用任何 Python 进程或旧仓库代码。
+4. **不落个人路径**：禁止硬编码盘符/用户名；路径一律从 `AppPaths` 推导。
+5. **禁止文件名版本号**：不要 `_v2` / `_final` / `_bak`，历史交给 git。
+6. **不入库**：`node_modules/`、`src-tauri/target/`、`dist/`、`src-tauri/gen/`、`.db/.sqlite`、`.pem`、`.env`、未脱敏的 `Player.log`。
+7. **界面语言 ≠ 卡牌语言**：`locale` 只控制 UI 文案；卡名/卡图/规则文本只认 `preferredArtLang`。`getDisplayFrontName` 的第二个参数是强类型 `"zh" | "en"`，禁止传 `i18n.language`。
+
+## 验收命令
+
+```powershell
+pnpm.cmd exec tsc --noEmit
+pnpm.cmd run build
+cd src-tauri
+$env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
+cargo check
+cargo test -- --nocapture
+```
+
+## 路由地图
+
+| 想改什么 | 去哪 |
+|---|---|
+| 悬浮窗、卡牌条、悬停预览 | `src/components/` |
+| 全局状态（Zustand） | `src/stores/` |
+| `Player.log` 解析与尾追 | `src-tauri/src/log_parser/` |
+| 对局状态机、赛制、概率 | `src-tauri/src/engine/` |
+| 三层建库、中文源、卡图缓存 | `src-tauri/src/sync/` |
+| Win32 穿透、DPI、热区 | `src-tauri/src/overlay/` |
+| SQLite 表结构与迁移 | `src-tauri/src/db/` |
+| 阶段审查与放行 | `reviews/` |
+
+## 收尾（闭环，别只跑前半截）
+
+```powershell
+python tools\check_layout.py . --fix --yes
+```
+
+白名单外的根目录散文件会被收进 `_inbox/`，逐个归位后重跑确认清空。
+
+## 已知欠账
+
+与 `layout.json` 的 `debt` 保持同步。
+
+- Phase 3b 未做：`overlay:match_update` IPC、`matchStore` 真数据模式、完赛摘要写入 `matches` 表。
+- Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行（见 `reviews/phase3/review-round-1.md`）。
+- Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。

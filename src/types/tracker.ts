@@ -1,0 +1,298 @@
+export type Locale = "zh-CN" | "en-US";
+
+export interface AppPreferences {
+  locale: Locale;
+  preferredArtLang: "zh" | "en";
+}
+export type ManaColor = "W" | "U" | "B" | "R" | "G" | "C";
+export type ThreatTier = "S" | "A" | "B" | "C";
+export type UserTier = "guest" | "free" | "pro" | "beta";
+export type DraftLayoutMode = "bottom_deck" | "right_deck";
+export type DraftFrameHighlightMode = "top1" | "top3" | "off";
+
+export type FeatureFlag =
+  | "match_deck_tracker"
+  | "limited_match_assist"
+  | "pro_draft_pick"
+  | "pro_deck_builder"
+  | "pro_deck_guide";
+
+export interface LogicalRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface GameWindowMetrics {
+  rect: LogicalRect;
+  safeViewport: LogicalRect;
+  scaleFactor: number;
+  focused: boolean;
+}
+
+export interface HealthCheckStatus {
+  mtgaInstalledDetected: boolean;
+  mtgaCardDbPath: string | null;
+  bepinexDetected: boolean;
+  playerLogFound: boolean;
+  detailedLogsEnabled: boolean;
+}
+
+export interface UserProfile {
+  userId: string;
+  email: string;
+  displayName: string;
+  emailVerified: boolean;
+  avatarUrl: string | null;
+  hasPassword: boolean;
+  linkedProviders: "google"[];
+  planTier: "free" | "pro";
+  proExpiresAt: number | null;
+}
+
+export interface BoundDevice {
+  deviceId: string;
+  deviceName: string;
+  isCurrent: boolean;
+  lastActiveAt: number;
+}
+
+export interface EntitlementState {
+  tier: UserTier;
+  isAuthenticated: boolean;
+  betaDefaultUnlock: boolean;
+  trialRemaining: number;
+  enabledFeatures: FeatureFlag[];
+  leaseExpiresAt: number | null;
+  profile: UserProfile | null;
+}
+
+export interface DraftGridCalibration {
+  activeMode: DraftLayoutMode;
+  frameHighlightMode: DraftFrameHighlightMode;
+  layouts: Record<
+    DraftLayoutMode,
+    {
+      cols: number;
+      x0: number;
+      y0: number;
+      cardW: number;
+      cardH: number;
+      dx: number;
+      dy: number;
+    }
+  >;
+}
+
+export interface CardMeta {
+  arenaId: number;
+  setCode: string;
+  nameEn: string;
+  nameZh: string | null;
+  manaCost: string;
+  cmc: number;
+  colors: ManaColor[];
+  types: string[];
+  typeLineZh: string | null;
+  rarity: "common" | "uncommon" | "rare" | "mythic";
+  orderMythic: number;
+  orderColor: number;
+  enText: string;
+  zhText: string;
+  isDfc: boolean;
+  backZhName: string | null;
+  backZhText: string | null;
+  localArtCropPath: string | null;
+  localFrontImgPath: string | null;
+  localBackImgPath: string | null;
+  frontImgLang: "zh" | "en";
+  limitedRating?: {
+    gihWr: number | null;
+    iwd: number | null;
+    alsa: number | null;
+    grade: string | null;
+  };
+}
+
+export interface DeckCardEntry {
+  card: CardMeta;
+  initialCount: number;
+  remainingCount: number;
+  drawProbability: number;
+  justChanged?: "drawn" | "added" | "played";
+}
+
+export interface ThreatItem {
+  instanceId: number;
+  card: CardMeta;
+  zone: "stack" | "revealed_hand" | "battlefield";
+  tier: ThreatTier;
+  threatScore: number;
+  ptText: string;
+  isTapped: boolean;
+  isToken: boolean;
+  count: number;
+  reasons: string[];
+}
+
+export interface CombatTrickCandidate {
+  card: CardMeta;
+  tags: string[];
+}
+
+export interface DraftPickCandidate {
+  card: CardMeta;
+  gridIndex: number;
+  rank: number;
+  score: number;
+  synergyDelta: number;
+  source: "local" | "cloud";
+  reasons: string[];
+}
+
+export interface DraftOverlayState {
+  inDraft: boolean;
+  draftId: string | null;
+  setCode: string | null;
+  packNumber: number;
+  pickNumber: number;
+  packCandidates: DraftPickCandidate[];
+  pickedCards: DeckCardEntry[];
+  colorCounts: Record<ManaColor, number>;
+}
+
+export interface BuiltDeckSuggestion {
+  archetypeLabel: string;
+  colors: ManaColor[];
+  overallScore: number;
+  mainSpells: DeckCardEntry[];
+  lands: { color: ManaColor; count: number; nameEn: string; nameZh: string }[];
+  sideboard: DeckCardEntry[];
+  source: "local" | "cloud";
+  guideSummary?: string[];
+}
+
+export interface MatchOverlayState {
+  inMatch: boolean;
+  matchId: string | null;
+  formatCategory: "limited" | "constructed" | "brawl" | "unknown";
+  formatLabel: string;
+  setCode: string | null;
+  turnNumber: number;
+  onPlay: boolean | null;
+  playerLibraryCount: number;
+  playerLandsRemaining: number;
+  playerDeck: DeckCardEntry[];
+  opponentPlayed: DeckCardEntry[];
+  opponentHandSlots: {
+    instanceId: number;
+    drawnTurn: number;
+    isOpeningHand: boolean;
+    zone: "hand" | "exile_playable";
+    revealedCard?: CardMeta;
+  }[];
+  opponentThreats: ThreatItem[];
+  opponentOpenMana: {
+    isAutoMode: boolean;
+    totalOpenMana: number;
+    availableColors: Record<ManaColor, number>;
+  };
+  limitedTricks: CombatTrickCandidate[];
+  recentBombAlert: ThreatItem | null;
+}
+
+export interface AppError {
+  code: string;
+  message: string;
+  retryable: boolean;
+}
+
+export interface SyncWarning {
+  code: string;
+  target?: string;
+}
+
+export interface SyncSummary {
+  setsSynced: number;
+  localCardsLoaded: number;
+  altMappingsLoaded: number;
+  mtgchCardsSynced: number;
+  warnings: SyncWarning[];
+}
+
+export interface DbStats {
+  schemaVersion: number;
+  setsCount: number;
+  cardsCount: number;
+  altMappingsCount: number;
+}
+
+export interface InteractiveHotzone {
+  id: string;
+  rect: LogicalRect;
+}
+
+export interface GameRectEvent {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  safeViewport: LogicalRect;
+  scaleFactor: number;
+  focused: boolean;
+}
+
+export interface CursorPosEvent {
+  x: number;
+  y: number;
+  visible: boolean;
+}
+
+export interface EditModeEvent {
+  isEditMode: boolean;
+}
+
+export interface ManualOpenManaPayload {
+  enabled: boolean;
+  total: number;
+  colors: Partial<Record<ManaColor, number>>;
+}
+
+export interface PanelAnchor {
+  x: number;
+  y: number;
+}
+
+export interface OverlayLayoutConfig {
+  cardScale: number;
+  followFocus: boolean;
+  playerDeck: PanelAnchor;
+  opponent: PanelAnchor;
+  limitedTricks: PanelAnchor;
+  draftBrief: PanelAnchor;
+}
+
+export interface MockControlEvent {
+  action:
+    | "set_scene"
+    | "set_layout_mode"
+    | "set_frame_mode"
+    | "set_backdrop"
+    | "trigger_bomb"
+    | "simulate_draw"
+    | "reset_mock";
+  scene?: "match" | "draft";
+  layoutMode?: DraftLayoutMode;
+  frameMode?: DraftFrameHighlightMode;
+  backdrop?: boolean;
+}
+
+export interface HoverTargetPayload {
+  id: string;
+  card: CardMeta;
+  context: "match" | "draft" | "threat" | "trick";
+  draftCandidate?: DraftPickCandidate;
+  threatItem?: ThreatItem;
+  trickTags?: string[];
+}

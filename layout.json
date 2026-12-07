@@ -1,0 +1,37 @@
+{
+  "_说明": "check_layout.py 规则。root_allow 是根目录白名单；exempt 跳过内容检查；baseline 是已知且认账的路径。",
+  "root_allow": [
+    "README.md",
+    "AGENTS.md",
+    "HANDOFF.md",
+    ".gitignore",
+    "layout.json",
+    "docs",
+    "src",
+    "src-tauri",
+    "reviews",
+    "refs",
+    "out",
+    "_scratch",
+    "_inbox",
+    "_junk",
+    "tools",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "index.html",
+    "vite.config.ts",
+    "tsconfig.json",
+    "tsconfig.node.json",
+    "tailwind.config.ts",
+    "postcss.config.js"
+  ],
+  "exempt": [
+    "src",
+    "src-tauri",
+    "pnpm-lock.yaml"
+  ],
+  "baseline": [],
+  "out_dirs": ["out", "_scratch"],
+  "debt": []
+}

@@ -1,0 +1,394 @@
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum CardRarity {
+    Common,
+    Uncommon,
+    Rare,
+    Mythic,
+}
+
+impl CardRarity {
+    pub fn parse_lossy(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "uncommon" => Self::Uncommon,
+            "rare" => Self::Rare,
+            "mythic" => Self::Mythic,
+            _ => Self::Common,
+        }
+    }
+
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Common => "common",
+            Self::Uncommon => "uncommon",
+            Self::Rare => "rare",
+            Self::Mythic => "mythic",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum FrontImgLang {
+    Zh,
+    En,
+}
+
+impl FrontImgLang {
+    pub fn parse_lossy(raw: &str) -> Self {
+        if raw.trim().eq_ignore_ascii_case("zh") {
+            Self::Zh
+        } else {
+            Self::En
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct HealthCheckStatus {
+    pub mtga_installed_detected: bool,
+    pub mtga_card_db_path: Option<String>,
+    pub bepinex_detected: bool,
+    pub player_log_found: bool,
+    pub detailed_logs_enabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LogicalRect {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct PhysicalRect {
+    pub x: i32,
+    pub y: i32,
+    pub width: u32,
+    pub height: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameWindowMetrics {
+    pub rect: LogicalRect,
+    pub physical_rect: PhysicalRect,
+    pub safe_viewport: LogicalRect,
+    pub scale_factor: f64,
+    pub focused: bool,
+    pub minimized: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LimitedRating {
+    pub gih_wr: Option<f64>,
+    pub iwd: Option<f64>,
+    pub alsa: Option<f64>,
+    pub grade: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CardMeta {
+    pub arena_id: i64,
+    pub set_code: String,
+    pub name_en: String,
+    pub name_zh: Option<String>,
+    pub mana_cost: String,
+    pub cmc: f64,
+    pub colors: Vec<String>,
+    pub types: Vec<String>,
+    pub type_line_zh: Option<String>,
+    pub rarity: CardRarity,
+    pub order_mythic: i64,
+    pub order_color: i64,
+    pub en_text: String,
+    pub zh_text: String,
+    pub is_dfc: bool,
+    pub back_zh_name: Option<String>,
+    pub back_zh_text: Option<String>,
+    pub local_art_crop_path: Option<String>,
+    pub local_front_img_path: Option<String>,
+    pub local_back_img_path: Option<String>,
+    pub front_img_lang: FrontImgLang,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limited_rating: Option<LimitedRating>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DbStats {
+    pub schema_version: i64,
+    pub sets_count: i64,
+    pub cards_count: i64,
+    pub alt_mappings_count: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncWarning {
+    pub code: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub target: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncSummary {
+    pub sets_synced: usize,
+    pub local_cards_loaded: usize,
+    pub alt_mappings_loaded: usize,
+    pub mtgch_cards_synced: usize,
+    pub warnings: Vec<SyncWarning>,
+}
+
+/// Normalized card payload emitted by any `CardDataProvider` implementation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderCardData {
+    pub arena_id: i64,
+    pub scryfall_id: Option<String>,
+    pub oracle_id: Option<String>,
+    pub set_code: String,
+    pub name_en: String,
+    pub name_zh: Option<String>,
+    pub mana_cost: String,
+    pub cmc: f64,
+    pub colors: Vec<String>,
+    pub types: Vec<String>,
+    pub type_line_zh: Option<String>,
+    pub rarity: String,
+    pub power: Option<f64>,
+    pub toughness: Option<f64>,
+    pub order_mythic: i64,
+    pub order_color: i64,
+    pub en_text: String,
+    pub zh_text: String,
+    pub is_dfc: bool,
+    pub back_zh_name: Option<String>,
+    pub back_zh_text: Option<String>,
+    pub art_crop_url: Option<String>,
+    pub zhs_img_url: Option<String>,
+    pub en_img_url: Option<String>,
+    pub back_zhs_url: Option<String>,
+    pub back_en_url: Option<String>,
+    pub zhs_available: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftScoreRequest {
+    pub set_code: String,
+    pub pack_arena_ids: Vec<i64>,
+    pub picked_arena_ids: Vec<i64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftScoreItem {
+    pub arena_id: i64,
+    pub score: f64,
+    pub synergy_delta: f64,
+    pub reasons: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeckBuildRequest {
+    pub set_code: String,
+    pub pool_arena_ids: Vec<i64>,
+    pub target_lands: Option<u8>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeckBuildResult {
+    pub archetype_label: String,
+    pub colors: Vec<String>,
+    pub overall_score: f64,
+    pub main_spell_ids: Vec<i64>,
+    pub sideboard_ids: Vec<i64>,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeckGuideRequest {
+    pub set_code: String,
+    pub main_arena_ids: Vec<i64>,
+    pub locale: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct InteractiveHotzone {
+    pub id: String,
+    pub rect: LogicalRect,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct GameRectEvent {
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub safe_viewport: LogicalRect,
+    pub scale_factor: f64,
+    pub focused: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CursorPosEvent {
+    pub x: f64,
+    pub y: f64,
+    pub visible: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct EditModeEvent {
+    pub is_edit_mode: bool,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct VisibilityEvent {
+    pub visible: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ManualOpenManaPayload {
+    pub enabled: bool,
+    pub total: u8,
+    pub colors: BTreeMap<String, u8>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftLayoutParams {
+    pub cols: u8,
+    pub x0: f64,
+    pub y0: f64,
+    pub card_w: f64,
+    pub card_h: f64,
+    pub dx: f64,
+    pub dy: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct DraftGridCalibrationLayouts {
+    #[serde(rename = "bottom_deck")]
+    pub bottom_deck: DraftLayoutParams,
+    #[serde(rename = "right_deck")]
+    pub right_deck: DraftLayoutParams,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftGridCalibration {
+    pub active_mode: String,
+    pub frame_highlight_mode: String,
+    pub layouts: DraftGridCalibrationLayouts,
+}
+
+impl Default for DraftGridCalibration {
+    fn default() -> Self {
+        Self {
+            active_mode: "bottom_deck".to_string(),
+            frame_highlight_mode: "top3".to_string(),
+            layouts: DraftGridCalibrationLayouts {
+                bottom_deck: DraftLayoutParams {
+                    cols: 8,
+                    x0: 0.171,
+                    y0: 0.163,
+                    card_w: 0.071,
+                    card_h: 0.1753,
+                    dx: 0.0835,
+                    dy: 0.1875,
+                },
+                right_deck: DraftLayoutParams {
+                    cols: 5,
+                    x0: 0.1426,
+                    y0: 0.1665,
+                    card_w: 0.0967,
+                    card_h: 0.2363,
+                    dx: 0.1028,
+                    dy: 0.2485,
+                },
+            },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelAnchor {
+    pub x: f64,
+    pub y: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct OverlayLayoutConfig {
+    pub card_scale: f64,
+    pub follow_focus: bool,
+    pub player_deck: PanelAnchor,
+    pub opponent: PanelAnchor,
+    pub limited_tricks: PanelAnchor,
+    pub draft_brief: PanelAnchor,
+}
+
+impl Default for OverlayLayoutConfig {
+    fn default() -> Self {
+        Self {
+            card_scale: 1.0,
+            follow_focus: false,
+            player_deck: PanelAnchor { x: 990.0, y: 56.0 },
+            opponent: PanelAnchor { x: 16.0, y: 56.0 },
+            limited_tricks: PanelAnchor { x: 700.0, y: 472.0 },
+            draft_brief: PanelAnchor { x: 16.0, y: 56.0 },
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MockControlEvent {
+    pub action: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scene: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub layout_mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub frame_mode: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub backdrop: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPreferences {
+    pub locale: String,
+    pub preferred_art_lang: String,
+}
+
+impl Default for AppPreferences {
+    fn default() -> Self {
+        Self {
+            locale: "zh-CN".to_string(),
+            preferred_art_lang: "zh".to_string(),
+        }
+    }
+}

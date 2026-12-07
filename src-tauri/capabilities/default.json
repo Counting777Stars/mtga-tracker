@@ -1,0 +1,21 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Least-privilege capabilities for MTGA Tracker dashboard window",
+  "windows": ["dashboard"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "core:event:default",
+    {
+      "identifier": "shell:allow-open",
+      "allow": [
+        { "url": "https://accounts.google.com/**" },
+        { "url": "https://mtgch.com/**" },
+        { "url": "https://www.17lands.com/**" }
+      ]
+    }
+  ]
+}

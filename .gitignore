@@ -1,0 +1,31 @@
+# 产物与草稿
+out/
+_scratch/
+_inbox/
+_junk/
+
+# 临时文件
+*.log
+*.tmp
+*.bak
+~$*
+# 脱敏回放样本属于源码，不是运行产物
+!src-tauri/tests/fixtures/*.log
+
+# Python（仅工具脚本）
+__pycache__/
+*.pyc
+.venv/
+
+# Tauri / 前端
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.tsbuildinfo
+
+# 系统与编辑器
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/

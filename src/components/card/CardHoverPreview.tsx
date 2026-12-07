@@ -1,0 +1,257 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import { toAssetUrl } from "@/lib/tauri";
+import { useHoverStore } from "@/stores/hoverStore";
+import { useLayoutStore } from "@/stores/layoutStore";
+import { useSettingsStore } from "@/stores/settingsStore";
+import type { CardMeta } from "@/types/tracker";
+import { buildCardRadialGradient, resolveIdentityStripeColor } from "./colorStyle";
+import { ManaCost } from "./ManaCost";
+
+function CardPreviewFace({
+  card,
+  localPath,
+  faceTitle,
+  enSubtitle,
+  oracleText,
+  typeLine,
+  widthPx,
+}: {
+  card: CardMeta;
+  localPath: string | null;
+  faceTitle: string;
+  enSubtitle?: string | null;
+  oracleText: string;
+  typeLine: string | null;
+  widthPx: number;
+}) {
+  const [failedPath, setFailedPath] = useState<string | null>(null);
+  const imgFailed = failedPath !== null && failedPath === localPath;
+  const src = !imgFailed ? toAssetUrl(localPath) : null;
+  const stripe = resolveIdentityStripeColor(card);
+
+  return (
+    <div
+      style={{ width: `${widthPx}px` }}
+      className="overflow-hidden rounded-[10px] border border-white/15 bg-card-bar shadow-2xl"
+    >
+      {src ? (
+        <img
+          src={src}
+          alt={faceTitle}
+          onError={() => setFailedPath(localPath)}
+          className="aspect-[5/7] w-full object-cover"
+        />
+      ) : (
+        <div
+          className="flex aspect-[5/7] w-full flex-col justify-between p-3 text-left"
+          style={{ backgroundImage: buildCardRadialGradient(card.colors, card.types) }}
+        >
+          <div className="space-y-1.5 border-b border-white/10 pb-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-xs font-semibold leading-snug text-text-primary">
+                  {faceTitle}
+                </div>
+                {enSubtitle && faceTitle !== enSubtitle && (
+                  <div className="text-[10px] text-text-secondary truncate">
+                    {enSubtitle}
+                  </div>
+                )}
+              </div>
+              <ManaCost manaCost={card.manaCost} size="sm" />
+            </div>
+            <div className="flex items-center gap-1.5 text-[10px] text-text-secondary">
+              <span
+                className="inline-block h-2 w-2 rounded-full"
+                style={{ backgroundColor: stripe }}
+              />
+              <span className="truncate">{typeLine ?? card.types.join(" ")}</span>
+            </div>
+          </div>
+
+          <div className="my-auto rounded-lg border border-hairline bg-black/35 p-2.5 text-[11px] leading-relaxed text-text-primary whitespace-pre-line">
+            {oracleText || "—"}
+          </div>
+
+          <div className="flex items-center justify-between text-[10px] text-text-secondary tabular-nums pt-1">
+            <span>
+              {card.setCode} · {card.rarity.toUpperCase()}
+            </span>
+            <span>#{card.arenaId}</span>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function CardHoverPreview() {
+  const { t } = useTranslation();
+  const activeHover = useHoverStore((s) => s.activeHover);
+  const gameRect = useLayoutStore((s) => s.gameRect);
+  const preferredArtLang = useSettingsStore((s) => s.preferredArtLang);
+
+  if (!activeHover) {
+    return null;
+  }
+
+  const { payload, anchorRect } = activeHover;
+  const { card, draftCandidate, threatItem, trickTags } = payload;
+  // 卡面内容（卡名/卡图/规则文本）只看卡牌语言，与界面语言 locale 完全解耦
+  const isCardZh = preferredArtLang === "zh";
+
+  const faceWidth = card.isDfc ? 210 : 240;
+  const totalWidth = card.isDfc ? faceWidth * 2 + 8 : faceWidth;
+  const estimatedHeight = card.isDfc ? 372 : 418;
+
+  const safeX = (gameRect.safeViewport?.x ?? gameRect.x) - gameRect.x;
+  const safeY = (gameRect.safeViewport?.y ?? gameRect.y) - gameRect.y;
+  const safeW = gameRect.safeViewport?.width || gameRect.width || 1280;
+  const safeH = gameRect.safeViewport?.height || gameRect.height || 720;
+
+  // Flip automatically left/right depending on safe 16:9 viewport space
+  const rightSpace = safeX + safeW - (anchorRect.x + anchorRect.width);
+  const leftSpace = anchorRect.x - safeX;
+  const showRight = rightSpace >= totalWidth + 20 || leftSpace < totalWidth + 20;
+  const rawLeft = showRight
+    ? anchorRect.x + anchorRect.width + 12
+    : anchorRect.x - totalWidth - 12;
+  const left = Math.max(safeX + 8, Math.min(safeX + safeW - totalWidth - 8, rawLeft));
+  const top = Math.max(safeY + 8, Math.min(safeY + safeH - estimatedHeight - 8, anchorRect.y));
+
+  const frontTitle =
+    isCardZh && card.nameZh
+      ? card.nameZh.split(" // ")[0]
+      : card.nameEn.split(" // ")[0];
+  const backTitle = isCardZh
+    ? card.backZhName || card.nameEn.split(" // ")[1] || t("overlay.backFace")
+    : card.nameEn.split(" // ")[1] || t("overlay.backFace");
+  const frontText = isCardZh && card.zhText ? card.zhText : card.enText;
+  const backText = isCardZh ? card.backZhText || "" : "";
+  const needsZhSupplemental =
+    isCardZh && Boolean(card.localFrontImgPath) && card.frontImgLang === "en" && Boolean(card.zhText);
+
+  return (
+    <div
+      style={{ left: `${left}px`, top: `${top}px`, width: `${totalWidth}px` }}
+      className="pointer-events-none fixed z-50 space-y-2 transition duration-180 ease-hdt-ease"
+    >
+      <div className="flex items-start gap-2">
+        <CardPreviewFace
+          card={card}
+          localPath={card.localFrontImgPath}
+          faceTitle={frontTitle}
+          enSubtitle={isCardZh ? card.nameEn.split(" // ")[0] : null}
+          oracleText={frontText}
+          typeLine={isCardZh ? card.typeLineZh : null}
+          widthPx={faceWidth}
+        />
+        {card.isDfc && (
+          <CardPreviewFace
+            card={card}
+            localPath={card.localBackImgPath}
+            faceTitle={backTitle}
+            enSubtitle={isCardZh ? card.nameEn.split(" // ")[1] ?? null : null}
+            oracleText={backText}
+            typeLine={null}
+            widthPx={faceWidth}
+          />
+        )}
+      </div>
+
+      {/* Compact ZH Oracle strip when EN image is rendered in ZH mode */}
+      {needsZhSupplemental && (
+        <div className="rounded-lg frosted-panel px-3 py-2 text-[11px] leading-relaxed text-text-primary shadow-xl">
+          <div className="mb-0.5 text-[10px] font-semibold text-accent-trick">
+            {t("overlay.zhOracleToggle")} · {frontTitle}
+          </div>
+          <div className="whitespace-pre-line">{card.zhText}</div>
+        </div>
+      )}
+
+      {/* Limited / Draft / Threat / Trick supplementary strip */}
+      {(card.limitedRating || draftCandidate || threatItem || (trickTags && trickTags.length > 0)) && (
+        <div className="rounded-lg frosted-panel px-3 py-2 text-[11px] text-text-primary shadow-xl space-y-1">
+          {draftCandidate ? (
+            <>
+              <div className="flex items-center justify-between gap-2 tabular-nums">
+                <span className="font-semibold text-accent-pro">
+                  #{draftCandidate.rank} · {t("overlay.hoverScore")} {draftCandidate.score.toFixed(1)}
+                </span>
+                <span className="text-text-secondary">
+                  {t("overlay.hoverSynergy")}{" "}
+                  <span
+                    className={
+                      draftCandidate.synergyDelta >= 0
+                        ? "text-accent-picked"
+                        : "text-threat-A"
+                    }
+                  >
+                    {draftCandidate.synergyDelta >= 0 ? "+" : ""}
+                    {draftCandidate.synergyDelta.toFixed(1)}
+                  </span>
+                </span>
+              </div>
+              {card.limitedRating && (
+                <div className="flex items-center justify-between text-[10px] text-text-secondary tabular-nums">
+                  <span>
+                    GIH WR{" "}
+                    {card.limitedRating.gihWr != null
+                      ? `${(card.limitedRating.gihWr * 100).toFixed(1)}%`
+                      : "—"}
+                  </span>
+                  <span>
+                    {t("overlay.hoverAlsa")}{" "}
+                    {card.limitedRating.alsa != null ? card.limitedRating.alsa.toFixed(1) : "—"}
+                  </span>
+                  <span className="font-semibold text-text-primary">
+                    {card.limitedRating.grade ?? "—"}
+                  </span>
+                </div>
+              )}
+              {draftCandidate.reasons.length > 0 && (
+                <div className="text-[10px] text-text-secondary">
+                  {draftCandidate.reasons.join(" · ")}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] tabular-nums">
+              {card.limitedRating && (
+                <span className="text-text-secondary">
+                  GIH WR{" "}
+                  <strong className="text-text-primary">
+                    {card.limitedRating.gihWr != null
+                      ? `${(card.limitedRating.gihWr * 100).toFixed(1)}%`
+                      : "—"}
+                  </strong>
+                  {" · "}
+                  IWD{" "}
+                  <strong className="text-text-primary">
+                    {card.limitedRating.iwd != null
+                      ? `${(card.limitedRating.iwd * 100).toFixed(1)}pp`
+                      : "—"}
+                  </strong>
+                  {card.limitedRating.grade ? ` · ${card.limitedRating.grade}` : ""}
+                </span>
+              )}
+              {threatItem && (
+                <span
+                  className={`font-semibold ${
+                    threatItem.tier === "S" ? "text-threat-S" : "text-threat-A"
+                  }`}
+                >
+                  [{threatItem.tier}] {threatItem.threatScore}/99
+                </span>
+              )}
+              {trickTags && trickTags.length > 0 && (
+                <span className="text-accent-trick">{trickTags.join(" · ")}</span>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
