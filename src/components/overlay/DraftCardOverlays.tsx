@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LayoutDashboard, Lock, RotateCcw, Sparkles } from "lucide-react";
 import {
@@ -9,7 +9,6 @@ import { ManaCost } from "@/components/card/ManaCost";
 import { showDashboardWindow, toAssetUrl } from "@/lib/tauri";
 import { sortPackCardsMtgaOrder } from "@/mock/mockData";
 import { useDraftStore } from "@/stores/draftStore";
-import { registerHoverTarget, unregisterHoverTarget } from "@/stores/hoverStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { DraftPickCandidate, LogicalRect } from "@/types/tracker";
@@ -30,29 +29,12 @@ function DraftPackCardSlot({
   const preferredArtLang = useSettingsStore((s) => s.preferredArtLang);
   const slotRef = useRef<HTMLDivElement | null>(null);
   const [failedFrontPath, setFailedFrontPath] = useState<string | null>(null);
-  const hoverId = `draft-pack-${candidate.card.arenaId}`;
   const frontArtFailed =
     failedFrontPath !== null && failedFrontPath === candidate.card.localFrontImgPath;
   const frontArtUrl =
     showBackdrop && !frontArtFailed
       ? toAssetUrl(candidate.card.localFrontImgPath)
       : null;
-
-  useEffect(() => {
-    const el = slotRef.current;
-    if (!el) {
-      return;
-    }
-    registerHoverTarget(hoverId, el, {
-      id: hoverId,
-      card: candidate.card,
-      context: "draft",
-      draftCandidate: candidate,
-    });
-    return () => {
-      unregisterHoverTarget(hoverId);
-    };
-  }, [hoverId, candidate]);
 
   const gihPct =
     candidate.card.limitedRating?.gihWr != null
