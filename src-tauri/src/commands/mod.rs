@@ -14,4 +14,4 @@ pub use self::overlay::{
 };
 pub use self::settings::{get_app_preferences, set_app_preferences};
 pub use self::sync::{get_db_stats, lookup_card, sync_local_and_mtgch};
-pub use self::system::run_health_check;
+pub use self::system::{exit_app, run_health_check};

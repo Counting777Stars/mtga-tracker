@@ -1,16 +1,19 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CardHoverPreview } from "@/components/card/CardHoverPreview";
 import { BombAlertToast } from "@/components/overlay/BombAlertToast";
 import { DraftBriefPanel } from "@/components/overlay/DraftBriefPanel";
 import { DraftCardOverlays } from "@/components/overlay/DraftCardOverlays";
 import { LimitedTricksWidget } from "@/components/overlay/LimitedTricksWidget";
+import { ManaCapsule } from "@/components/overlay/ManaCapsule";
 import { OpponentPanel } from "@/components/overlay/OpponentPanel";
 import { PlayerDeckPanel } from "@/components/overlay/PlayerDeckPanel";
+import { WaitingStatusBar } from "@/components/overlay/WaitingStatusBar";
 import {
   getLiveMatchSnapshot,
   isTauriRuntime,
   onAppPreferencesChanged,
+  onCalibrationState,
   onCardsImagesHydrated,
   onCursorPos,
   onDraftCalibrationSaved,
@@ -29,10 +32,14 @@ import {
 } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { useSettingsStore } from "@/stores/settingsStore";
+import type { CalibrationState } from "@/types/tracker";
 
 export function OverlayApp() {
   const { t } = useTranslation();
   const isEditMode = useLayoutStore((s) => s.isEditMode);
+  const [calibration, setCalibration] = useState<CalibrationState | null>(null);
+  const formatCategory = useMatchStore((s) => s.matchState.formatCategory);
+  const openManaCapsule = useSettingsStore((s) => s.openManaCapsule);
   const activeScene = useLayoutStore((s) => s.activeScene);
   const previewBackdrop = useLayoutStore((s) => s.previewBackdrop);
   const gameRect = useLayoutStore((s) => s.gameRect);
@@ -156,6 +163,7 @@ export function OverlayApp() {
       onCardsImagesHydrated((items) => {
         useMatchStore.getState().hydrateCards(items);
       }),
+      onCalibrationState((state) => setCalibration(state)),
       onVisibilityChanged((ev) => {
         if (!ev.visible) {
           useHoverStore.getState().clearHoverSession();
@@ -271,10 +279,29 @@ export function OverlayApp() {
             aria-hidden="true"
             className="pointer-events-none fixed inset-1 z-40 rounded-xl border-2 border-dashed border-edit-mode"
           />
+          {calibration && !calibration.mtgaDetected && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none fixed inset-0 z-0 opacity-[0.16]"
+              style={{
+                backgroundImage:
+                  "linear-gradient(to right, rgba(255,255,255,0.35) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.35) 1px, transparent 1px)",
+                backgroundSize: "24px 24px",
+              }}
+            />
+          )}
           <div className="pointer-events-none fixed bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full frosted-panel border border-edit-mode/60 px-3 py-1 text-[11px] font-medium text-accent-trick shadow-lg tabular-nums">
-            {t("overlay.editMode")} · {Math.round(gameRect.width)}×
-            {Math.round(gameRect.height)} @{" "}
-            {Math.round(gameRect.scaleFactor * 100)}%
+            {t("overlay.editMode")} ·{" "}
+            {calibration
+              ? t("overlay.calibrationTarget", {
+                  w: Math.round(calibration.targetRect.width),
+                  h: Math.round(calibration.targetRect.height),
+                  dpr: Math.round(calibration.dpr * 100),
+                })
+              : `${Math.round(gameRect.width)}×${Math.round(gameRect.height)} @ ${Math.round(gameRect.scaleFactor * 100)}%`}
+            {calibration && !calibration.mtgaDetected
+              ? ` · ${t("overlay.calibrationNoMtga")}`
+              : ""}
           </div>
         </>
       )}
@@ -282,16 +309,18 @@ export function OverlayApp() {
       {/* Scene A: Match Deck & Limited Assist Overlay */}
       {activeScene === "match" &&
         (isWaitingForMatch ? (
-          // Live 模式且无对局：只显示居中磨砂空态胶囊，不渲染牌库/对手面板。
-          <div className="pointer-events-none fixed left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full frosted-panel px-3 py-1 text-xs text-text-secondary shadow-lg">
-            {t("overlay.waitingForMatch")}
-          </div>
+          // Live 模式且无对局：可拖迷你状态条（D7/Q6），不再固定屏幕正中。
+          <WaitingStatusBar />
         ) : (
           <>
             <BombAlertToast />
             <OpponentPanel />
             <PlayerDeckPanel />
-            <LimitedTricksWidget />
+            {formatCategory === "limited" ? (
+              <LimitedTricksWidget />
+            ) : openManaCapsule ? (
+              <ManaCapsule />
+            ) : null}
           </>
         ))}
 

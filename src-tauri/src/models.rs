@@ -348,6 +348,18 @@ pub struct OverlayLayoutConfig {
     pub opponent: PanelAnchor,
     pub limited_tricks: PanelAnchor,
     pub draft_brief: PanelAnchor,
+    #[serde(default = "default_mana_capsule_anchor")]
+    pub mana_capsule: PanelAnchor,
+    #[serde(default = "default_waiting_status_anchor")]
+    pub waiting_status: PanelAnchor,
+}
+
+fn default_mana_capsule_anchor() -> PanelAnchor {
+    PanelAnchor { x: 16.0, y: 320.0 }
+}
+
+fn default_waiting_status_anchor() -> PanelAnchor {
+    PanelAnchor { x: 150.0, y: 44.0 }
 }
 
 impl Default for OverlayLayoutConfig {
@@ -359,6 +371,8 @@ impl Default for OverlayLayoutConfig {
             opponent: PanelAnchor { x: 16.0, y: 56.0 },
             limited_tricks: PanelAnchor { x: 700.0, y: 472.0 },
             draft_brief: PanelAnchor { x: 16.0, y: 56.0 },
+            mana_capsule: default_mana_capsule_anchor(),
+            waiting_status: default_waiting_status_anchor(),
         }
     }
 }
@@ -382,6 +396,12 @@ pub struct MockControlEvent {
 pub struct AppPreferences {
     pub locale: String,
     pub preferred_art_lang: String,
+    #[serde(default = "default_true")]
+    pub open_mana_capsule: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for AppPreferences {
@@ -389,6 +409,7 @@ impl Default for AppPreferences {
         Self {
             locale: "zh-CN".to_string(),
             preferred_art_lang: "zh".to_string(),
+            open_mana_capsule: true,
         }
     }
 }
@@ -432,8 +453,24 @@ pub struct MatchLiveSnapshot {
     pub opponent_revealed_hand_grp_ids: Vec<i32>,
     pub opponent_open_mana_total: i32,
     pub opponent_open_mana_land_grp_ids: Vec<i32>,
+    /// Rust-authoritative WUBRG availability for the open-mana indicator (basic lands are
+    /// matched by name, other lands heuristically by their `en_text` mana production).
+    pub opponent_open_mana_colors: BTreeMap<String, u32>,
     pub manual_open_mana: ManualOpenManaPayload,
     pub last_result: String,
+}
+
+/// One-shot `overlay:calibration_state` payload emitted while the overlay is in edit mode.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct CalibrationState {
+    pub mtga_detected: bool,
+    /// Overlay window target in physical pixels (MTGA client area, or the primary work area).
+    pub physical: PhysicalRect,
+    pub logical: LogicalRect,
+    pub dpr: f64,
+    pub target_rect: LogicalRect,
+    pub safe_viewport: LogicalRect,
 }
 
 /// Persisted overlay deck-view preference (sort key + land grouping).
@@ -461,4 +498,27 @@ impl Default for MatchDeckViewPrefs {
 pub struct CardLookupItem {
     pub arena_id: i64,
     pub card: Option<CardMeta>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_overlay_layout_json_gets_new_anchor_defaults() {
+        // Shape persisted by Phase 2 before the 3c anchors existed.
+        let legacy = r#"{"cardScale":1.0,"followFocus":false,"playerDeck":{"x":990.0,"y":56.0},"opponent":{"x":16.0,"y":56.0},"limitedTricks":{"x":700.0,"y":472.0},"draftBrief":{"x":16.0,"y":56.0}}"#;
+        let layout: OverlayLayoutConfig =
+            serde_json::from_str(legacy).expect("legacy layout must keep loading");
+        assert_eq!(layout.mana_capsule, default_mana_capsule_anchor());
+        assert_eq!(layout.waiting_status, default_waiting_status_anchor());
+    }
+
+    #[test]
+    fn legacy_app_preferences_default_the_capsule_toggle_on() {
+        let legacy = r#"{"locale":"zh-CN","preferredArtLang":"zh"}"#;
+        let prefs: AppPreferences =
+            serde_json::from_str(legacy).expect("legacy prefs must keep loading");
+        assert!(prefs.open_mana_capsule);
+    }
 }

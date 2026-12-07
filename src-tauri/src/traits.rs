@@ -4,7 +4,7 @@ use crate::db::Database;
 use crate::error::AppError;
 use crate::models::{
     DeckBuildRequest, DeckBuildResult, DeckGuideRequest, DraftScoreItem, DraftScoreRequest,
-    GameWindowMetrics, LogicalRect, ProviderCardData,
+    GameWindowMetrics, LogicalRect, PhysicalRect, ProviderCardData,
 };
 
 /// Abstracts card metadata sources (local `.mtga`, `mtgch.com`, Scryfall, etc.)
@@ -38,6 +38,12 @@ pub trait OverlayPlatform: Send + Sync {
     fn enable_dpi_awareness(&self);
 
     fn find_mtga_window_metrics(&self) -> Option<GameWindowMetrics>;
+
+    /// Primary monitor work area in physical pixels (taskbar excluded); used as the edit-mode
+    /// calibration fallback when no MTGA window is detected.
+    fn primary_work_area(&self) -> Option<PhysicalRect> {
+        None
+    }
 
     fn set_click_through(&self, overlay_hwnd: isize, ignore: bool) -> Result<(), AppError>;
 

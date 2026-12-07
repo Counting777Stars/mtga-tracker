@@ -80,6 +80,7 @@ pub fn build_snapshot(
         opponent_revealed_hand_grp_ids: revealed,
         opponent_open_mana_total: state.opponent_open_mana_total,
         opponent_open_mana_land_grp_ids: state.opponent_open_mana_grp_ids.clone(),
+        opponent_open_mana_colors: opponent_mana_colors(db, &state.opponent_open_mana_grp_ids),
         manual_open_mana: manual,
         last_result: state.last_result.clone(),
     };
@@ -114,6 +115,91 @@ fn apply_just_changed(snapshot: &mut MatchLiveSnapshot, previous: Option<&MatchL
             card.just_changed = Some("played".to_string());
         }
     }
+}
+
+/// WUBRG availability for the open-mana indicator.
+///
+/// Basic lands are matched by name; every other land is inferred from its `en_text` mana
+/// production (`Add {U}`, `Add one mana of any color`, ...). Heuristic by design: an unknown land
+/// contributes nothing and is logged at debug level.
+fn opponent_mana_colors(
+    db: &Database,
+    land_ids: &[i32],
+) -> std::collections::BTreeMap<String, u32> {
+    let mut colors: std::collections::BTreeMap<String, u32> = ["W", "U", "B", "R", "G"]
+        .into_iter()
+        .map(|color| (color.to_string(), 0))
+        .collect();
+    if land_ids.is_empty() {
+        return colors;
+    }
+    let ids: Vec<i64> = land_ids.iter().map(|id| i64::from(*id)).collect();
+    let rows = repo::get_cards_batch(db, &ids).unwrap_or_default();
+    for arena_id in land_ids {
+        let Some(row) = rows.get(&i64::from(*arena_id)) else {
+            tracing::debug!(arena_id, "open-mana land missing from cards table");
+            continue;
+        };
+        if let Some(color) = basic_land_color(&row.name_en) {
+            if let Some(count) = colors.get_mut(color) {
+                *count += 1;
+            }
+            continue;
+        }
+        let produced = produced_colors_from_text(&row.en_text);
+        if produced.is_empty() {
+            tracing::debug!(
+                arena_id,
+                name = %row.name_en,
+                "cannot infer mana production for open-mana land"
+            );
+            continue;
+        }
+        for color in produced {
+            if let Some(count) = colors.get_mut(color) {
+                *count += 1;
+            }
+        }
+    }
+    colors
+}
+
+/// Exact basic-land mapping; `Snow-Covered *` variants are covered, `* Vista` fetch lands are not.
+fn basic_land_color(name_en: &str) -> Option<&'static str> {
+    let name = name_en.trim().to_ascii_lowercase();
+    let name = name.strip_prefix("snow-covered ").unwrap_or(&name).trim();
+    match name {
+        "plains" => Some("W"),
+        "island" => Some("U"),
+        "swamp" => Some("B"),
+        "mountain" => Some("R"),
+        "forest" => Some("G"),
+        _ => None,
+    }
+}
+
+fn produced_colors_from_text(en_text: &str) -> Vec<&'static str> {
+    const SYMBOLS: [(&str, &str); 5] = [
+        ("{W}", "W"),
+        ("{U}", "U"),
+        ("{B}", "B"),
+        ("{R}", "R"),
+        ("{G}", "G"),
+    ];
+    let upper = en_text.to_ascii_uppercase();
+    let mut produced: Vec<&'static str> = Vec::new();
+    if upper.contains("ANY COLOR") {
+        // Availability cap: the land can produce one of each, so count each color once.
+        produced.extend(["W", "U", "B", "R", "G"]);
+    }
+    for (symbol, color) in SYMBOLS {
+        if upper.contains(symbol) {
+            produced.push(color);
+        }
+    }
+    produced.sort_unstable();
+    produced.dedup();
+    produced
 }
 
 fn simple_card(grp_id: i32, count: i32) -> MatchLiveCardCount {
@@ -189,9 +275,24 @@ mod tests {
             opponent_revealed_hand_grp_ids: Vec::new(),
             opponent_open_mana_total: 0,
             opponent_open_mana_land_grp_ids: Vec::new(),
+            opponent_open_mana_colors: Default::default(),
             manual_open_mana: ManualOpenManaPayload::default(),
             last_result: String::new(),
         }
+    }
+
+    #[test]
+    fn basic_lands_and_mana_text_map_to_wubrg() {
+        assert_eq!(super::basic_land_color("Island"), Some("U"));
+        assert_eq!(super::basic_land_color("snow-covered forest"), Some("G"));
+        // Fetch lands are not basic lands; they go through the text heuristic instead.
+        assert_eq!(super::basic_land_color("Prismatic Vista"), None);
+
+        let dual = super::produced_colors_from_text("({T}: Add {G} or {W}.)");
+        assert_eq!(dual, vec!["G", "W"]);
+        let any = super::produced_colors_from_text("Add one mana of any color.");
+        assert_eq!(any, vec!["B", "G", "R", "U", "W"]);
+        assert!(super::produced_colors_from_text("").is_empty());
     }
 
     #[test]

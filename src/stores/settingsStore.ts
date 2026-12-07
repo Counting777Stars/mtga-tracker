@@ -15,6 +15,8 @@ interface SettingsState {
   applyPreferencesFromEvent: (prefs: AppPreferences) => void;
   setLocale: (locale: Locale) => void;
   setPreferredArtLang: (lang: "zh" | "en") => void;
+  openManaCapsule: boolean;
+  setOpenManaCapsule: (enabled: boolean) => void;
 }
 
 function enqueuePreferencePersist(
@@ -39,6 +41,7 @@ function enqueuePreferencePersist(
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   locale: "zh-CN",
   preferredArtLang: "zh",
+  openManaCapsule: true,
   hydrated: false,
 
   hydratePreferences: async () => {
@@ -52,6 +55,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         set({
           locale: prefs.locale,
           preferredArtLang: prefs.preferredArtLang,
+          openManaCapsule: prefs.openManaCapsule ?? true,
           hydrated: true,
         });
         return prefs;
@@ -63,6 +67,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     return {
       locale: get().locale,
       preferredArtLang: get().preferredArtLang,
+      openManaCapsule: get().openManaCapsule,
     };
   },
 
@@ -76,6 +81,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     set({
       locale: prefs.locale,
       preferredArtLang: prefs.preferredArtLang,
+      openManaCapsule: prefs.openManaCapsule ?? true,
       hydrated: true,
     });
   },
@@ -88,6 +94,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       () => ({
         locale: get().locale,
         preferredArtLang: get().preferredArtLang,
+        openManaCapsule: get().openManaCapsule,
       }),
       (saved) => {
         if (pendingSaveCount <= 1) {
@@ -97,6 +104,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           set({
             locale: saved.locale,
             preferredArtLang: saved.preferredArtLang,
+            openManaCapsule: saved.openManaCapsule ?? true,
           });
         }
       }
@@ -110,6 +118,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       () => ({
         locale: get().locale,
         preferredArtLang: get().preferredArtLang,
+        openManaCapsule: get().openManaCapsule,
       }),
       (saved) => {
         if (pendingSaveCount <= 1) {
@@ -119,7 +128,25 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           set({
             locale: saved.locale,
             preferredArtLang: saved.preferredArtLang,
+            openManaCapsule: saved.openManaCapsule ?? true,
           });
+        }
+      }
+    );
+  },
+
+  setOpenManaCapsule: (enabled) => {
+    localPrefsRev += 1;
+    set({ openManaCapsule: enabled });
+    enqueuePreferencePersist(
+      () => ({
+        locale: get().locale,
+        preferredArtLang: get().preferredArtLang,
+        openManaCapsule: get().openManaCapsule,
+      }),
+      (saved) => {
+        if (pendingSaveCount <= 1) {
+          set({ openManaCapsule: saved.openManaCapsule ?? true });
         }
       }
     );

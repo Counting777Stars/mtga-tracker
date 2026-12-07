@@ -73,7 +73,7 @@ python tools\arch_guard.py .
 
 与 `layout.json` 的 `debt` 保持同步。
 
-- Phase 3b 已实现且两轮代码审查通过（`c8a2e66` 签字 Go）；**Phase 3c 进行中**：3c-1（完赛快照落库 6 字段 / F2 ×0 / F3 重放守卫）、3c-2（快照坟场放逐 + justChanged + 排序/聚合/自适应面板）、3c-4（轮抓 hover 门控）已完成，3c-3（费用颜色/托盘/校准）待做；文件交换通道见 `reviews/phase3/exchange/`。
+- Phase 3b 已实现且两轮代码审查通过（`c8a2e66` 签字 Go）；**Phase 3c 四步全部完成**（3c-1 快照落库 / 3c-2 面板信息架构 / 3c-3 托盘·费用颜色·校准 / 3c-4 轮抓 hover 门控），**待实机复测**；关窗语义已改为「× = 最小化到托盘，托盘/顶栏按钮才退出」。文件交换通道见 `reviews/phase3/exchange/`。
 - Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行（见 `reviews/phase3/review-round-1.md`）。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - `arch_guard` 现存 0 FAIL；3 条 `SIZE-002`（Rust 大文件）在 `baseline_caps` 封顶内，只降不增。

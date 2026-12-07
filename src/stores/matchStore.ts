@@ -95,6 +95,7 @@ const EMPTY_LIVE_SNAPSHOT: MatchLiveSnapshot = {
   opponentRevealedHandGrpIds: [],
   opponentOpenManaTotal: 0,
   opponentOpenManaLandGrpIds: [],
+  opponentOpenManaColors: {},
   manualOpenMana: { enabled: false, total: 0, colors: {} },
   lastResult: "",
 };

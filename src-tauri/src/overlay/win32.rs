@@ -1,5 +1,5 @@
 use crate::error::AppError;
-use crate::models::{GameWindowMetrics, LogicalRect};
+use crate::models::{GameWindowMetrics, LogicalRect, PhysicalRect};
 use crate::traits::OverlayPlatform;
 
 #[cfg(windows)]
@@ -24,6 +24,36 @@ impl WindowsOverlayPlatform {
 
 #[cfg(windows)]
 impl OverlayPlatform for WindowsOverlayPlatform {
+    fn primary_work_area(&self) -> Option<PhysicalRect> {
+        use windows::Win32::Foundation::RECT;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            SystemParametersInfoW, SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
+        };
+        let mut rect = RECT::default();
+        let result = unsafe {
+            SystemParametersInfoW(
+                SPI_GETWORKAREA,
+                0,
+                Some(&mut rect as *mut RECT as *mut std::ffi::c_void),
+                SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
+            )
+        };
+        if result.is_err() {
+            return None;
+        }
+        let width = (rect.right - rect.left).max(0) as u32;
+        let height = (rect.bottom - rect.top).max(0) as u32;
+        if width == 0 || height == 0 {
+            return None;
+        }
+        Some(PhysicalRect {
+            x: rect.left,
+            y: rect.top,
+            width,
+            height,
+        })
+    }
+
     fn enable_dpi_awareness(&self) {
         use windows::Win32::UI::HiDpi::{
             SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,

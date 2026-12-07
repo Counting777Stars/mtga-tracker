@@ -16,19 +16,23 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::Manager;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tauri_plugin_shell::ShellExt;
 use tracing::{info, warn};
 
 use crate::commands::{
-    dispatch_overlay_mock_control, get_app_preferences, get_db_stats, get_draft_calibration,
-    get_live_match_snapshot, get_match_deck_view, get_overlay_layout, lookup_card,
-    lookup_cards_batch, run_health_check, set_match_deck_view,
-    save_draft_calibration, save_overlay_layout, set_app_preferences, set_interactive_hotzones,
-    set_manual_open_mana, set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window,
-    sync_local_and_mtgch, toggle_overlay_window,
+    dispatch_overlay_mock_control, exit_app, get_app_preferences, get_db_stats,
+    get_draft_calibration, get_live_match_snapshot, get_match_deck_view, get_overlay_layout,
+    lookup_card, lookup_cards_batch, run_health_check, save_draft_calibration, save_overlay_layout,
+    set_app_preferences, set_interactive_hotzones, set_manual_open_mana, set_match_deck_view,
+    set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window, sync_local_and_mtgch,
+    toggle_overlay_window,
 };
 use crate::config::AppPaths;
+use crate::db::repo;
 use crate::db::Database;
 use crate::logging::init_logging;
 use crate::overlay::manager::{
@@ -156,14 +160,41 @@ pub fn run() {
                 Arc::clone(&shutdown),
             );
 
-            // 暂无系统托盘：关主窗口即整体退出，避免残留进程锁死 EBWebView。
+            // D6/Q1：关窗 = 最小化到托盘；真正退出走托盘菜单或 Dashboard 顶栏按钮。
+            // 托盘创建失败时退回"关窗即退出"，避免用户把窗口藏起来后无法唤回。
+            let tray_zh = repo::get_setting(&db, "app_preferences")
+                .ok()
+                .flatten()
+                .and_then(|raw| serde_json::from_str::<crate::models::AppPreferences>(&raw).ok())
+                .map(|prefs| prefs.locale.starts_with("zh"))
+                .unwrap_or(true);
+            let tray_ready = match build_tray(
+                app.handle(),
+                Arc::clone(&shutdown),
+                Arc::clone(&overlay_controller),
+                Arc::clone(&overlay_platform),
+                tray_zh,
+            ) {
+                Ok(()) => true,
+                Err(err) => {
+                    warn!(error = %err, "failed to create tray icon; falling back to exit-on-close");
+                    false
+                }
+            };
             if let Some(dashboard) = app.get_webview_window("dashboard") {
                 let app_handle = app.handle().clone();
-                let shutdown_flag = Arc::clone(&shutdown);
+                let close_shutdown = Arc::clone(&shutdown);
                 dashboard.on_window_event(move |event| {
-                    if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
-                        shutdown_flag.store(true, Ordering::Release);
-                        app_handle.exit(0);
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                        if tray_ready {
+                            api.prevent_close();
+                            if let Some(window) = app_handle.get_webview_window("dashboard") {
+                                let _ = window.hide();
+                            }
+                        } else {
+                            close_shutdown.store(true, Ordering::Release);
+                            app_handle.exit(0);
+                        }
                     }
                 });
             }
@@ -202,7 +233,125 @@ pub fn run() {
             show_dashboard_window,
             get_app_preferences,
             set_app_preferences,
+            exit_app,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+
+/// System tray (D6): left click opens the dashboard, right click shows the menu, and the only
+/// ways to actually exit are the tray "退出应用" item or the Dashboard quit button.
+fn build_tray(
+    app: &tauri::AppHandle,
+    shutdown: Arc<AtomicBool>,
+    controller: Arc<OverlayController>,
+    platform: Arc<dyn OverlayPlatform>,
+    zh: bool,
+) -> tauri::Result<()> {
+    // D6：菜单文案按启动时 locale 固定，不做运行期热重建。
+    let labels = if zh {
+        [
+            "打开主面板",
+            "显示 / 隐藏悬浮窗",
+            "锁定 / 解锁编辑态 (Alt+L)",
+            "打开数据目录",
+            "打开日志目录",
+            "退出应用",
+        ]
+    } else {
+        [
+            "Open dashboard",
+            "Show / hide overlay",
+            "Lock / unlock edit mode (Alt+L)",
+            "Open data folder",
+            "Open logs folder",
+            "Quit",
+        ]
+    };
+    let open_dashboard = MenuItem::with_id(app, "open_dashboard", labels[0], true, None::<&str>)?;
+    let toggle_overlay =
+        MenuItem::with_id(app, "toggle_overlay", labels[1], true, None::<&str>)?;
+    let toggle_edit = MenuItem::with_id(app, "toggle_edit", labels[2], true, None::<&str>)?;
+    let open_data = MenuItem::with_id(app, "open_data", labels[3], true, None::<&str>)?;
+    let open_logs = MenuItem::with_id(app, "open_logs", labels[4], true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", labels[5], true, None::<&str>)?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &open_dashboard,
+            &toggle_overlay,
+            &toggle_edit,
+            &open_data,
+            &open_logs,
+            &quit,
+        ],
+    )?;
+
+    let menu_shutdown = Arc::clone(&shutdown);
+    let menu_controller = Arc::clone(&controller);
+    let menu_platform = Arc::clone(&platform);
+    let mut builder = TrayIconBuilder::with_id("mtga-tracker-tray")
+        .tooltip("MTGA Tracker")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(move |app, event| match event.id().as_ref() {
+            "open_dashboard" => focus_dashboard(app),
+            "toggle_overlay" => toggle_overlay_visibility(app),
+            "toggle_edit" => {
+                let next = !menu_controller.is_edit_mode();
+                apply_edit_mode_and_notify(app, &menu_controller, menu_platform.as_ref(), next);
+            }
+            "open_data" => open_app_dir(app, false),
+            "open_logs" => open_app_dir(app, true),
+            "quit" => {
+                menu_shutdown.store(true, Ordering::Release);
+                app.exit(0);
+            }
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                ..
+            } = event
+            {
+                focus_dashboard(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    builder.build(app)?;
+    Ok(())
+}
+
+fn focus_dashboard(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("dashboard") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn toggle_overlay_visibility(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window("overlay") {
+        if window.is_visible().unwrap_or(false) {
+            let _ = window.hide();
+        } else {
+            let _ = window.show();
+        }
+    }
+}
+
+// plugin-shell `open` is deprecated upstream in favour of tauri-plugin-opener;
+// keeping it avoids adding a new permission surface just to open two folders.
+#[allow(deprecated)]
+fn open_app_dir(app: &tauri::AppHandle, logs: bool) {
+    let Ok(base) = app.path().app_data_dir() else {
+        return;
+    };
+    let target = if logs { base.join("logs") } else { base };
+    let _ = app.shell().open(target.to_string_lossy().to_string(), None);
 }

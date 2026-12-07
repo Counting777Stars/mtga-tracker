@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppError,
   AppPreferences,
+  CalibrationState,
   CardLookupItem,
   CardMeta,
   CursorPosEvent,
@@ -108,6 +109,21 @@ export async function setMatchDeckView(
   return invoke<void>("set_match_deck_view", { prefs });
 }
 
+/** Q1：显式退出（托盘菜单同路径） */
+export async function exitApp(): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  return invoke<void>("exit_app");
+}
+
+/** 编辑态校准诊断帧（3c-3 / D7） */
+export function onCalibrationState(
+  handler: (payload: CalibrationState) => void
+): Promise<UnlistenFn> {
+  return safeListen<CalibrationState>("overlay:calibration_state", handler);
+}
+
 export async function getLiveMatchSnapshot(): Promise<MatchLiveSnapshot> {
   if (!isTauriRuntime()) {
     return {
@@ -132,6 +148,7 @@ export async function getLiveMatchSnapshot(): Promise<MatchLiveSnapshot> {
       opponentRevealedHandGrpIds: [],
       opponentOpenManaTotal: 0,
       opponentOpenManaLandGrpIds: [],
+      opponentOpenManaColors: {},
       manualOpenMana: { enabled: false, total: 0, colors: {} },
       lastResult: "",
     };

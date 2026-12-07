@@ -4,7 +4,13 @@ import { useLayoutStore } from "@/stores/layoutStore";
 import type { PanelAnchor } from "@/types/tracker";
 
 interface DraggableOverlayPanelProps {
-  panelKey: "playerDeck" | "opponent" | "limitedTricks" | "draftBrief";
+  panelKey:
+    | "playerDeck"
+    | "opponent"
+    | "limitedTricks"
+    | "draftBrief"
+    | "manaCapsule"
+    | "waitingStatus";
   title: string;
   widthPx: number;
   zIndexClass?: string;

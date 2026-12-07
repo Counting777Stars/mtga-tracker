@@ -14,7 +14,7 @@
 | **Phase 2**：Mock 驱动 HDT+Firestone 悬浮窗 UI 与 Win32 高 DPI 穿透 | ✅ **已完成**（2026-12-07 用户实机 `pnpm.cmd tauri dev` 终验放行） | 初版 Round 3 **Go**；视觉三项修复 pass Round 2 **Go** | `tsc --noEmit && vite build` 通过；`phase2_overlay.rs` **5 passed**；`python -m unittest discover -s tests -v` **24 passed** |
 | **Phase 3a**：`log_parser` 尾追 + `engine` GRE 状态机 + 离线回放测试 | 🚧 **待独立审查**（单子见 `reviews/phase3/review-round-1.md`） | — | `log_replay.rs` **20 passed**；`cargo test` 25 单测 + 20 回放 + 11 Phase 1（1 ignored）+ 5 Phase 2 全绿 |
 | **Phase 3b**：`MatchService` 实时推送、批量水合与完赛落库 | ✅ **代码审查 Go（`c8a2e66` 对端签字）**，待实机一局终验 | 规格 v4 Round 4 **Go**；实现审查两轮：`reviews/phase3/phase3b-code-review-response.md` → 终审签字 `reviews/phase3/phase3b-code-review-signoff.md` | `cargo test` 26 单测 / 20 回放 / 11 Phase 1（1 ignored）/ 5 Phase 2 / **5 Phase 3b**；`check:all` 0 FAIL、1 既有 WARN、3 条封顶内 DEBT |
-| **Phase 3c**：实机反馈修复（3c-1 数据正确性 → 3c-2 面板架构 → 3c-3 交互/托盘 → 3c-4 轮抓预览） | 🚧 **3c-1 / 3c-2 / 3c-4 已完成**，3c-3（开放费用颜色 + 非限制赛微胶囊 + 托盘/关窗 + 校准诊断/等待条）进行中 | Neon 裁决 D1–D8 全批准（`reviews/phase3/phase3c-rulings.md`）；文件交换通道 `reviews/phase3/exchange/`（agy CLI 往返已留痕，Gemini 周额度耗尽后转网页中继） | `cargo test` 70 项（69 passed / 1 ignored）；`check:all` 0 FAIL、1 既有 WARN、3 条封顶内 DEBT；build 323.15 kB |
+| **Phase 3c**：实机反馈修复（3c-1 数据正确性 → 3c-2 面板架构 → 3c-3 交互/托盘 → 3c-4 轮抓预览） | ✅ **3c-1 / 3c-2 / 3c-3 / 3c-4 全部完成**（2026-12-08），待实机复测 | Neon 裁决 D1–D8 全批准；3c-3 六问 Q1–Q6 全批准（`reviews/phase3/exchange/inbox/2026-12-08-neon-3c3-reply.md`） | `cargo test` 73 项（72 passed / 1 ignored）；`check:all` 0 FAIL、1 既有 WARN、3 条封顶内 DEBT；build 328.47 kB；详见 `reviews/phase3/phase3c-implementation-report.md` |
 | **Phase 4–6**：17Lands/威胁评估、账号与 Ed25519、轮抓复盘与打包 | ⏳ 待施工 | — | — |
 
 > **2026-12-07 横切变更**：① 界面语言与卡牌语言彻底隔离——`getDisplayFrontName` 参数收紧为 `"zh" | "en"`，`CardBar`/`BombAlertToast`/`DraftCardOverlays`/`OpponentPanel`/`CardHoverPreview`/查卡结果全部改读 `preferredArtLang`，`t(...)` 仍只服务 UI 标签；② 旧版 PySide6 展示层归档至 `legacy/pyside6-client/`，`client/` 仅保留 `data/ml/licensing/log` 引擎层（`server/` 仍依赖，勿再拆）。
@@ -105,7 +105,7 @@
 5. **前端**：`matchAdapter.ts` 单向适配（占位 `CardMeta`、明/暗手牌槽、手动/自动费用、`formatKey` 前缀防御）；`matchStore` 双模式 + 派生只读 `matchState` + `cardCache`；两窗口注册/卸载 `onMatchUpdate`/`onCardsImagesHydrated`；`zh/en` 补齐 27 个嵌套 `format.*` 与 `overlay.waitingForMatch` 空态胶囊。
 6. **验收**：`check:all` 0 FAIL（1 既有 PORT-001 WARN、3 条封顶内 DEBT，`manager.rs` 897→677、`repo.rs` 774→584）；`pnpm run build` 通过（JS 317.40 kB / CSS 72.04 kB hash 未变）；`cargo test` 66 项（65 passed, 1 ignored）。
 
-**待实机终验**：1 局完整 MTGA 对局余量与抽牌率零漂移、`matches` 表落库 1 条、关闭 dashboard 后进程彻底退出、二次启动自动唤醒已有窗口。
+**待实机终验（3c 版）**：1 局完整 MTGA 对局余量与抽牌率零漂移、`matches` 表落库 1 条（`remaining != initial`、`opp_cards_json` 非空）；**关闭 dashboard ＝ 最小化到托盘**（进程驻留），托盘「退出应用」或 Dashboard 顶栏「退出应用」才彻底退出且无残留；二次启动自动唤醒已有主面板。
 
 ### 4.3 本轮已知取舍（审查时请一并质疑）
 

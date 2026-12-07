@@ -82,6 +82,8 @@ export function createDefaultOverlayLayout(): OverlayLayoutConfig {
     opponent: { x: 16, y: 56 },
     limitedTricks: { x: 700, y: 472 },
     draftBrief: { x: 16, y: 56 },
+    manaCapsule: { x: 16, y: 320 },
+    waitingStatus: { x: 150, y: 44 },
   };
 }
 
@@ -125,7 +127,13 @@ interface LayoutStoreState {
   setCardScale: (scale: number) => void;
   setFollowFocus: (follow: boolean) => void;
   setPanelAnchor: (
-    panel: "playerDeck" | "opponent" | "limitedTricks" | "draftBrief",
+    panel:
+      | "playerDeck"
+      | "opponent"
+      | "limitedTricks"
+      | "draftBrief"
+      | "manaCapsule"
+      | "waitingStatus",
     anchor: PanelAnchor
   ) => void;
   resetPanelAnchors: () => void;

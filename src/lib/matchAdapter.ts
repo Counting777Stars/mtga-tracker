@@ -244,13 +244,22 @@ function buildAutoOpenMana(
   cardCache: CardCache
 ): MatchOverlayState["opponentOpenMana"] {
   const availableColors = createEmptyManaColors();
-  for (const arenaId of snapshot.opponentOpenManaLandGrpIds) {
-    const card: CardMeta | undefined = cardCache[arenaId];
-    if (!card) {
-      continue;
+  const rustColors = snapshot.opponentOpenManaColors;
+  if (rustColors && Object.keys(rustColors).length > 0) {
+    // 3c-3：Rust 已用基本地名 + 产费文本算出权威色值，前端不再自行查 card.colors
+    // （基本地在卡库里的 colors 是空数组，过去会全判 0）。
+    for (const color of MANUAL_MANA_COLORS) {
+      availableColors[color] = rustColors[color] ?? 0;
     }
-    for (const color of card.colors) {
-      availableColors[color] += 1;
+  } else {
+    for (const arenaId of snapshot.opponentOpenManaLandGrpIds) {
+      const card: CardMeta | undefined = cardCache[arenaId];
+      if (!card) {
+        continue;
+      }
+      for (const color of card.colors) {
+        availableColors[color] += 1;
+      }
     }
   }
   return {

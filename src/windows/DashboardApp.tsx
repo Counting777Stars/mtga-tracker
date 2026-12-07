@@ -22,6 +22,7 @@ import { MockConsolePanel } from "@/pages/MockConsolePanel";
 import { SyncPanel } from "@/pages/SyncPanel";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
+import { exitApp } from "@/lib/tauri";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { AppError, DbStats, HealthCheckStatus } from "@/types/tracker";
 
@@ -31,6 +32,8 @@ export function DashboardApp() {
   const settingsHydrated = useSettingsStore((s) => s.hydrated);
   const setLocale = useSettingsStore((s) => s.setLocale);
   const setPreferredArtLang = useSettingsStore((s) => s.setPreferredArtLang);
+  const openManaCapsule = useSettingsStore((s) => s.openManaCapsule);
+  const setOpenManaCapsule = useSettingsStore((s) => s.setOpenManaCapsule);
   const hydratePreferences = useSettingsStore((s) => s.hydratePreferences);
   const applyPreferencesFromEvent = useSettingsStore(
     (s) => s.applyPreferencesFromEvent
@@ -131,6 +134,14 @@ export function DashboardApp() {
     setPreferredArtLang(preferredArtLang === "zh" ? "en" : "zh");
   };
 
+  const handleToggleManaCapsule = () => {
+    setOpenManaCapsule(!openManaCapsule);
+  };
+
+  const handleExit = () => {
+    void exitApp();
+  };
+
   const handleToggleOverlay = async () => {
     try {
       const next = await toggleOverlayWindow(!overlayOpen);
@@ -152,6 +163,9 @@ export function DashboardApp() {
         onToggleLocale={handleToggleLocale}
         onToggleArtLanguage={handleToggleArtLanguage}
         onToggleOverlay={handleToggleOverlay}
+        openManaCapsule={openManaCapsule}
+        onToggleManaCapsule={handleToggleManaCapsule}
+        onExit={handleExit}
       />
 
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-6">

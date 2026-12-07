@@ -1,4 +1,4 @@
-import { Database, Eye, Languages } from "lucide-react";
+import { Database, Droplets, Eye, Languages, LogOut } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Locale } from "@/types/tracker";
 
@@ -8,6 +8,9 @@ export interface DashboardHeaderProps {
   onToggleLocale: () => void;
   onToggleArtLanguage: () => void;
   onToggleOverlay: () => void | Promise<void>;
+  openManaCapsule: boolean;
+  onToggleManaCapsule: () => void;
+  onExit: () => void;
 }
 
 export function DashboardHeader({
@@ -16,6 +19,9 @@ export function DashboardHeader({
   onToggleLocale,
   onToggleArtLanguage,
   onToggleOverlay,
+  openManaCapsule,
+  onToggleManaCapsule,
+  onExit,
 }: DashboardHeaderProps) {
   const { t } = useTranslation();
 
@@ -68,6 +74,30 @@ export function DashboardHeader({
           >
             <Eye className="h-3.5 w-3.5 text-accent-trick" />
             <span>{t("app.toggleOverlay")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleManaCapsule}
+            title={t("overlay.openManaCapsuleToggle")}
+            className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition duration-180 ease-hdt-ease ${
+              openManaCapsule
+                ? "border-accent-trick/50 bg-accent-trick/10 text-accent-trick"
+                : "border-hairline bg-card-bar text-text-primary hover:border-white/20"
+            }`}
+          >
+            <Droplets className="h-3.5 w-3.5" />
+            <span>{t("overlay.openManaCapsuleToggle")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onExit}
+            title={t("overlay.exitHint")}
+            className="flex items-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 transition duration-180 ease-hdt-ease hover:bg-red-500/20"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>{t("overlay.exitApp")}</span>
           </button>
         </div>
       </div>

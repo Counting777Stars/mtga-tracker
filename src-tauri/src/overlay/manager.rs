@@ -662,6 +662,9 @@ pub fn apply_edit_mode_and_notify(
             is_edit_mode: applied,
         },
     );
+    if applied && is_edit_mode {
+        let _ = super::calibration::enter_edit_mode(app, controller, platform);
+    }
 }
 
 pub(crate) fn game_rect_differs(prev: &Option<GameRectEvent>, next: &GameRectEvent) -> bool {

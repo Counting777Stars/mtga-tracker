@@ -3,6 +3,8 @@ export type Locale = "zh-CN" | "en-US";
 export interface AppPreferences {
   locale: Locale;
   preferredArtLang: "zh" | "en";
+  /** 非限制赛「对手开放费用」只读微胶囊（默认开） */
+  openManaCapsule: boolean;
 }
 export type ManaColor = "W" | "U" | "B" | "R" | "G" | "C";
 export type ThreatTier = "S" | "A" | "B" | "C";
@@ -219,6 +221,8 @@ export interface MatchLiveSnapshot {
   opponentRevealedHandGrpIds: number[];
   opponentOpenManaTotal: number;
   opponentOpenManaLandGrpIds: number[];
+  /** Rust 侧权威计算的 WUBRG 可用色（基本地精确映射 + 非基本地产费文本启发式） */
+  opponentOpenManaColors: Record<string, number>;
   manualOpenMana: {
     enabled: boolean;
     total: number;
@@ -329,6 +333,18 @@ export interface OverlayLayoutConfig {
   opponent: PanelAnchor;
   limitedTricks: PanelAnchor;
   draftBrief: PanelAnchor;
+  manaCapsule: PanelAnchor;
+  waitingStatus: PanelAnchor;
+}
+
+/** 编辑态 `overlay:calibration_state` 载荷（3c-3 / D7） */
+export interface CalibrationState {
+  mtgaDetected: boolean;
+  physical: { x: number; y: number; width: number; height: number };
+  logical: LogicalRect;
+  dpr: number;
+  targetRect: LogicalRect;
+  safeViewport: LogicalRect;
 }
 
 export interface MockControlEvent {
