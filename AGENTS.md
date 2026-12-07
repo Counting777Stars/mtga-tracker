@@ -73,7 +73,7 @@ python tools\arch_guard.py .
 
 与 `layout.json` 的 `debt` 保持同步。
 
-- Phase 3b 已实现（`MatchService`、`overlay:match_update`、`lookup_cards_batch`、完赛摘要落库），**待实机一局终验**（见 `HANDOFF.md` §4.2）。
+- Phase 3b 已实现且代码审查两轮通过（`c8a2e66` 对端签字 Go），**待实机一局终验**（见 `HANDOFF.md` §4.2 与 `reviews/phase3/phase3b-code-review-signoff.md`）。
 - Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行（见 `reviews/phase3/review-round-1.md`）。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - `arch_guard` 现存 0 FAIL；3 条 `SIZE-002`（Rust 大文件）在 `baseline_caps` 封顶内，只降不增。

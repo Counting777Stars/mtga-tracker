@@ -13,7 +13,7 @@
 | **Phase 1**：工程脚手架、Seed 种子、`.mtga` 只读解析与三层混合建库 | ✅ **已完成** | `dsh` Round 5 **Go** | `phase1_pipeline.rs` **11 passed**, 1 ignored（`--ignored` 实机 MTGA 测试同步实测通过：1092 系列 / 20614 张卡 / 5587 异画映射） |
 | **Phase 2**：Mock 驱动 HDT+Firestone 悬浮窗 UI 与 Win32 高 DPI 穿透 | ✅ **已完成**（2026-12-07 用户实机 `pnpm.cmd tauri dev` 终验放行） | 初版 Round 3 **Go**；视觉三项修复 pass Round 2 **Go** | `tsc --noEmit && vite build` 通过；`phase2_overlay.rs` **5 passed**；`python -m unittest discover -s tests -v` **24 passed** |
 | **Phase 3a**：`log_parser` 尾追 + `engine` GRE 状态机 + 离线回放测试 | 🚧 **待独立审查**（单子见 `reviews/phase3/review-round-1.md`） | — | `log_replay.rs` **20 passed**；`cargo test` 25 单测 + 20 回放 + 11 Phase 1（1 ignored）+ 5 Phase 2 全绿 |
-| **Phase 3b**：`MatchService` 实时推送、批量水合与完赛落库 | ✅ **已实现**（2026-12-08），代码审查 3×P2 已修复，待实机一局终验 | 规格 v4 Round 4 **Go**（`reviews/phase3/review-phase3b-round-4.md`）；实现审查回应见 `reviews/phase3/phase3b-code-review-response.md` | `cargo test` 26 单测 / 20 回放 / 11 Phase 1（1 ignored）/ 5 Phase 2 / **5 Phase 3b**；`check:all` 0 FAIL、1 既有 WARN、3 条封顶内 DEBT |
+| **Phase 3b**：`MatchService` 实时推送、批量水合与完赛落库 | ✅ **代码审查 Go（`c8a2e66` 对端签字）**，待实机一局终验 | 规格 v4 Round 4 **Go**；实现审查两轮：`reviews/phase3/phase3b-code-review-response.md` → 终审签字 `reviews/phase3/phase3b-code-review-signoff.md` | `cargo test` 26 单测 / 20 回放 / 11 Phase 1（1 ignored）/ 5 Phase 2 / **5 Phase 3b**；`check:all` 0 FAIL、1 既有 WARN、3 条封顶内 DEBT |
 | **Phase 4–6**：17Lands/威胁评估、账号与 Ed25519、轮抓复盘与打包 | ⏳ 待施工 | — | — |
 
 > **2026-12-07 横切变更**：① 界面语言与卡牌语言彻底隔离——`getDisplayFrontName` 参数收紧为 `"zh" | "en"`，`CardBar`/`BombAlertToast`/`DraftCardOverlays`/`OpponentPanel`/`CardHoverPreview`/查卡结果全部改读 `preferredArtLang`，`t(...)` 仍只服务 UI 标签；② 旧版 PySide6 展示层归档至 `legacy/pyside6-client/`，`client/` 仅保留 `data/ml/licensing/log` 引擎层（`server/` 仍依赖，勿再拆）。
