@@ -1,11 +1,15 @@
 {
-  "_说明": "check_layout.py 规则。root_allow 是根目录白名单；exempt 跳过内容检查；baseline 是已知且认账的路径。",
+  "_说明": "check_layout.py 规则。root_allow 是根目录白名单（只列目录与无法移动的元数据文件）；exempt 跳过内容检查；baseline 是已知且认账的路径。",
   "root_allow": [
     "README.md",
     "AGENTS.md",
     "HANDOFF.md",
     ".gitignore",
     "layout.json",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "config",
     "docs",
     "src",
     "src-tauri",
@@ -15,16 +19,7 @@
     "_scratch",
     "_inbox",
     "_junk",
-    "tools",
-    "package.json",
-    "pnpm-lock.yaml",
-    "pnpm-workspace.yaml",
-    "index.html",
-    "vite.config.ts",
-    "tsconfig.json",
-    "tsconfig.node.json",
-    "tailwind.config.ts",
-    "postcss.config.js"
+    "tools"
   ],
   "exempt": [
     "src",

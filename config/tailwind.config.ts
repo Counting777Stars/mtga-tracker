@@ -1,7 +1,11 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  // 本文件住在 config/，用对象式 content + relative 让路径相对于本文件解析（Tailwind 3.4 的写法）。
+  content: {
+    relative: true,
+    files: ["../src/index.html", "../src/**/*.{ts,tsx}"],
+  },
   theme: {
     extend: {
       colors: {

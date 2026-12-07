@@ -19,7 +19,7 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— **Tauri 
 pnpm.cmd install
 pnpm.cmd tauri dev              # 双窗口开发态
 
-pnpm.cmd exec tsc --noEmit      # 类型检查
+pnpm.cmd run typecheck          # 类型检查（tsc -p config/tsconfig.json）
 pnpm.cmd run build              # 前端构建
 
 cd src-tauri

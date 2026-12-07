@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
+    "dev": "vite --config config/vite.config.ts",
+    "build": "tsc -p config/tsconfig.json --noEmit && vite build --config config/vite.config.ts",
+    "typecheck": "tsc -p config/tsconfig.json --noEmit",
     "tauri": "tauri"
   },
   "dependencies": {

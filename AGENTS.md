@@ -10,12 +10,13 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— Tauri v2
 
 | 路径 | 放什么 | 能不能删 |
 |---|---|---|
-| `src/` | React 18 + TS 前端（`windows/` 双窗口、`components/`、`stores/`、`i18n/`、`mock/`） | 不能 |
+| `src/` | React 18 + TS 前端（`index.html` 入口、`windows/` 双窗口、`components/`、`stores/`、`i18n/`、`mock/`） | 不能 |
+| `config/` | 构建配置（`vite.config.ts`、`tsconfig*.json`、`tailwind.config.ts`）；**根目录不放散落配置** | 不能 |
 | `src-tauri/` | Rust 后端：`config` 路径探测、`db` SQLite、`sync` 三层建库、`log_parser` 日志尾追、`engine` GRE 状态机、`overlay` Win32 穿透 | 不能 |
 | `docs/` | 长期文档（`mtga_tracker_spec.md` 施工蓝图） | 不能 |
 | `reviews/` | 阶段审查单与双方答复（唯一审查通道） | 不能 |
 | `refs/` | 外部输入：真实日志样本、参考材料 | 不能 |
-| `out/` | 产物：前端构建输出、导出报告 | 能，可重生成 |
+| `out/` | 产物：导出报告；前端构建输出在 `dist/`（已 gitignore） | 能，可重生成 |
 | `_scratch/` | 一次性脚本与草稿 | 能，每周清空 |
 | `_inbox/` | 未归位散文件 | 归位前不删 |
 | `_junk/` | 确定无用 | 能 |
@@ -34,7 +35,7 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— Tauri v2
 ## 验收命令
 
 ```powershell
-pnpm.cmd exec tsc --noEmit
+pnpm.cmd run typecheck
 pnpm.cmd run build
 cd src-tauri
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"

@@ -113,7 +113,7 @@ $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 pnpm.cmd tauri dev
 
 # 2. 前端类型检查与生产构建
-pnpm.cmd exec tsc --noEmit; if ($LASTEXITCODE -eq 0) { pnpm.cmd run build }
+pnpm.cmd run typecheck; if ($LASTEXITCODE -eq 0) { pnpm.cmd run build }
 
 # 3. Rust 编译检查与全量测试
 cd src-tauri
