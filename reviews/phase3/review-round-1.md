@@ -13,7 +13,7 @@
 | 阶段 | Phase 3a：`Player.log` 实时尾追 + GRE 状态机 + 离线回放测试 |
 | 变更范围 | `src-tauri/src/log_parser/`、`src-tauri/src/engine/`、`src-tauri/tests/log_replay.rs`、`src-tauri/tests/fixtures/player_log_ai_bot_match.log`、`src-tauri/src/lib.rs`（仅加两行 `pub mod`） |
 | 业务参考 | `client/src/mtga_coach/log/parser.py`、`client/src/mtga_coach/log/match_parser.py`、`client/src/mtga_coach/ml/deck_tracker.py`、`tests/test_deck_tracker.py`（**仅供业务规则对照，Rust 不得依赖 Python**） |
-| 规格依据 | `mtga_tracker_spec.md` §6.1 与 §9 Phase 3；仓库红线 `AGENTS.md` |
+| 规格依据 | `docs/mtga_tracker_spec.md` §6.1 与 §9 Phase 3；仓库红线 `AGENTS.md` |
 | 上一轮放行 | Phase 2 已由用户 2026-12-07 实机 `pnpm.cmd tauri dev` 终验 |
 
 ---

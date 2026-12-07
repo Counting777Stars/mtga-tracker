@@ -10,7 +10,7 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— Tauri v2
 
 | 路径 | 放什么 | 能不能删 |
 |---|---|---|
-| `src/` | React 18 + TS 前端（`index.html` 入口、`windows/` 双窗口、`components/`、`stores/`、`i18n/`、`mock/`） | 不能 |
+| `src/` | React 18 + TS 前端（`index.html` 入口、`windows/` 双窗口、`pages/` Dashboard 子页面、`components/`、`stores/`、`i18n/`、`mock/`） | 不能 |
 | `config/` | 构建配置（`vite.config.ts`、`tsconfig*.json`、`tailwind.config.ts`）；**根目录不放散落配置** | 不能 |
 | `src-tauri/` | Rust 后端：`config` 路径探测、`db` SQLite、`sync` 三层建库、`log_parser` 日志尾追、`engine` GRE 状态机、`overlay` Win32 穿透 | 不能 |
 | `docs/` | 长期文档（`mtga_tracker_spec.md` 施工蓝图） | 不能 |
@@ -75,4 +75,4 @@ python tools\arch_guard.py .
 - Phase 3b 未做：`overlay:match_update` IPC、`matchStore` 真数据模式、完赛摘要写入 `matches` 表。
 - Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行（见 `reviews/phase3/review-round-1.md`）。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
-- `arch_guard` 现存 2 条 FAIL，是 Step 2 的整改目标（不在本文件登记为长期欠账）：`FILE-001-root-tsconfig`、`SEC-003-tauri-prod-security-config`。Step 2 完成后必须转绿。
+- `arch_guard` 现存 0 FAIL；3 条 `SIZE-002`（Rust 大文件）在 `baseline_caps` 封顶内，只降不增。

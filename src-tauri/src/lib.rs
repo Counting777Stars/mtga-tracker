@@ -1,3 +1,4 @@
+pub mod commands;
 pub mod config;
 pub mod db;
 pub mod engine;
@@ -6,6 +7,7 @@ pub mod log_parser;
 pub mod logging;
 pub mod models;
 pub mod overlay;
+pub mod state;
 pub mod sync;
 pub mod traits;
 
@@ -16,21 +18,21 @@ use tauri::Manager;
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tracing::{info, warn};
 
-use crate::config::AppPaths;
-use crate::db::Database;
-use crate::logging::init_logging;
-use crate::overlay::commands::{
+use crate::commands::{
     dispatch_overlay_mock_control, get_app_preferences, get_db_stats, get_draft_calibration,
     get_overlay_layout, lookup_card, run_health_check, save_draft_calibration, save_overlay_layout,
     set_app_preferences, set_interactive_hotzones, set_manual_open_mana, set_overlay_edit_mode,
     set_overlay_follow_focus, show_dashboard_window, sync_local_and_mtgch, toggle_overlay_window,
-    AppState,
 };
+use crate::config::AppPaths;
+use crate::db::Database;
+use crate::logging::init_logging;
 use crate::overlay::manager::{
     apply_click_through_to_window, apply_edit_mode_and_notify, load_overlay_layout,
     spawn_overlay_polling_loop, OverlayController,
 };
 use crate::overlay::win32::create_overlay_platform;
+use crate::state::AppState;
 use crate::sync::CardSyncService;
 use crate::traits::{InferenceProvider, LocalHeuristicInferenceProvider, OverlayPlatform};
 

@@ -12,7 +12,7 @@
 |---|---|---|---|
 | **Phase 1**：工程脚手架、Seed 种子、`.mtga` 只读解析与三层混合建库 | ✅ **已完成** | `dsh` Round 5 **Go** | `phase1_pipeline.rs` **11 passed**, 1 ignored（`--ignored` 实机 MTGA 测试同步实测通过：1092 系列 / 20614 张卡 / 5587 异画映射） |
 | **Phase 2**：Mock 驱动 HDT+Firestone 悬浮窗 UI 与 Win32 高 DPI 穿透 | ✅ **已完成**（2026-12-07 用户实机 `pnpm.cmd tauri dev` 终验放行） | 初版 Round 3 **Go**；视觉三项修复 pass Round 2 **Go** | `tsc --noEmit && vite build` 通过；`phase2_overlay.rs` **5 passed**；`python -m unittest discover -s tests -v` **24 passed** |
-| **Phase 3a**：`log_parser` 尾追 + `engine` GRE 状态机 + 离线回放测试 | 🚧 **待独立审查**（单子见 `reviews/phase3/review-round-1.md`） | — | `log_replay.rs` **8 passed**；`cargo test` 17 单测 + 11 Phase 1 + 5 Phase 2 全绿 |
+| **Phase 3a**：`log_parser` 尾追 + `engine` GRE 状态机 + 离线回放测试 | 🚧 **待独立审查**（单子见 `reviews/phase3/review-round-1.md`） | — | `log_replay.rs` **19 passed**；`cargo test` 19 单测 + 19 回放 + 11 Phase 1（1 ignored）+ 5 Phase 2 全绿 |
 | **Phase 3b**：`overlay:match_update` IPC 与前端真数据接线 | ⏳ 待 3a 放行后施工 | — | — |
 | **Phase 4–6**：17Lands/威胁评估、账号与 Ed25519、轮抓复盘与打包 | ⏳ 待施工 | — | — |
 
@@ -32,15 +32,16 @@
 | 路径 | 职责摘要 |
 |---|---|
 | `src/lib.rs`, `src/main.rs`, `app.manifest` | Tauri v2 双窗口初始化、Per-Monitor DPI v2、`Alt+L` 全局热键（250ms 防抖）、17 个 IPC 命令注册 |
+| `src/state.rs`, `src/commands/{mod,overlay,sync,system,settings}.rs` | 全局 `AppState`（paths/db/sync/overlay/inference）+ 按领域拆分的 IPC 命令层（17 条命令与拆分前逐字节一致） |
 | `src/config.rs` | 应用目录解析（`mtga_tracker.sqlite`、`cache/images/{crop,zhs,en,back}`、`logs/`）、Steam VDF 与 MTGA 安装/BepInEx/Player.log 健康检查 |
 | `src/models.rs`, `src/error.rs`, `src/traits.rs` | `AppError`、卡牌/对局/轮抓/悬浮窗/偏好 IPC 结构体、`OverlayPlatform`/`CardDataProvider`/`InferenceProvider` Trait |
 | `src/db/schema.sql`, `src/db/mod.rs`, `src/db/repo.rs` | `PRAGMA user_version` 迁移、Seed 导入、`cards`/`alt_to_base`/`app_settings` CRUD |
 | `src/log_parser/{mod,tokenizer,watcher,events}.rs` | 括号平衡 JSON 提取（引号/转义感知）、`Player.log` 增量尾追（偏移量、重启截断、跨轮 partial 行、4MB 单行上限）、房间/`ConnectResp`/GRE 消息与 `ObjectIdChanged` 注解解码 |
 | `src/engine/{mod,format,match_state,probability}.rs` | 赛制分类（返回 i18n key 而非本地化文案）、GRE 状态机（`ConnectResp` 先行、血缘去重、守恒计数、先手/胜负归档）、超几何抽牌概率 |
-| `tests/log_replay.rs` + `tests/fixtures/player_log_ai_bot_match.log` | 8 个离线回放用例：真实日志脱敏片段、`ConnectResp` 先行、Bo3 换备重载、`ObjectIdChanged` 弹回、Brawl 指挥官区、截断重放、胜负归档 |
+| `tests/log_replay.rs` + `tests/fixtures/player_log_ai_bot_match.log` | 19 个离线回放用例：真实日志脱敏片段、`ConnectResp` 先行、Bo3 换备重载、`ObjectIdChanged` 弹回、Brawl 指挥官区、截断重放、胜负归档 |
 | `src/logging.rs` | 滚动日志文件写入 + Token/Bearer/JSON/KV/Cookie 多模式脱敏拦截 |
 | `src/sync/mtga_db.rs`, `mtgch.rs`, `scryfall.rs`, `image_cache.rs`, `mod.rs` | 三层混建：Layer 1 只读 `.mtga`（`?mode=ro`、`AltToBasePrintings`、`Order_MythicToCommon`、`Order_ColorOrder`、BepInEx `Localizations_jaJP`）→ Layer 2 `mtgch.com` → Layer 3 Scryfall；魔数校验与原子写盘 |
-| `src/overlay/win32.rs`, `manager.rs`, `commands.rs` | Win32 `FindWindowW` / `WS_EX_TRANSPARENT` + `WS_EX_NOACTIVATE`、30Hz 光标轮询与热区穿脱、焦点跟随状态机（`follow_focus` Phase 2 默认 `false`）、16:9 安全视口、布局/校准/偏好持久化 |
+| `src/overlay/win32.rs`, `manager.rs` | Win32 `FindWindowW` / `WS_EX_TRANSPARENT` + `WS_EX_NOACTIVATE`、30Hz 光标轮询与热区穿脱、焦点跟随状态机（`follow_focus` Phase 2 默认 `false`）、16:9 安全视口、布局/校准/偏好持久化（已不再承载 IPC 命令） |
 | `capabilities/default.json`, `capabilities/overlay.json`, `tauri.conf.json` | 最小权限控制（`overlay` 仅授予 `core:event:default`，`assetProtocol` 限定 `$APPDATA/cache/images/**`） |
 | `tests/phase1_pipeline.rs`, `tests/phase2_overlay.rs` | Phase 1 管线与合成 `.mtga`/HTTP 测试（11+1）；Phase 2 穿脱矩阵、DPI、状态机、校准与偏好持久化测试（5） |
 
@@ -61,7 +62,9 @@
 - **组件与窗口**：
   - `components/card/{colorStyle.ts,ManaCost.tsx,CardBar.tsx,CardHoverPreview.tsx}`
   - `components/overlay/{DraggableOverlayPanel,PlayerDeckPanel,OpponentPanel,BombAlertToast,LimitedTricksWidget,DraftCardOverlays,DraftBriefPanel}.tsx`
-  - `windows/{DashboardApp.tsx,OverlayApp.tsx}`
+  - `components/dashboard/{DashboardHeader,DashboardFooter,ErrorBanner,CardImageSlot,StatusRow,StatTile}.tsx`（从 Dashboard 外壳拆出的展示件）
+  - `pages/{MockConsolePanel,CardLookupPanel,SyncPanel,HealthCheckPanel}.tsx`（原 942 行 `DashboardApp.tsx` 拆出的四个 section，最大 283 行）
+  - `windows/{DashboardApp.tsx,OverlayApp.tsx}`（DashboardApp 现为 148 行外壳：状态编排 + Header / ErrorBanner / 四个 panel / Footer；`main.tsx` 的 import 不变）
 
 ---
 
@@ -86,7 +89,7 @@
 2. `src-tauri/src/engine/` —— `format.rs`（赛制分类返回 i18n key，不落本地化文案）、`match_state.rs`（`ConnectResp` 先行保护、`ObjectIdChanged` 血缘去重、守恒计数、先手/胜负、`my_outside_library`）、`probability.rs`（超几何概率）。
 3. `src-tauri/tests/log_replay.rs` 8 例 + `tests/fixtures/player_log_ai_bot_match.log`（真实日志第 300–460 行脱敏片段，已去除玩家名与 userId）。
 
-验证：`cargo test` → 17 单测 / 11 Phase 1（1 ignored）/ 5 Phase 2 / 8 回放，全绿。
+验证：`cargo test` → 19 单测 / 19 回放 / 11 Phase 1（1 ignored）/ 5 Phase 2，全绿。
 
 ### 4.2 待做（Phase 3b，需 3a 审查放行）
 
@@ -94,6 +97,7 @@
 2. `matchStore.ts` 增加真数据模式与 Mock 开关；卡面经既有 `lookup_card` 水合；补 `format.*` i18n 词条。
 3. 完赛摘要写入 `matches` 表（表结构 Phase 1 已就绪，接 `db/repo.rs`）。
 4. 实机一局零漂移目测。
+5. **批量水合**：新增 `lookup_cards_batch` 命令替代前端 `hydrateMockCards` 的「循环单卡 `lookup_card`」（冷缓存 19 张卡会打到 19 次 IPC + 每卡最多 4 次下载），由 Rust 侧统一批处理、去重并复用缓存。
 
 ### 4.3 本轮已知取舍（审查时请一并质疑）
 
@@ -130,7 +134,7 @@ git status
 
 > **架构审查**：`python tools\arch_guard.py .` 读取 `tools/arch_rules.json` 的声明式规则（文件存在性 / 单文件行数 / 禁止模式 / 模块依赖边界 / JSON 配置断言），并自动加载 `tools/rules/*.py` 插件（契约见 `tools/rules/README.md`）。
 > **提交门禁**：每个 Phase 提交前必须跑通；除已登记在 `baseline` / `baseline_caps` 的既有欠账外不允许 FAIL，**严禁新增违规或突破既有行数封顶**。加 `--strict` 时 P3 警告也算失败。
-> **当前状态（Step 1 落地后）**：`2 FAIL / 1 WARN / 5 DEBT`，其中 2 条 FAIL（`FILE-001-root-tsconfig`、`SEC-003-tauri-prod-security-config`）是 Step 2 的整改目标，Step 2 完成后必须转绿。
+> **当前状态（Step 2 整改后）**：`0 FAIL / 1 WARN / 3 DEBT`。唯一 WARN 是 `PORT-001`（`tauri.conf.json` 的 `pnpm.cmd`，Windows 下暂留）；3 条 DEBT 是 `SIZE-002` 的三个 Rust 大文件，均在 `baseline_caps` 封顶内，只降不增。`FILE-001`、`SEC-003`、`ARCH-002`、`SIZE-001` 已全部转绿。
 
 ---
 

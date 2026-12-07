@@ -10,8 +10,9 @@
     python tools/arch_guard.py [项目根] [--rules tools/arch_rules.json] [--phase all|phase1..phase6] [--strict] [--json]
 
 退出码：
-    0  通过（无 P1/P2 失败；--strict 模式下 P3 警告也算失败）
+    0  通过（无 P1/P2 失败、无插件异常；--strict 模式下 P3 警告也算失败）
     1  存在未豁免的规则违规
+    2  引擎自身无法完成审查（规则清单缺失、或插件加载/执行异常）
 """
 
 from __future__ import annotations
@@ -377,27 +378,66 @@ def _eval_json_assert(root: Path, rule: dict[str, Any]) -> list[Finding]:
     return findings
 
 
-def _run_custom_plugins(root: Path, plugins_dir: Path, phase: str) -> list[Finding]:
+def _run_custom_plugins(
+    root: Path, plugins_dir: Path, phase: str
+) -> tuple[list[Finding], list[dict[str, str]]]:
+    """加载并执行 `tools/rules/*.py` 插件。
+
+    单个插件的加载/执行/返回值异常一律被隔离：记入 `plugin_errors`，不再向调用方抛出，
+    以免一个坏插件把整个审查引擎带崩、或让"插件挂了"看起来像"规则违规"。
+    """
     findings: list[Finding] = []
+    plugin_errors: list[dict[str, str]] = []
     if not plugins_dir.exists() or not plugins_dir.is_dir():
-        return findings
+        return findings, plugin_errors
     for py_file in sorted(plugins_dir.glob("*.py")):
         if py_file.name.startswith("_"):
             continue
-        spec = importlib.util.spec_from_file_location(f"arch_rule_{py_file.stem}", py_file)
-        if spec is None or spec.loader is None:
+        name = py_file.name
+        try:
+            spec = importlib.util.spec_from_file_location(f"arch_rule_{py_file.stem}", py_file)
+            if spec is None or spec.loader is None:
+                raise ImportError("无法为该插件创建 import spec")
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+        except Exception as exc:  # noqa: BLE001 - 插件异常必须被隔离
+            plugin_errors.append(
+                {"plugin": name, "stage": "load", "error": f"{type(exc).__name__}: {exc}"}
+            )
             continue
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
+
         run_fn = getattr(mod, "check", None)
-        if callable(run_fn):
+        if not callable(run_fn):
+            continue
+
+        try:
             raw_items = run_fn(root, phase) or []
-            for item in raw_items:
+        except Exception as exc:  # noqa: BLE001 - 插件异常必须被隔离
+            plugin_errors.append(
+                {"plugin": name, "stage": "run", "error": f"{type(exc).__name__}: {exc}"}
+            )
+            continue
+
+        for index, item in enumerate(raw_items):
+            try:
                 if isinstance(item, Finding):
                     findings.append(item)
                 elif isinstance(item, dict):
                     findings.append(Finding(**item))
-    return findings
+                else:
+                    raise TypeError(
+                        f"第 {index} 项既不是 Finding 也不是 dict，而是 {type(item).__name__}"
+                    )
+            except Exception as exc:  # noqa: BLE001 - 插件返回值异常必须被隔离
+                plugin_errors.append(
+                    {
+                        "plugin": name,
+                        "stage": "result",
+                        "error": f"{type(exc).__name__}: {exc}",
+                    }
+                )
+                break
+    return findings, plugin_errors
 
 
 def _phase_matches(rule_phase: str, active_phase: str) -> bool:
@@ -463,7 +503,8 @@ def main(argv: list[str] | None = None) -> int:
     plugins_dir = Path(args.plugins)
     if not plugins_dir.is_absolute():
         plugins_dir = root / plugins_dir
-    findings.extend(_run_custom_plugins(root, plugins_dir, args.phase))
+    plugin_findings, plugin_errors = _run_custom_plugins(root, plugins_dir, args.phase)
+    findings.extend(plugin_findings)
 
     active_failures = [
         f
@@ -481,10 +522,11 @@ def main(argv: list[str] | None = None) -> int:
                 {
                     "root": str(root),
                     "rules_executed": executed_rules,
-                    "passed": len(active_failures) == 0,
+                    "passed": len(active_failures) == 0 and len(plugin_errors) == 0,
                     "failures": [asdict(f) for f in active_failures],
                     "warnings": [asdict(f) for f in active_warnings],
                     "baselined": [asdict(f) for f in baselined_items],
+                    "plugin_errors": plugin_errors,
                 },
                 ensure_ascii=False,
                 indent=2,
@@ -492,7 +534,7 @@ def main(argv: list[str] | None = None) -> int:
         )
     else:
         print(
-            f"[arch_guard] 已执行 {executed_rules} 条规则 | 违规: {len(active_failures)} | 警告: {len(active_warnings)} | 历史欠账(baseline): {len(baselined_items)}"
+            f"[arch_guard] 已执行 {executed_rules} 条规则 | 违规: {len(active_failures)} | 警告: {len(active_warnings)} | 历史欠账(baseline): {len(baselined_items)} | 插件异常: {len(plugin_errors)}"
         )
         for label, group in (
             ("FAIL", active_failures),
@@ -504,7 +546,14 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  [{label}][{f.severity}][{f.rule_id}] {loc} -> {f.message}")
                 if f.hint and label != "DEBT":
                     print(f"      建议: {f.hint}")
+        for err in plugin_errors:
+            print(
+                f"  [PLUGIN_ERROR] {err['plugin']}（{err['stage']}）-> {err['error']}"
+            )
 
+    # 2 = 引擎自身没跑完（插件炸了），与 1 = 规则违规 严格区分
+    if plugin_errors:
+        return 2
     return 0 if len(active_failures) == 0 else 1
 
 

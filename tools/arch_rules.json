@@ -34,9 +34,6 @@
       "paths": ["src/**/*.tsx"],
       "exclude": ["src/mock/**"],
       "max_lines": 500,
-      "baseline_caps": {
-        "src/windows/DashboardApp.tsx": 950
-      },
       "hint": "单 TSX 文件超过 500 行应按页面/子组件拆分至 src/pages/ 或 src/components/。"
     },
     {
@@ -80,11 +77,8 @@
         "\\buse\\s+crate::sync::",
         "\\buse\\s+crate::db::repo\\b"
       ],
-      "baseline": [
-        "src-tauri/src/overlay/commands.rs"
-      ],
       "message": "overlay/ 模块只负责窗口穿透/DPI/热区，不应耦合 sync/ 或 db::repo 业务命令",
-      "hint": "将 AppState 抽至 src-tauri/src/state.rs，IPC 命令按领域拆分至 src-tauri/src/commands/。"
+      "hint": "窗口/穿透/DPI/热区实现留在 overlay/，IPC 命令放 src-tauri/src/commands/<领域>.rs，全局状态放 src-tauri/src/state.rs。"
     },
     {
       "id": "ARCH-003-card-components-no-windows",

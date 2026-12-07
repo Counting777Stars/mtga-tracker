@@ -30,9 +30,23 @@ def check(root: Path, phase: str) -> list[dict]: ...
 
 ## 判定语义
 
-- `P1` / `P2` 且未 `baselined` → **FAIL**，退出码 1。
-- `P3` 且未 `baselined` → **WARN**，退出码 0；加 `--strict` 才算失败。
+- `P1` / `P2` 且未 `baselined` → **FAIL**，退出码 `1`。
+- `P3` 且未 `baselined` → **WARN**，退出码 `0`；加 `--strict` 才算失败。
 - `baselined=True` → **DEBT**，只打印不判失败。
+- 引擎自身跑不动（规则清单缺失、或插件异常）→ 退出码 `2`。
+
+## 异常隔离
+
+插件在三个环节抛异常都会被引擎捕获，**不会中断其他规则与其他插件**：
+
+| 环节 | 触发条件 |
+|---|---|
+| `load` | 语法错误、`import` 失败、`spec` 构建失败 |
+| `run` | `check(root, phase)` 内部抛异常 |
+| `result` | 返回的不是 `dict`/`Finding`，或 `dict` 缺必填字段 |
+
+表现：输出一行 `[PLUGIN_ERROR] 文件名（stage）-> 异常类型: 原因`，`--json` 输出里对应 `plugin_errors` 字段，
+并且**整个进程返回退出码 `2`**——刻意与「规则违规 = 1」「全部通过 = 0」区分开，避免"插件写崩了"被误读成"代码违规"。
 
 ## 最小示例
 

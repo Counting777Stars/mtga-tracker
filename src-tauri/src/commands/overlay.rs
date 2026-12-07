@@ -1,67 +1,16 @@
-use std::sync::Arc;
-
 use tauri::{AppHandle, Emitter, Manager, State};
 
-use crate::config::{run_health_check_sync, AppPaths};
-use crate::db::{repo, Database};
 use crate::error::AppError;
 use crate::models::{
-    AppPreferences, CardMeta, DbStats, DraftGridCalibration, HealthCheckStatus, InteractiveHotzone,
-    ManualOpenManaPayload, MockControlEvent, OverlayLayoutConfig, SyncSummary,
+    DraftGridCalibration, InteractiveHotzone, ManualOpenManaPayload, MockControlEvent,
+    OverlayLayoutConfig,
 };
 use crate::overlay::manager::{
-    apply_edit_mode_and_notify, hide_overlay_and_reset, load_app_preferences,
-    load_draft_calibration, load_overlay_layout, sanitize_hotzones, show_and_align_overlay,
-    store_app_preferences, store_draft_calibration, store_overlay_layout,
-    store_overlay_layout_preserving_follow_focus, OverlayController,
+    apply_edit_mode_and_notify, hide_overlay_and_reset, load_draft_calibration,
+    load_overlay_layout, sanitize_hotzones, show_and_align_overlay, store_draft_calibration,
+    store_overlay_layout, store_overlay_layout_preserving_follow_focus,
 };
-use crate::sync::CardSyncService;
-use crate::traits::{InferenceProvider, OverlayPlatform};
-
-pub struct AppState {
-    pub paths: AppPaths,
-    pub db: Arc<Database>,
-    pub sync_service: Arc<CardSyncService>,
-    pub overlay_platform: Arc<dyn OverlayPlatform>,
-    pub overlay_controller: Arc<OverlayController>,
-    pub inference_provider: Arc<dyn InferenceProvider>,
-}
-
-#[tauri::command]
-pub async fn run_health_check() -> Result<HealthCheckStatus, AppError> {
-    Ok(run_health_check_sync(None, None))
-}
-
-#[tauri::command]
-pub async fn get_db_stats(state: State<'_, AppState>) -> Result<DbStats, AppError> {
-    repo::get_db_stats(&state.db)
-}
-
-#[tauri::command]
-pub async fn sync_local_and_mtgch(
-    state: State<'_, AppState>,
-    set_code: Option<String>,
-) -> Result<SyncSummary, AppError> {
-    state
-        .sync_service
-        .sync_local_and_mtgch(set_code.as_deref())
-        .await
-}
-
-#[tauri::command]
-pub async fn lookup_card(
-    state: State<'_, AppState>,
-    arena_id: i64,
-    preferred_lang: Option<String>,
-    fetch_images: Option<bool>,
-) -> Result<CardMeta, AppError> {
-    let lang = preferred_lang.unwrap_or_else(|| "zh".to_string());
-    let fetch = fetch_images.unwrap_or(true);
-    state
-        .sync_service
-        .resolve_card(arena_id, &lang, fetch)
-        .await
-}
+use crate::state::AppState;
 
 #[tauri::command]
 pub async fn toggle_overlay_window(
@@ -217,20 +166,4 @@ pub async fn show_dashboard_window(app: AppHandle) -> Result<(), AppError> {
         .set_focus()
         .map_err(|e| AppError::io(e.to_string()))?;
     Ok(())
-}
-
-#[tauri::command]
-pub async fn get_app_preferences(state: State<'_, AppState>) -> Result<AppPreferences, AppError> {
-    load_app_preferences(&state.db)
-}
-
-#[tauri::command]
-pub async fn set_app_preferences(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    preferences: AppPreferences,
-) -> Result<AppPreferences, AppError> {
-    let saved = store_app_preferences(&state.db, &preferences)?;
-    let _ = app.emit("app:preferences_changed", saved.clone());
-    Ok(saved)
 }
