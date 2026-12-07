@@ -7,6 +7,41 @@
     "artLanguage": "卡牌语言",
     "toggleOverlay": "切换悬浮窗"
   },
+  "format": {
+    "brawl": {
+      "historic": "历史争锋",
+      "standard": "标准争锋",
+      "generic": "争锋"
+    },
+    "limited": {
+      "premier_draft": "顶级轮抓",
+      "quick_draft": "快速轮抓",
+      "traditional_draft": "传统轮抓",
+      "pick_two": "双选轮抓",
+      "traditional_sealed": "传统现开",
+      "arena_direct": "竞技场直开",
+      "contender_draft": "竞争者轮抓",
+      "cube_draft": "立方轮抓",
+      "cube_sealed": "立方现开",
+      "sealed": "现开",
+      "bot_draft": "机器人轮抓",
+      "jump_in": "跳跃开局"
+    },
+    "constructed": {
+      "timeless": "永恒",
+      "explorer": "探索",
+      "pioneer": "先驱",
+      "historic": "历史",
+      "alchemy": "炼金",
+      "ai_bot": "AI 对战",
+      "direct": "直接挑战",
+      "midweek": "周中魔法",
+      "traditional_bo3": "传统 BO3",
+      "ladder": "天梯",
+      "play": "对战"
+    },
+    "unknown": "未知赛制"
+  },
   "overlay": {
     "mockStudioTitle": "Phase 2 · 悬浮窗离线 Mock 视觉验收台",
     "mockStudioDesc": "无需启动 MTGA 即可独立验收暗黑磨砂质感、125%/150% DPI 对齐、Top 1 金色呼吸框选与微交互热区穿透。",
@@ -49,6 +84,7 @@
     "auto": "Auto",
     "manual": "手动",
     "bombAlertTitle": "限制赛高威胁预警",
+    "waitingForMatch": "等待 MTGA 对局开始...",
     "draftBriefTitle": "轮抓协同简报",
     "topRecommendations": "Top 3 首推对比",
     "pickedCurve": "已抓色组与法术力曲线 (1–6+)",

@@ -53,10 +53,8 @@ pub async fn set_manual_open_mana(
     state: State<'_, AppState>,
     mana_state: ManualOpenManaPayload,
 ) -> Result<ManualOpenManaPayload, AppError> {
-    state
-        .overlay_controller
-        .set_manual_open_mana(mana_state.clone());
-    Ok(mana_state)
+    // Single source of truth: `MatchService` also re-broadcasts one frame immediately.
+    Ok(state.match_service.set_manual_open_mana(mana_state))
 }
 
 #[tauri::command]

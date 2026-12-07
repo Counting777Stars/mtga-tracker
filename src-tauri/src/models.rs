@@ -392,3 +392,47 @@ impl Default for AppPreferences {
         }
     }
 }
+
+/// Per-card live counter pushed to the overlay.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchLiveCardCount {
+    pub arena_id: i64,
+    pub initial_count: i32,
+    pub remaining_count: i32,
+    /// 0.0 ..= 1.0; the frontend formats it as a percentage.
+    pub draw_probability: f64,
+}
+
+/// `overlay:match_update` payload. Carries ids, i18n keys and numbers only — never localized text.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchLiveSnapshot {
+    pub in_match: bool,
+    pub match_id: Option<String>,
+    pub format_category: String,
+    pub format_key: String,
+    pub set_code: Option<String>,
+    pub game_number: i32,
+    pub turn_number: i32,
+    pub on_play: Option<bool>,
+    pub opponent_name: String,
+    pub player_library_count: i32,
+    pub player_lands_remaining: i32,
+    pub player_deck: Vec<MatchLiveCardCount>,
+    pub opponent_played: Vec<MatchLiveCardCount>,
+    pub opponent_hand_count: i32,
+    pub opponent_revealed_hand_grp_ids: Vec<i32>,
+    pub opponent_open_mana_total: i32,
+    pub opponent_open_mana_land_grp_ids: Vec<i32>,
+    pub manual_open_mana: ManualOpenManaPayload,
+    pub last_result: String,
+}
+
+/// One resolved card (or a `None` placeholder) returned by `lookup_cards_batch`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CardLookupItem {
+    pub arena_id: i64,
+    pub card: Option<CardMeta>,
+}

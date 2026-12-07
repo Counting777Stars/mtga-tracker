@@ -7,11 +7,13 @@ pub mod log_parser;
 pub mod logging;
 pub mod models;
 pub mod overlay;
+pub mod services;
 pub mod state;
 pub mod sync;
 pub mod traits;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use tauri::Manager;
@@ -20,18 +22,21 @@ use tracing::{info, warn};
 
 use crate::commands::{
     dispatch_overlay_mock_control, get_app_preferences, get_db_stats, get_draft_calibration,
-    get_overlay_layout, lookup_card, run_health_check, save_draft_calibration, save_overlay_layout,
-    set_app_preferences, set_interactive_hotzones, set_manual_open_mana, set_overlay_edit_mode,
-    set_overlay_follow_focus, show_dashboard_window, sync_local_and_mtgch, toggle_overlay_window,
+    get_overlay_layout, lookup_card, lookup_cards_batch, run_health_check, save_draft_calibration,
+    save_overlay_layout, set_app_preferences, set_interactive_hotzones, set_manual_open_mana,
+    set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window, sync_local_and_mtgch,
+    toggle_overlay_window,
 };
 use crate::config::AppPaths;
 use crate::db::Database;
 use crate::logging::init_logging;
 use crate::overlay::manager::{
     apply_click_through_to_window, apply_edit_mode_and_notify, load_overlay_layout,
-    spawn_overlay_polling_loop, OverlayController,
+    OverlayController,
 };
+use crate::overlay::poll_loop::spawn_overlay_polling_loop;
 use crate::overlay::win32::create_overlay_platform;
+use crate::services::MatchService;
 use crate::state::AppState;
 use crate::sync::CardSyncService;
 use crate::traits::{InferenceProvider, LocalHeuristicInferenceProvider, OverlayPlatform};
@@ -58,6 +63,14 @@ pub fn run() {
     overlay_platform.enable_dpi_awareness();
 
     let mut builder = tauri::Builder::default()
+        // 必须第一个注册：二次启动时聚焦已有 dashboard，而不是再开一个进程去抢 EBWebView。
+        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
+            if let Some(window) = app.get_webview_window("dashboard") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init());
 
@@ -123,11 +136,36 @@ pub fn run() {
                 warn!(error = %err, "Failed to register Alt+L global shortcut");
             }
 
+            let shutdown = Arc::new(AtomicBool::new(false));
+
+            let player_log = crate::config::find_player_log(None)
+                .unwrap_or_else(|| paths.logs_dir.join("Player.log"));
+            let match_service = Arc::new(MatchService::new(
+                app.handle().clone(),
+                Arc::clone(&db),
+                Arc::clone(&shutdown),
+                player_log,
+            ));
+            match_service.start();
+
             spawn_overlay_polling_loop(
                 app.handle().clone(),
                 Arc::clone(&overlay_controller),
                 Arc::clone(&overlay_platform),
+                Arc::clone(&shutdown),
             );
+
+            // 暂无系统托盘：关主窗口即整体退出，避免残留进程锁死 EBWebView。
+            if let Some(dashboard) = app.get_webview_window("dashboard") {
+                let app_handle = app.handle().clone();
+                let shutdown_flag = Arc::clone(&shutdown);
+                dashboard.on_window_event(move |event| {
+                    if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                        shutdown_flag.store(true, Ordering::Release);
+                        app_handle.exit(0);
+                    }
+                });
+            }
 
             app.manage(AppState {
                 paths,
@@ -136,6 +174,8 @@ pub fn run() {
                 overlay_platform,
                 overlay_controller,
                 inference_provider,
+                match_service,
+                shutdown,
             });
             Ok(())
         })
@@ -144,6 +184,7 @@ pub fn run() {
             get_db_stats,
             sync_local_and_mtgch,
             lookup_card,
+            lookup_cards_batch,
             toggle_overlay_window,
             set_interactive_hotzones,
             set_manual_open_mana,

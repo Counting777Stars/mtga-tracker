@@ -1,8 +1,10 @@
+pub mod match_cmd;
 pub mod overlay;
 pub mod settings;
 pub mod sync;
 pub mod system;
 
+pub use self::match_cmd::lookup_cards_batch;
 pub use self::overlay::{
     dispatch_overlay_mock_control, get_draft_calibration, get_overlay_layout,
     save_draft_calibration, save_overlay_layout, set_interactive_hotzones, set_manual_open_mana,

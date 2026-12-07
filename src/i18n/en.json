@@ -7,6 +7,41 @@
     "artLanguage": "Card Lang",
     "toggleOverlay": "Toggle Overlay"
   },
+  "format": {
+    "brawl": {
+      "historic": "Historic Brawl",
+      "standard": "Standard Brawl",
+      "generic": "Brawl"
+    },
+    "limited": {
+      "premier_draft": "Premier Draft",
+      "quick_draft": "Quick Draft",
+      "traditional_draft": "Traditional Draft",
+      "pick_two": "Pick Two Draft",
+      "traditional_sealed": "Traditional Sealed",
+      "arena_direct": "Arena Direct",
+      "contender_draft": "Contender Draft",
+      "cube_draft": "Cube Draft",
+      "cube_sealed": "Cube Sealed",
+      "sealed": "Sealed",
+      "bot_draft": "Bot Draft",
+      "jump_in": "Jump In"
+    },
+    "constructed": {
+      "timeless": "Timeless",
+      "explorer": "Explorer",
+      "pioneer": "Pioneer",
+      "historic": "Historic",
+      "alchemy": "Alchemy",
+      "ai_bot": "AI Bot",
+      "direct": "Direct Challenge",
+      "midweek": "Midweek Magic",
+      "traditional_bo3": "Traditional BO3",
+      "ladder": "Ladder",
+      "play": "Play"
+    },
+    "unknown": "Unknown format"
+  },
   "overlay": {
     "mockStudioTitle": "Phase 2 · Offline Mock Overlay Inspection Console",
     "mockStudioDesc": "Inspect frosted dark glass panels, 125%/150% DPI alignment, Top 1 gold frame glow, and hotzone pass-through without launching MTGA.",
@@ -49,6 +84,7 @@
     "auto": "Auto",
     "manual": "Manual",
     "bombAlertTitle": "Limited Bomb Alert",
+    "waitingForMatch": "Waiting for MTGA match...",
     "draftBriefTitle": "Draft Synergy Brief",
     "topRecommendations": "Top 3 Picks & Reasons",
     "pickedCurve": "Picked Colors & Curve (1–6+)",

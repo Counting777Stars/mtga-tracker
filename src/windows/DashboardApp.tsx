@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DashboardFooter } from "@/components/dashboard/DashboardFooter";
 import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { ErrorBanner } from "@/components/dashboard/ErrorBanner";
@@ -6,9 +6,11 @@ import {
   getDbStats,
   normalizeAppError,
   onAppPreferencesChanged,
+  onCardsImagesHydrated,
   onDraftCalibrationSaved,
   onEditModeChanged,
   onLayoutSaved,
+  onMatchUpdate,
   onVisibilityChanged,
   runHealthCheck,
   toggleOverlayWindow,
@@ -18,18 +20,21 @@ import { HealthCheckPanel } from "@/pages/HealthCheckPanel";
 import { MockConsolePanel } from "@/pages/MockConsolePanel";
 import { SyncPanel } from "@/pages/SyncPanel";
 import { useLayoutStore } from "@/stores/layoutStore";
+import { useMatchStore } from "@/stores/matchStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { AppError, DbStats, HealthCheckStatus } from "@/types/tracker";
 
 export function DashboardApp() {
   const locale = useSettingsStore((s) => s.locale);
   const preferredArtLang = useSettingsStore((s) => s.preferredArtLang);
+  const settingsHydrated = useSettingsStore((s) => s.hydrated);
   const setLocale = useSettingsStore((s) => s.setLocale);
   const setPreferredArtLang = useSettingsStore((s) => s.setPreferredArtLang);
   const hydratePreferences = useSettingsStore((s) => s.hydratePreferences);
   const applyPreferencesFromEvent = useSettingsStore(
     (s) => s.applyPreferencesFromEvent
   );
+  const hydratedArtLangRef = useRef<"zh" | "en" | null>(null);
 
   const [health, setHealth] = useState<HealthCheckStatus | null>(null);
   const [dbStats, setDbStats] = useState<DbStats | null>(null);
@@ -67,6 +72,19 @@ export function DashboardApp() {
       onLayoutSaved((layout) => applyOverlayLayoutFromEvent(layout)),
       onVisibilityChanged((ev) => setOverlayOpen(ev.visible)),
       onAppPreferencesChanged((prefs) => applyPreferencesFromEvent(prefs)),
+      onMatchUpdate((snapshot) => {
+        const store = useMatchStore.getState();
+        store.applyMatchUpdate(snapshot);
+        store.ensureCards([
+          ...snapshot.playerDeck.map((count) => count.arenaId),
+          ...snapshot.opponentPlayed.map((count) => count.arenaId),
+          ...snapshot.opponentRevealedHandGrpIds,
+          ...snapshot.opponentOpenManaLandGrpIds,
+        ]);
+      }),
+      onCardsImagesHydrated((items) => {
+        useMatchStore.getState().hydrateCards(items);
+      }),
     ];
     return () => {
       for (const p of unlisteners) {
@@ -82,6 +100,22 @@ export function DashboardApp() {
     applyDraftCalibrationFromEvent,
     applyOverlayLayoutFromEvent,
   ]);
+
+  useEffect(() => {
+    if (!settingsHydrated) {
+      return;
+    }
+    if (hydratedArtLangRef.current === null) {
+      hydratedArtLangRef.current = preferredArtLang;
+      return;
+    }
+    if (hydratedArtLangRef.current === preferredArtLang) {
+      return;
+    }
+    // 卡牌语言切换：只对已见 id 重取一次；locale 变化不会进入本 effect。
+    hydratedArtLangRef.current = preferredArtLang;
+    void useMatchStore.getState().refreshCardsForLang(preferredArtLang);
+  }, [settingsHydrated, preferredArtLang]);
 
   const handleToggleLocale = () => {
     setLocale(locale === "zh-CN" ? "en-US" : "zh-CN");

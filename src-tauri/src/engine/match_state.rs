@@ -12,11 +12,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use serde::Serialize;
+
 use crate::log_parser::events::{
     GameObject, GameState, GreBatch, LogEvent, MatchResultEntry, ObjectIdChange, RoomEvent, Zone,
 };
 
 use super::format::{classify_event_format, extract_set_code};
+
+pub use super::completed::CompletedMatch;
 
 pub const SNAPSHOT_VERSION: u32 = 1;
 
@@ -32,24 +36,11 @@ pub struct OpponentCard {
     pub is_token: bool,
 }
 
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct OpponentPlayed {
     pub grp_id: i32,
     pub count: i32,
     pub zone: String,
-}
-
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct CompletedMatch {
-    pub event_name: String,
-    pub format_category: String,
-    pub format_key: String,
-    pub set_code: String,
-    pub opponent_name: String,
-    pub on_play: Option<bool>,
-    pub result: String,
-    pub turns: i32,
-    pub game_number: i32,
 }
 
 /// Everything the overlay needs, recomputed after each GRE batch.
@@ -150,6 +141,7 @@ pub struct MatchEngine {
     last_game_over_game: Option<i32>,
     last_game_meta: Option<(i32, Option<bool>, i32)>,
     summary_emitted: bool,
+    pending_completed: Vec<CompletedMatch>,
     last_emitted: Option<MatchState>,
 }
 
@@ -176,6 +168,7 @@ impl MatchEngine {
             last_game_over_game: None,
             last_game_meta: None,
             summary_emitted: false,
+            pending_completed: Vec::new(),
             last_emitted: None,
         }
     }
@@ -187,6 +180,12 @@ impl MatchEngine {
     pub fn reset(&mut self) {
         *self = Self::new();
     }
+
+    /// Drains the completed-match queue produced by the last `feed` call(s).
+    pub fn drain_completed_matches(&mut self) -> Vec<CompletedMatch> { std::mem::take(&mut self.pending_completed) }
+
+    /// Current room `matchId`, only meaningful while a match is active.
+    pub fn match_id(&self) -> Option<&str> { self.current_match_id.as_deref() }
 
     /// Applies one decoded log event and returns a snapshot when anything user-visible changed.
     pub fn feed(&mut self, event: &LogEvent) -> Option<MatchState> {
@@ -588,6 +587,7 @@ impl MatchEngine {
 
     fn build_completed_summary(&self, result: &str) -> CompletedMatch {
         CompletedMatch {
+            match_id: self.current_match_id.clone(),
             event_name: self.state.event_name.clone(),
             format_category: self.state.format_category.clone(),
             format_key: self.state.format_key.clone(),
@@ -611,6 +611,7 @@ impl MatchEngine {
 
     fn emit_and_consume_completion(&mut self) -> Option<MatchState> {
         let emitted = self.emit_if_changed();
+        self.pending_completed.extend(self.state.completed_match.clone());
         if self.state.completed_match.is_some() {
             self.state.completed_match = None;
             if let Some(last) = self.last_emitted.as_mut() {

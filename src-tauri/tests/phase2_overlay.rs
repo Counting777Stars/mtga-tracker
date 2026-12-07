@@ -330,8 +330,10 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
     mana.total = 3;
     mana.colors.insert("U".to_string(), 2);
     mana.colors.insert("W".to_string(), 1);
-    controller.set_manual_open_mana(mana.clone());
-    assert_eq!(controller.get_manual_open_mana(), mana);
+    let mana_json = serde_json::to_value(&mana).expect("serialize mana payload");
+    assert_eq!(mana_json["total"], 3);
+    assert_eq!(mana_json["colors"]["U"], 2);
+    assert_eq!(mana_json["enabled"], true);
 
     let gr = GameRectEvent {
         x: 0.0,

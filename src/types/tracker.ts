@@ -115,6 +115,11 @@ export interface CardMeta {
   };
 }
 
+export interface CardLookupItem {
+  arenaId: number;
+  card: CardMeta | null;
+}
+
 export interface DeckCardEntry {
   card: CardMeta;
   initialCount: number;
@@ -171,6 +176,41 @@ export interface BuiltDeckSuggestion {
   sideboard: DeckCardEntry[];
   source: "local" | "cloud";
   guideSummary?: string[];
+}
+
+export interface MatchLiveCardCount {
+  arenaId: number;
+  initialCount: number;
+  remainingCount: number;
+  /** 0.0 ~ 1.0；playerDeck 走 hypergeom(draws=1)，opponentPlayed 固定 0.0 */
+  drawProbability: number;
+}
+
+export interface MatchLiveSnapshot {
+  inMatch: boolean;
+  matchId: string | null;
+  formatCategory: "limited" | "constructed" | "brawl" | "unknown";
+  /** 无前缀 i18n key，如 "constructed.traditional_bo3" / "unknown" */
+  formatKey: string;
+  setCode: string | null;
+  gameNumber: number;
+  turnNumber: number;
+  onPlay: boolean | null;
+  opponentName: string;
+  playerLibraryCount: number;
+  playerLandsRemaining: number;
+  playerDeck: MatchLiveCardCount[];
+  opponentPlayed: MatchLiveCardCount[];
+  opponentHandCount: number;
+  opponentRevealedHandGrpIds: number[];
+  opponentOpenManaTotal: number;
+  opponentOpenManaLandGrpIds: number[];
+  manualOpenMana: {
+    enabled: boolean;
+    total: number;
+    colors: Record<string, number>;
+  };
+  lastResult: "win" | "loss" | "";
 }
 
 export interface MatchOverlayState {

@@ -12,8 +12,8 @@
 |---|---|---|---|
 | **Phase 1**：工程脚手架、Seed 种子、`.mtga` 只读解析与三层混合建库 | ✅ **已完成** | `dsh` Round 5 **Go** | `phase1_pipeline.rs` **11 passed**, 1 ignored（`--ignored` 实机 MTGA 测试同步实测通过：1092 系列 / 20614 张卡 / 5587 异画映射） |
 | **Phase 2**：Mock 驱动 HDT+Firestone 悬浮窗 UI 与 Win32 高 DPI 穿透 | ✅ **已完成**（2026-12-07 用户实机 `pnpm.cmd tauri dev` 终验放行） | 初版 Round 3 **Go**；视觉三项修复 pass Round 2 **Go** | `tsc --noEmit && vite build` 通过；`phase2_overlay.rs` **5 passed**；`python -m unittest discover -s tests -v` **24 passed** |
-| **Phase 3a**：`log_parser` 尾追 + `engine` GRE 状态机 + 离线回放测试 | 🚧 **待独立审查**（单子见 `reviews/phase3/review-round-1.md`） | — | `log_replay.rs` **19 passed**；`cargo test` 19 单测 + 19 回放 + 11 Phase 1（1 ignored）+ 5 Phase 2 全绿 |
-| **Phase 3b**：`overlay:match_update` IPC 与前端真数据接线 | ⏳ 待 3a 放行后施工 | — | — |
+| **Phase 3a**：`log_parser` 尾追 + `engine` GRE 状态机 + 离线回放测试 | 🚧 **待独立审查**（单子见 `reviews/phase3/review-round-1.md`） | — | `log_replay.rs` **20 passed**；`cargo test` 25 单测 + 20 回放 + 11 Phase 1（1 ignored）+ 5 Phase 2 全绿 |
+| **Phase 3b**：`MatchService` 实时推送、批量水合与完赛落库 | ✅ **已实现**（2026-12-08），待实机一局终验 | 规格 v4 Round 4 **Go**（`reviews/phase3/review-phase3b-round-4.md`） | `cargo test` 25 单测 / 20 回放 / 11 Phase 1（1 ignored）/ 5 Phase 2 / **5 Phase 3b**；`check:all` 0 FAIL、1 既有 WARN、3 条封顶内 DEBT |
 | **Phase 4–6**：17Lands/威胁评估、账号与 Ed25519、轮抓复盘与打包 | ⏳ 待施工 | — | — |
 
 > **2026-12-07 横切变更**：① 界面语言与卡牌语言彻底隔离——`getDisplayFrontName` 参数收紧为 `"zh" | "en"`，`CardBar`/`BombAlertToast`/`DraftCardOverlays`/`OpponentPanel`/`CardHoverPreview`/查卡结果全部改读 `preferredArtLang`，`t(...)` 仍只服务 UI 标签；② 旧版 PySide6 展示层归档至 `legacy/pyside6-client/`，`client/` 仅保留 `data/ml/licensing/log` 引擎层（`server/` 仍依赖，勿再拆）。
@@ -31,19 +31,21 @@
 
 | 路径 | 职责摘要 |
 |---|---|
-| `src/lib.rs`, `src/main.rs`, `app.manifest` | Tauri v2 双窗口初始化、Per-Monitor DPI v2、`Alt+L` 全局热键（250ms 防抖）、17 个 IPC 命令注册 |
-| `src/state.rs`, `src/commands/{mod,overlay,sync,system,settings}.rs` | 全局 `AppState`（paths/db/sync/overlay/inference）+ 按领域拆分的 IPC 命令层（17 条命令与拆分前逐字节一致） |
+| `src/lib.rs`, `src/main.rs`, `app.manifest` | Tauri v2 双窗口初始化、Per-Monitor DPI v2、`Alt+L` 全局热键（250ms 防抖）、单实例（二次启动聚焦 dashboard）、关窗即 `shutdown + exit(0)`、18 个 IPC 命令注册 |
+| `src/state.rs`, `src/commands/{mod,overlay,sync,system,settings,match_cmd}.rs` | 全局 `AppState`（paths/db/sync/overlay/inference/match_service/shutdown）+ 按领域拆分的 IPC 命令层（18 条命令） |
+| `src/services/match_service.rs` | Phase 3b 核心：250ms 独立 OS 线程尾追 `Player.log`、`restarted` 全量重置、`manual_open_mana` 唯一所有者、节流广播 `overlay:match_update`、`MatchRecord` 组装与 `upsert_match` 幂等落库、异画/同名余量兜底（§2.4） |
+| `src/commands/match_cmd.rs` | `lookup_cards_batch`：去重/250 上限/未知 id 返回 `card: None`，首帧只查本地缓存，缺图后台三并发补并广播 `cards:images_hydrated`（统一 `CardLookupItem` 载荷） |
 | `src/config.rs` | 应用目录解析（`mtga_tracker.sqlite`、`cache/images/{crop,zhs,en,back}`、`logs/`）、Steam VDF 与 MTGA 安装/BepInEx/Player.log 健康检查 |
 | `src/models.rs`, `src/error.rs`, `src/traits.rs` | `AppError`、卡牌/对局/轮抓/悬浮窗/偏好 IPC 结构体、`OverlayPlatform`/`CardDataProvider`/`InferenceProvider` Trait |
-| `src/db/schema.sql`, `src/db/mod.rs`, `src/db/repo.rs` | `PRAGMA user_version` 迁移、Seed 导入、`cards`/`alt_to_base`/`app_settings` CRUD |
+| `src/db/schema.sql`, `src/db/mod.rs`, `src/db/repo.rs`, `src/db/match_repo.rs` | `PRAGMA user_version` 迁移、Seed 导入、`cards`/`alt_to_base`/`app_settings` CRUD；`match_repo` 负责 `MatchRecord`/`upsert_match`（冲突不覆写 `played_at`）/`get_cards_batch`（含 alt→base 归一化）/`count_matches`/`get_match` |
 | `src/log_parser/{mod,tokenizer,watcher,events}.rs` | 括号平衡 JSON 提取（引号/转义感知）、`Player.log` 增量尾追（偏移量、重启截断、跨轮 partial 行、4MB 单行上限）、房间/`ConnectResp`/GRE 消息与 `ObjectIdChanged` 注解解码 |
-| `src/engine/{mod,format,match_state,probability}.rs` | 赛制分类（返回 i18n key 而非本地化文案）、GRE 状态机（`ConnectResp` 先行、血缘去重、守恒计数、先手/胜负归档）、超几何抽牌概率 |
-| `tests/log_replay.rs` + `tests/fixtures/player_log_ai_bot_match.log` | 19 个离线回放用例：真实日志脱敏片段、`ConnectResp` 先行、Bo3 换备重载、`ObjectIdChanged` 弹回、Brawl 指挥官区、截断重放、胜负归档 |
+| `src/engine/{mod,completed,format,match_state,probability}.rs` | 赛制分类（返回 i18n key 而非本地化文案，未知为无前缀 `unknown`）、GRE 状态机（`ConnectResp` 先行、血缘去重、守恒计数、先手/胜负归档）、`CompletedMatch`（含 room `matchId`）、`drain_completed_matches()` 队列、超几何抽牌概率 |
+| `tests/log_replay.rs` + `tests/fixtures/player_log_ai_bot_match.log` | 20 个离线回放用例（含 `matchId` 捕获与队列消费一次性断言）：真实日志脱敏片段、`ConnectResp` 先行、Bo3 换备重载、`ObjectIdChanged` 弹回、Brawl 指挥官区、截断重放、胜负归档 |
 | `src/logging.rs` | 滚动日志文件写入 + Token/Bearer/JSON/KV/Cookie 多模式脱敏拦截 |
 | `src/sync/mtga_db.rs`, `mtgch.rs`, `scryfall.rs`, `image_cache.rs`, `mod.rs` | 三层混建：Layer 1 只读 `.mtga`（`?mode=ro`、`AltToBasePrintings`、`Order_MythicToCommon`、`Order_ColorOrder`、BepInEx `Localizations_jaJP`）→ Layer 2 `mtgch.com` → Layer 3 Scryfall；魔数校验与原子写盘 |
-| `src/overlay/win32.rs`, `manager.rs` | Win32 `FindWindowW` / `WS_EX_TRANSPARENT` + `WS_EX_NOACTIVATE`、30Hz 光标轮询与热区穿脱、焦点跟随状态机（`follow_focus` Phase 2 默认 `false`）、16:9 安全视口、布局/校准/偏好持久化（已不再承载 IPC 命令） |
+| `src/overlay/win32.rs`, `manager.rs`, `poll_loop.rs` | Win32 `FindWindowW` / `WS_EX_TRANSPARENT` + `WS_EX_NOACTIVATE`、焦点跟随状态机（`follow_focus` Phase 2 默认 `false`）、16:9 安全视口、布局/校准/偏好持久化；33ms 轮询循环已抽至 `poll_loop.rs` 并接入 `shutdown: Arc<AtomicBool>`（`manager.rs` 由 897 行降到 677 行） |
 | `capabilities/default.json`, `capabilities/overlay.json`, `tauri.conf.json` | 最小权限控制（`overlay` 仅授予 `core:event:default`，`assetProtocol` 限定 `$APPDATA/cache/images/**`） |
-| `tests/phase1_pipeline.rs`, `tests/phase2_overlay.rs` | Phase 1 管线与合成 `.mtga`/HTTP 测试（11+1）；Phase 2 穿脱矩阵、DPI、状态机、校准与偏好持久化测试（5） |
+| `tests/phase1_pipeline.rs`, `tests/phase2_overlay.rs`, `tests/phase3b.rs` | Phase 1 管线与合成 `.mtga`/HTTP 测试（11+1）；Phase 2 穿脱矩阵、DPI、状态机、校准与偏好持久化测试（5）；Phase 3b 幂等落库、批量查卡（含 alt→base）、异画/同名余量兜底、27 个 `format.*` i18n 覆盖与 `unknown` 无前缀回归（5） |
 
 **SQLite `app_settings` 已用 Key**：
 - `draft_grid_calibration`（`DraftGridCalibration` JSON）
@@ -52,11 +54,11 @@
 
 ### 2.2 前端与共享状态 (`mtga-tracker/src/`)
 
-- **核心层**：`types/tracker.ts`、`lib/tauri.ts`（含 `convertFileSrc` 封装及非 Tauri 浏览器降级）、`i18n/{index.ts,zh.json,en.json}`、`styles/globals.css`、`mock/mockData.ts`（含 `sortPackCardsMtgaOrder`、`mergeHydratedCard`）
+- **核心层**：`types/tracker.ts`（含 `MatchLiveSnapshot`/`MatchLiveCardCount`/`CardLookupItem`）、`lib/tauri.ts`（`lookup_cards_batch`、`overlay:match_update`、`cards:images_hydrated` 及非 Tauri 浏览器降级）、`lib/matchAdapter.ts`（Phase 3b 单向适配层：`MatchLiveSnapshot → MatchOverlayState`，占位 `CardMeta`、明/暗手牌槽、手动/自动费用），`i18n/{index.ts,zh.json,en.json}`（含 27 个嵌套 `format.*` 与 `overlay.waitingForMatch`）、`styles/globals.css`、`mock/mockData.ts`（含 `sortPackCardsMtgaOrder`、`mergeHydratedCard`）
 - **Zustand Stores**：
   - `stores/settingsStore.ts`（跨窗口语言/卡图偏好同步队列）
   - `stores/layoutStore.ts`（16:9 `computeSafe16By9Viewport`、编辑态、`follow_focus`、`cardScale` 防抖保存）
-  - `stores/matchStore.ts` & `stores/draftStore.ts`（Mock 数据驱动与 `hydrateMockCards` 实卡图片渐进加载）
+  - `stores/matchStore.ts`（`dataMode: live|mock` + 派生只读 `matchState`、`cardCache` 批量水合去重、`limitedRating` 合并保护、Mock 动作自动切 mock 模式）& `stores/draftStore.ts`
   - `stores/hoverStore.ts`（优先级 `trick(3) > threat(2) > draft/match(1)` + 静止悬停保活）
   - `stores/hotzoneStore.ts`（微交互热区同步上报至 Rust，上限 16 个 / `420×96`）
 - **组件与窗口**：
@@ -89,21 +91,27 @@
 2. `src-tauri/src/engine/` —— `format.rs`（赛制分类返回 i18n key，不落本地化文案）、`match_state.rs`（`ConnectResp` 先行保护、`ObjectIdChanged` 血缘去重、守恒计数、先手/胜负、`my_outside_library`）、`probability.rs`（超几何概率）。
 3. `src-tauri/tests/log_replay.rs` 8 例 + `tests/fixtures/player_log_ai_bot_match.log`（真实日志第 300–460 行脱敏片段，已去除玩家名与 userId）。
 
-验证：`cargo test` → 19 单测 / 19 回放 / 11 Phase 1（1 ignored）/ 5 Phase 2，全绿。
+验证：`cargo test` → 25 单测 / 20 回放 / 11 Phase 1（1 ignored）/ 5 Phase 2，全绿。
 
-### 4.2 待做（Phase 3b，需 3a 审查放行）
+### 4.2 已完成（Phase 3b，2026-12-08）
 
-1. 后台线程按 200–300ms 节流广播 `overlay:match_update`（只带 grpId 与计数，不带本地化文案）。
-2. `matchStore.ts` 增加真数据模式与 Mock 开关；卡面经既有 `lookup_card` 水合；补 `format.*` i18n 词条。
-3. 完赛摘要写入 `matches` 表（表结构 Phase 1 已就绪，接 `db/repo.rs`）。
-4. 实机一局零漂移目测。
-5. **批量水合**：新增 `lookup_cards_batch` 命令替代前端 `hydrateMockCards` 的「循环单卡 `lookup_card`」（冷缓存 19 张卡会打到 19 次 IPC + 每卡最多 4 次下载），由 Rust 侧统一批处理、去重并复用缓存。
+规格 [`docs/phase3b_spec.md`](docs/phase3b_spec.md) v4 经双 Agent 四轮审查后 Round 4 **Go**（[`reviews/phase3/review-phase3b-round-4.md`](reviews/phase3/review-phase3b-round-4.md)），按 6 步落地：
+
+1. **`engine`**：`CompletedMatch` 增加 `match_id`（在 `current_match_id` 被清空前捕获）、`Serialize`、`pending_completed` 队列 + `drain_completed_matches()`/`match_id()`；`CompletedMatch` 拆至 `engine/completed.rs` 保住行数封顶（`match_state.rs` 950 ≤ 960）；`format.rs` 未知赛制 key 统一为无前缀 `unknown`。
+2. **`overlay`**：33ms 轮询循环抽至 `overlay/poll_loop.rs` 并接入 `shutdown: Arc<AtomicBool>`（Acquire/Release）；恢复 `tauri-plugin-single-instance` 与「关 dashboard 即 `shutdown + app.exit(0)`」。
+3. **`services/match_service.rs`**：250ms 独立 OS 线程尾追、`restarted` 全量重置（引擎/手动费用/计时/`inMatch:false` 帧）、`dropped_lines` 告警、`manual_open_mana` 唯一所有者（命令改写并即时广播）、节流 `app.emit("overlay:match_update")`、完赛 `MatchRecord` 组装（`deck_json`/`opp_cards_json`/WUBRG 色组）与幂等落库、异画/同名余量兜底（§2.4）。
+4. **`db` + 命令**：`db/match_repo.rs` 承载 `MatchRecord`/`upsert_match`（冲突不覆写 `played_at`）/`get_cards_batch`（alt→base 归一化）/`count_matches`/`get_match`；`commands/match_cmd.rs` 的 `lookup_cards_batch` 去重、250 上限、未知 id 返回 `card: None`，后台三并发补图并广播 `cards:images_hydrated`（统一 `CardLookupItem`）。
+5. **前端**：`matchAdapter.ts` 单向适配（占位 `CardMeta`、明/暗手牌槽、手动/自动费用、`formatKey` 前缀防御）；`matchStore` 双模式 + 派生只读 `matchState` + `cardCache`；两窗口注册/卸载 `onMatchUpdate`/`onCardsImagesHydrated`；`zh/en` 补齐 27 个嵌套 `format.*` 与 `overlay.waitingForMatch` 空态胶囊。
+6. **验收**：`check:all` 0 FAIL（1 既有 PORT-001 WARN、3 条封顶内 DEBT，`manager.rs` 897→677、`repo.rs` 774→584）；`pnpm run build` 通过（JS 316.34 kB / CSS 72.04 kB hash 未变）；`cargo test` 65 项（64 passed, 1 ignored）。
+
+**待实机终验**：1 局完整 MTGA 对局余量与抽牌率零漂移、`matches` 表落库 1 条、关闭 dashboard 后进程彻底退出、二次启动自动唤醒已有窗口。
 
 ### 4.3 本轮已知取舍（审查时请一并质疑）
 
-- **赛制标签不出 Rust**：Python 参考实现直接返回中文标签；Rust 只返回 `format_key`（如 `constructed.traditional_bo3`），由前端按 `locale` 渲染——延续上一轮界面/卡牌语言隔离，3b 需补 i18n 词条。
-- **牌库余量只按 grpId 扣减**：Python 还有「同名不同印制」兜底扣减（需查 DB），本轮未做，留到 3b 接 `repo` 时处理。
-- **未落库**：`MatchState` 目前仅内存态。
+- **赛制标签不出 Rust**：Python 参考实现直接返回中文标签；Rust 只返回 `format_key`（如 `constructed.traditional_bo3`），由前端按 `locale` 渲染（3b 已补齐 27 个 i18n 词条）。
+- **和棋不落库**：引擎仅产出 `"win"`/`"loss"`，`result` 为空的完成帧不会生成摘要（和棋归属独立 issue #7）。
+- **`game_number` 不落表**：仅在实时快照 `MatchLiveSnapshot.gameNumber` 展示，Phase 6 小局复盘再评估迁移。
+- **`format_label` 列存 i18n key**：沿用 v1 表结构，Dashboard 读取时经 `t("format.<key>")` 渲染。
 
 ---
 

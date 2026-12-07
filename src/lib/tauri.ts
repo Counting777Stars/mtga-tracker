@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppError,
   AppPreferences,
+  CardLookupItem,
   CardMeta,
   CursorPosEvent,
   DbStats,
@@ -12,6 +13,7 @@ import type {
   HealthCheckStatus,
   InteractiveHotzone,
   ManualOpenManaPayload,
+  MatchLiveSnapshot,
   MockControlEvent,
   OverlayLayoutConfig,
   SyncSummary,
@@ -71,6 +73,23 @@ export async function lookupCard(
     arenaId,
     preferredLang,
     fetchImages,
+  });
+}
+
+/**
+ * Phase 3b 批量水合：Arena ID 去重由调用方负责，后端上限 250。
+ * 同步快路径返回 `card: null` 的占位项，后台补图完成后再经
+ * `cards:images_hydrated` 事件推送同一 `CardLookupItem[]` 载荷。
+ */
+export async function lookupCardsBatch(
+  arenaIds: number[],
+  preferredLang?: "zh" | "en",
+  fetchImages?: boolean
+): Promise<CardLookupItem[]> {
+  return invoke<CardLookupItem[]>("lookup_cards_batch", {
+    arenaIds,
+    preferredLang: preferredLang ?? null,
+    fetchImages: fetchImages ?? null,
   });
 }
 
@@ -229,4 +248,16 @@ export function onAppPreferencesChanged(
   handler: (payload: AppPreferences) => void
 ): Promise<UnlistenFn> {
   return safeListen<AppPreferences>("app:preferences_changed", handler);
+}
+
+export function onMatchUpdate(
+  handler: (payload: MatchLiveSnapshot) => void
+): Promise<UnlistenFn> {
+  return safeListen<MatchLiveSnapshot>("overlay:match_update", handler);
+}
+
+export function onCardsImagesHydrated(
+  handler: (payload: CardLookupItem[]) => void
+): Promise<UnlistenFn> {
+  return safeListen<CardLookupItem[]>("cards:images_hydrated", handler);
 }

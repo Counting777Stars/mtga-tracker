@@ -5,7 +5,7 @@ use crate::db::Database;
 use crate::error::AppError;
 use crate::models::{DbStats, ProviderCardData};
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct StoredCardRow {
     pub arena_id: i64,
     pub scryfall_id: Option<String>,
@@ -398,7 +398,7 @@ pub fn upsert_card_enrichment_only(
     Ok(changed)
 }
 
-fn map_card_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredCardRow> {
+pub(crate) fn map_card_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredCardRow> {
     let colors_raw: String = row.get(8)?;
     let types_raw: String = row.get(9)?;
     let colors: Vec<String> = serde_json::from_str(&colors_raw).unwrap_or_default();
@@ -434,7 +434,7 @@ fn map_card_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<StoredCardRow> {
     })
 }
 
-const SELECT_CARD_COLUMNS: &str = "
+pub(crate) const SELECT_CARD_COLUMNS: &str = "
     arena_id, scryfall_id, oracle_id, set_code, name_en, name_zh,
     mana_cost, cmc, colors, types, type_line_zh, rarity, power, toughness,
     order_mythic, order_color, en_text, zh_text, is_dfc, back_zh_name, back_zh_text,
@@ -577,3 +577,7 @@ pub fn set_setting(db: &Database, key: &str, value_json: &str) -> Result<(), App
     .map_err(|e| AppError::db(e.to_string()))?;
     Ok(())
 }
+
+pub use super::match_repo::{
+    count_matches, get_cards_batch, get_match, upsert_match, MatchRecord, MatchRow,
+};

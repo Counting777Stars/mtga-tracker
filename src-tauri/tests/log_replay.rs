@@ -1322,3 +1322,90 @@ fn brawl_commander_and_draft_set_code_do_not_leak_into_next_standard_match() {
         assert_eq!(summary.opponent_name, "OppStd2");
     }
 }
+
+/// Like `room_line`, but carries the room `matchId` so completion identity can be asserted.
+fn room_line_with_id(
+    players: &[(i32, i32, &str, &str)],
+    state_type: &str,
+    match_id: &str,
+) -> String {
+    let reserved: Vec<Value> = players
+        .iter()
+        .map(|(seat, team, name, event)| {
+            json!({
+                "playerName": name,
+                "systemSeatId": seat,
+                "teamId": team,
+                "eventId": event,
+            })
+        })
+        .collect();
+    format!(
+        "[UnityCrossThreadLogger]{}",
+        json!({
+            "matchGameRoomStateChangedEvent": {
+                "gameRoomInfo": {
+                    "stateType": state_type,
+                    "gameRoomConfig": { "matchId": match_id, "reservedPlayers": reserved }
+                }
+            }
+        })
+    )
+}
+
+#[test]
+fn completed_match_carries_room_match_id_and_drains_once() {
+    let mut engine = MatchEngine::new();
+
+    feed(
+        &mut engine,
+        &room_line_with_id(
+            &[
+                (1, 1, "Me", "Traditional_Ladder"),
+                (2, 2, "Opp", "Traditional_Ladder"),
+            ],
+            "MatchGameRoomStateType_Playing",
+            "match-abc",
+        ),
+    );
+    feed(&mut engine, &connect_line(1, vec![98501; 60], vec![], vec![]));
+    feed(
+        &mut engine,
+        &gre_line(GreArgs {
+            seat: 1,
+            turn: 1,
+            zones: json!([library_zone(11, 1, 100, 53)]),
+            ..Default::default()
+        }),
+    );
+
+    let snapshot = feed(
+        &mut engine,
+        &gre_line(GreArgs {
+            seat: 1,
+            turn: 6,
+            stage: "GameStage_GameOver",
+            match_state: "MatchState_MatchComplete",
+            results: Some(json!([{ "scope": "MatchScope_Match", "winningTeamId": 1 }])),
+            ..Default::default()
+        }),
+    )
+    .expect("completion must emit");
+
+    assert_eq!(
+        snapshot
+            .completed_match
+            .as_ref()
+            .and_then(|m| m.match_id.as_deref()),
+        Some("match-abc"),
+        "summary must carry the room matchId captured before it is cleared"
+    );
+
+    let drained = engine.drain_completed_matches();
+    assert_eq!(drained.len(), 1);
+    assert_eq!(drained[0].match_id.as_deref(), Some("match-abc"));
+    assert!(
+        engine.drain_completed_matches().is_empty(),
+        "completion queue is consumed exactly once"
+    );
+}

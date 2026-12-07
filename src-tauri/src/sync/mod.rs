@@ -515,7 +515,7 @@ impl CardSyncService {
     }
 }
 
-fn stored_to_card_meta(
+pub(crate) fn stored_to_card_meta(
     row: StoredCardRow,
     imgs: crate::sync::image_cache::CachedCardImages,
 ) -> CardMeta {

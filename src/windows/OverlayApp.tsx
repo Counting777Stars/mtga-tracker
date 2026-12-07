@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { CardHoverPreview } from "@/components/card/CardHoverPreview";
 import { BombAlertToast } from "@/components/overlay/BombAlertToast";
@@ -10,11 +10,13 @@ import { PlayerDeckPanel } from "@/components/overlay/PlayerDeckPanel";
 import {
   isTauriRuntime,
   onAppPreferencesChanged,
+  onCardsImagesHydrated,
   onCursorPos,
   onDraftCalibrationSaved,
   onEditModeChanged,
   onGameRect,
   onLayoutSaved,
+  onMatchUpdate,
   onMockControl,
   onVisibilityChanged,
 } from "@/lib/tauri";
@@ -53,6 +55,9 @@ export function OverlayApp() {
   const applyPreferencesFromEvent = useSettingsStore(
     (s) => s.applyPreferencesFromEvent
   );
+  const dataMode = useMatchStore((s) => s.dataMode);
+  const liveSnapshot = useMatchStore((s) => s.liveSnapshot);
+  const hydratedArtLangRef = useRef<"zh" | "en" | null>(null);
 
   useEffect(() => {
     document.documentElement.classList.add("overlay-window");
@@ -87,8 +92,19 @@ export function OverlayApp() {
     if (!prefsHydrated) {
       return;
     }
-    void useMatchStore.getState().hydrateMockCards(preferredArtLang);
+    // 界面语言（locale）变化不在此依赖内：切 locale 绝不触发任何卡图请求。
     void useDraftStore.getState().hydrateMockCards(preferredArtLang);
+    if (hydratedArtLangRef.current === null) {
+      hydratedArtLangRef.current = preferredArtLang;
+      void useMatchStore.getState().hydrateMockCards(preferredArtLang);
+      return;
+    }
+    if (hydratedArtLangRef.current === preferredArtLang) {
+      return;
+    }
+    // 卡牌语言切换：对当前对局已见 id 只重取一次（不涉及 locale）。
+    hydratedArtLangRef.current = preferredArtLang;
+    void useMatchStore.getState().refreshCardsForLang(preferredArtLang);
   }, [prefsHydrated, preferredArtLang]);
 
   useEffect(() => {
@@ -126,6 +142,19 @@ export function OverlayApp() {
       onDraftCalibrationSaved((cal) => applyDraftCalibrationFromEvent(cal)),
       onLayoutSaved((layout) => applyOverlayLayoutFromEvent(layout)),
       onAppPreferencesChanged((prefs) => applyPreferencesFromEvent(prefs)),
+      onMatchUpdate((snapshot) => {
+        const store = useMatchStore.getState();
+        store.applyMatchUpdate(snapshot);
+        store.ensureCards([
+          ...snapshot.playerDeck.map((count) => count.arenaId),
+          ...snapshot.opponentPlayed.map((count) => count.arenaId),
+          ...snapshot.opponentRevealedHandGrpIds,
+          ...snapshot.opponentOpenManaLandGrpIds,
+        ]);
+      }),
+      onCardsImagesHydrated((items) => {
+        useMatchStore.getState().hydrateCards(items);
+      }),
       onVisibilityChanged((ev) => {
         if (!ev.visible) {
           useHoverStore.getState().clearHoverSession();
@@ -195,6 +224,9 @@ export function OverlayApp() {
     setPreviewBackdrop,
   ]);
 
+  const isWaitingForMatch =
+    dataMode === "live" && liveSnapshot?.inMatch === false;
+
   return (
     <div
       className={`relative h-screen w-screen overflow-hidden ${
@@ -232,14 +264,20 @@ export function OverlayApp() {
       )}
 
       {/* Scene A: Match Deck & Limited Assist Overlay */}
-      {activeScene === "match" && (
-        <>
-          <BombAlertToast />
-          <OpponentPanel />
-          <PlayerDeckPanel />
-          <LimitedTricksWidget />
-        </>
-      )}
+      {activeScene === "match" &&
+        (isWaitingForMatch ? (
+          // Live 模式且无对局：只显示居中磨砂空态胶囊，不渲染牌库/对手面板。
+          <div className="pointer-events-none fixed left-1/2 top-1/2 z-30 -translate-x-1/2 -translate-y-1/2 rounded-full frosted-panel px-3 py-1 text-xs text-text-secondary shadow-lg">
+            {t("overlay.waitingForMatch")}
+          </div>
+        ) : (
+          <>
+            <BombAlertToast />
+            <OpponentPanel />
+            <PlayerDeckPanel />
+            <LimitedTricksWidget />
+          </>
+        ))}
 
       {/* Scene B: Draft AI Recommendation Overlays + Brief */}
       {activeScene === "draft" && (

@@ -52,6 +52,7 @@ cargo test -- --nocapture
 | `Player.log` 解析与尾追 | `src-tauri/src/log_parser/` |
 | 对局状态机、赛制、概率 | `src-tauri/src/engine/` |
 | 三层建库、中文源、卡图缓存 | `src-tauri/src/sync/` |
+| 实时对局推送、完赛落库、手动费用 | `src-tauri/src/services/match_service.rs` |
 | Win32 穿透、DPI、热区 | `src-tauri/src/overlay/` |
 | SQLite 表结构与迁移 | `src-tauri/src/db/` |
 | 架构红线 / 文件行数封顶 | `tools/arch_rules.json`（插件放 `tools/rules/`） |
@@ -72,7 +73,7 @@ python tools\arch_guard.py .
 
 与 `layout.json` 的 `debt` 保持同步。
 
-- Phase 3b 未做：`overlay:match_update` IPC、`matchStore` 真数据模式、完赛摘要写入 `matches` 表。
+- Phase 3b 已实现（`MatchService`、`overlay:match_update`、`lookup_cards_batch`、完赛摘要落库），**待实机一局终验**（见 `HANDOFF.md` §4.2）。
 - Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行（见 `reviews/phase3/review-round-1.md`）。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - `arch_guard` 现存 0 FAIL；3 条 `SIZE-002`（Rust 大文件）在 `baseline_caps` 封顶内，只降不增。

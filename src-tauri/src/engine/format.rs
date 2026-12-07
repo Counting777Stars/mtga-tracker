@@ -118,7 +118,7 @@ pub fn classify_event_format(event_name: &str, has_commander: bool) -> FormatCla
 
     FormatClassification {
         category: FormatCategory::Unknown,
-        key: "format.unknown",
+        key: "unknown",
     }
 }
 
