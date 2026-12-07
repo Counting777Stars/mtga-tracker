@@ -55,15 +55,45 @@ interface MatchStoreState {
 const translate = (key: string, options?: { defaultValue?: string }): string =>
   i18n.t(key, { defaultValue: options?.defaultValue });
 
-/** 唯一派生入口：live 有快照走适配层，否则（含 mock 模式）直接用 mockState。 */
+/**
+ * live 模式尚未收到任何快照时的空态（不回落 Mock，否则开机首帧会误显 30 张假牌）。
+ * `inMatch: false` 会让 Overlay 只渲染「等待 MTGA 对局开始…」胶囊。
+ */
+const EMPTY_LIVE_SNAPSHOT: MatchLiveSnapshot = {
+  inMatch: false,
+  matchId: null,
+  formatCategory: "unknown",
+  formatKey: "unknown",
+  setCode: null,
+  gameNumber: 0,
+  turnNumber: 0,
+  onPlay: null,
+  opponentName: "",
+  playerLibraryCount: 0,
+  playerLandsRemaining: 0,
+  playerDeck: [],
+  opponentPlayed: [],
+  opponentHandCount: 0,
+  opponentRevealedHandGrpIds: [],
+  opponentOpenManaTotal: 0,
+  opponentOpenManaLandGrpIds: [],
+  manualOpenMana: { enabled: false, total: 0, colors: {} },
+  lastResult: "",
+};
+
+/** 唯一派生入口：live 一律走适配层（无快照时用空态），mock 模式直接用 mockState。 */
 function deriveMatchState(
   dataMode: MatchDataMode,
   liveSnapshot: MatchLiveSnapshot | null,
   mockState: MatchOverlayState,
   cardCache: Record<number, CardMeta>
 ): MatchOverlayState {
-  if (dataMode === "live" && liveSnapshot) {
-    return adaptLiveSnapshotToOverlayState(liveSnapshot, cardCache, translate);
+  if (dataMode === "live") {
+    return adaptLiveSnapshotToOverlayState(
+      liveSnapshot ?? EMPTY_LIVE_SNAPSHOT,
+      cardCache,
+      translate
+    );
   }
   return mockState;
 }

@@ -4,6 +4,7 @@ import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { ErrorBanner } from "@/components/dashboard/ErrorBanner";
 import {
   getDbStats,
+  getLiveMatchSnapshot,
   normalizeAppError,
   onAppPreferencesChanged,
   onCardsImagesHydrated,
@@ -86,6 +87,10 @@ export function DashboardApp() {
         useMatchStore.getState().hydrateCards(items);
       }),
     ];
+    // 启动竞态兜底：首帧广播可能早于本 WebView 注册监听。
+    void getLiveMatchSnapshot()
+      .then((snapshot) => useMatchStore.getState().applyMatchUpdate(snapshot))
+      .catch(() => undefined);
     return () => {
       for (const p of unlisteners) {
         void p.then((unlisten) => unlisten());

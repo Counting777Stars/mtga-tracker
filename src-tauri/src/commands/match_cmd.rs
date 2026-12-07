@@ -1,6 +1,6 @@
 //! Phase 3b IPC commands: batch card hydration for the live overlay.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use tauri::{AppHandle, Emitter, State};
@@ -8,7 +8,7 @@ use tracing::warn;
 
 use crate::db::repo;
 use crate::error::AppError;
-use crate::models::CardLookupItem;
+use crate::models::{CardLookupItem, MatchLiveSnapshot};
 use crate::state::AppState;
 use crate::sync::stored_to_card_meta;
 
@@ -30,6 +30,22 @@ fn dedupe_ids(arena_ids: Vec<i64>) -> Result<Vec<i64>, AppError> {
         )));
     }
     Ok(ids)
+}
+
+/// Ids that still need background resolution: unknown cards (absent from `has_front`) and known
+/// cards whose local front image is missing. Unknown ids matter — `resolve_card` is what pulls a
+/// brand-new set into the DB through the providers.
+fn hydration_candidates(ids: &[i64], has_front: &HashMap<i64, bool>) -> Vec<i64> {
+    ids.iter()
+        .copied()
+        .filter(|id| !has_front.get(id).copied().unwrap_or(false))
+        .collect()
+}
+
+/// Latest live snapshot; lets a freshly mounted WebView recover the frame it missed at boot.
+#[tauri::command]
+pub fn get_live_match_snapshot(state: State<'_, AppState>) -> MatchLiveSnapshot {
+    state.match_service.latest_snapshot()
 }
 
 /// Resolves many `arena_id`s in one DB round-trip and never blocks on network I/O.
@@ -59,51 +75,67 @@ pub async fn lookup_cards_batch(
         })
         .unwrap_or_else(|| "zh".to_string());
 
-    let rows = repo::get_cards_batch(&state.db, &ids)?;
-    let mut items = Vec::with_capacity(ids.len());
-    let mut needs_images = Vec::new();
-    for id in &ids {
-        match rows.get(id) {
-            Some(row) => {
-                let images = state
-                    .sync_service
-                    .image_cache()
-                    .get_cached_only(*id, &lang, row.is_dfc);
-                let has_front =
-                    images.front_img_path.is_some() || images.art_crop_path.is_some();
-                if !has_front {
-                    needs_images.push(*id);
+    let db = Arc::clone(&state.db);
+    let sync_service = Arc::clone(&state.sync_service);
+    let ids_for_query = ids.clone();
+    let lang_for_query = lang.clone();
+    let (items, hydration_ids) = tauri::async_runtime::spawn_blocking(move || {
+        let rows = repo::get_cards_batch(&db, &ids_for_query)?;
+        let mut items = Vec::with_capacity(ids_for_query.len());
+        let mut has_front: HashMap<i64, bool> = HashMap::new();
+        for id in &ids_for_query {
+            match rows.get(id) {
+                Some(row) => {
+                    let images =
+                        sync_service
+                            .image_cache()
+                            .get_cached_only(*id, &lang_for_query, row.is_dfc);
+                    has_front.insert(
+                        *id,
+                        images.front_img_path.is_some() || images.art_crop_path.is_some(),
+                    );
+                    items.push(CardLookupItem {
+                        arena_id: *id,
+                        card: Some(stored_to_card_meta(row.clone(), images)),
+                    });
                 }
-                items.push(CardLookupItem {
+                None => items.push(CardLookupItem {
                     arena_id: *id,
-                    card: Some(stored_to_card_meta(row.clone(), images)),
-                });
+                    card: None,
+                }),
             }
-            None => items.push(CardLookupItem {
-                arena_id: *id,
-                card: None,
-            }),
         }
-    }
+        let hydration_ids = hydration_candidates(&ids_for_query, &has_front);
+        Ok::<_, AppError>((items, hydration_ids))
+    })
+    .await
+    .map_err(|err| AppError::new("LOOKUP_TASK_FAILED", err.to_string(), true))??;
 
-    if fetch_images.unwrap_or(true) && !needs_images.is_empty() {
+    if fetch_images.unwrap_or(true) && !hydration_ids.is_empty() {
         let app_handle = app.clone();
         let sync_service = Arc::clone(&state.sync_service);
         let lang_for_task = lang.clone();
         tauri::async_runtime::spawn(async move {
-            for chunk in needs_images.chunks(HYDRATE_CHUNK) {
+            for chunk in hydration_ids.chunks(HYDRATE_CHUNK) {
+                let mut set = tokio::task::JoinSet::new();
+                for &id in chunk {
+                    let service = Arc::clone(&sync_service);
+                    let lang = lang_for_task.clone();
+                    set.spawn(async move { (id, service.resolve_card(id, &lang, true).await) });
+                }
                 let mut hydrated = Vec::new();
-                for id in chunk {
-                    match sync_service.resolve_card(*id, &lang_for_task, true).await {
-                        Ok(card) => hydrated.push(CardLookupItem {
-                            arena_id: *id,
+                while let Some(joined) = set.join_next().await {
+                    match joined {
+                        Ok((id, Ok(card))) => hydrated.push(CardLookupItem {
+                            arena_id: id,
                             card: Some(card),
                         }),
-                        Err(err) => warn!(
-                            arena_id = *id,
+                        Ok((id, Err(err))) => warn!(
+                            arena_id = id,
                             error = %err.message,
-                            "background image hydration failed"
+                            "background card hydration failed"
                         ),
+                        Err(err) => warn!(error = %err, "hydration task join failed"),
                     }
                 }
                 if !hydrated.is_empty() {
@@ -118,7 +150,8 @@ pub async fn lookup_cards_batch(
 
 #[cfg(test)]
 mod tests {
-    use super::{dedupe_ids, MAX_BATCH};
+    use super::{dedupe_ids, hydration_candidates, MAX_BATCH};
+    use std::collections::HashMap;
 
     #[test]
     fn dedupe_drops_non_positive_and_duplicate_ids_keeping_order() {
@@ -130,5 +163,13 @@ mod tests {
     fn dedupe_rejects_oversized_batches() {
         let ids: Vec<i64> = (1..=(MAX_BATCH as i64 + 1)).collect();
         assert!(dedupe_ids(ids).is_err(), "batch cap must be enforced");
+    }
+
+    #[test]
+    fn hydration_candidates_cover_unknown_and_missing_image_cards() {
+        // Known card with a cached front image (1) is skipped; known card without one (2) and an
+        // unknown id (3, absent from the map) both need background resolution.
+        let has_front = HashMap::from([(1, true), (2, false)]);
+        assert_eq!(hydration_candidates(&[1, 2, 3], &has_front), vec![2, 3]);
     }
 }

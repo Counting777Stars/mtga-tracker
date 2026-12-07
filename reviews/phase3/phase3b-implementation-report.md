@@ -52,3 +52,19 @@ cargo test
 4. 关闭 dashboard：`mtga-tracker.exe` 应彻底退出，无残留进程。
 5. 再次启动：应唤醒已有窗口（单实例），不重复占用 `EBWebView`。
 6. 日志截断（重启 MTGA 后再打一局）：余量应从零重建，不得沿用上一局脏数据。
+
+---
+
+## 5. 代码审查（Gemini Neon，`7159dbb`）修复记录 — 2026-12-08
+
+对端零信任只读审查发现 3 × P2 + 2 × P3，**全部采纳并修复**（回应单：`reviews/phase3/phase3b-code-review-response.md`）：
+
+| 编号 | 修复 |
+|---|---|
+| P2-1 未知卡未入队补查 | `hydration_candidates()`：未知 id 与已知缺图 id 都进入后台 `resolve_card` 队列；新增单测 |
+| P2-2 启动基线事件竞态 | 新增 `get_live_match_snapshot` 命令 + 两窗口挂载后主动补拉；live 模式无快照改派生空态（不再回落 Mock），Overlay 空态胶囊条件含 `null` |
+| P2-3 同步阻塞 + 伪并发 | 快路径移入 `spawn_blocking`；后台补图改 `tokio::task::JoinSet` 每批 3 路真并发 |
+| P3-1 `deck_json` 缺 sideboard/commander | 已补 |
+| P3-2 启动日志阶段硬编码 | 改为 `"MTGA Tracker booting"` |
+
+复验：`check:all` 0 FAIL；`build` 通过（JS 317.40 kB）；`cargo test` **66 项：65 passed / 1 ignored**。

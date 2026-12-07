@@ -86,6 +86,17 @@ impl MatchService {
         }
     }
 
+    /// Sync snapshot for a WebView that mounted after the last broadcast (boot race).
+    pub fn latest_snapshot(&self) -> MatchLiveSnapshot {
+        let state = self
+            .last_state
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone())
+            .unwrap_or_default();
+        self.snapshot_from(&state)
+    }
+
     fn run(&self) {
         let mut pump = EnginePump::new();
         let mut watcher = PlayerLogWatcher::new(self.log_path.clone());
@@ -246,6 +257,8 @@ impl MatchService {
         let deck_json = serde_json::json!({
             "initial": state.my_initial_deck,
             "remaining": state.remaining_deck(),
+            "sideboard": state.my_sideboard,
+            "commander": state.my_commander_grp_ids,
         })
         .to_string();
         let opp_cards_json =

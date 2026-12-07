@@ -13,7 +13,7 @@
 | **Phase 1**：工程脚手架、Seed 种子、`.mtga` 只读解析与三层混合建库 | ✅ **已完成** | `dsh` Round 5 **Go** | `phase1_pipeline.rs` **11 passed**, 1 ignored（`--ignored` 实机 MTGA 测试同步实测通过：1092 系列 / 20614 张卡 / 5587 异画映射） |
 | **Phase 2**：Mock 驱动 HDT+Firestone 悬浮窗 UI 与 Win32 高 DPI 穿透 | ✅ **已完成**（2026-12-07 用户实机 `pnpm.cmd tauri dev` 终验放行） | 初版 Round 3 **Go**；视觉三项修复 pass Round 2 **Go** | `tsc --noEmit && vite build` 通过；`phase2_overlay.rs` **5 passed**；`python -m unittest discover -s tests -v` **24 passed** |
 | **Phase 3a**：`log_parser` 尾追 + `engine` GRE 状态机 + 离线回放测试 | 🚧 **待独立审查**（单子见 `reviews/phase3/review-round-1.md`） | — | `log_replay.rs` **20 passed**；`cargo test` 25 单测 + 20 回放 + 11 Phase 1（1 ignored）+ 5 Phase 2 全绿 |
-| **Phase 3b**：`MatchService` 实时推送、批量水合与完赛落库 | ✅ **已实现**（2026-12-08），待实机一局终验 | 规格 v4 Round 4 **Go**（`reviews/phase3/review-phase3b-round-4.md`） | `cargo test` 25 单测 / 20 回放 / 11 Phase 1（1 ignored）/ 5 Phase 2 / **5 Phase 3b**；`check:all` 0 FAIL、1 既有 WARN、3 条封顶内 DEBT |
+| **Phase 3b**：`MatchService` 实时推送、批量水合与完赛落库 | ✅ **已实现**（2026-12-08），代码审查 3×P2 已修复，待实机一局终验 | 规格 v4 Round 4 **Go**（`reviews/phase3/review-phase3b-round-4.md`）；实现审查回应见 `reviews/phase3/phase3b-code-review-response.md` | `cargo test` 26 单测 / 20 回放 / 11 Phase 1（1 ignored）/ 5 Phase 2 / **5 Phase 3b**；`check:all` 0 FAIL、1 既有 WARN、3 条封顶内 DEBT |
 | **Phase 4–6**：17Lands/威胁评估、账号与 Ed25519、轮抓复盘与打包 | ⏳ 待施工 | — | — |
 
 > **2026-12-07 横切变更**：① 界面语言与卡牌语言彻底隔离——`getDisplayFrontName` 参数收紧为 `"zh" | "en"`，`CardBar`/`BombAlertToast`/`DraftCardOverlays`/`OpponentPanel`/`CardHoverPreview`/查卡结果全部改读 `preferredArtLang`，`t(...)` 仍只服务 UI 标签；② 旧版 PySide6 展示层归档至 `legacy/pyside6-client/`，`client/` 仅保留 `data/ml/licensing/log` 引擎层（`server/` 仍依赖，勿再拆）。
@@ -31,8 +31,8 @@
 
 | 路径 | 职责摘要 |
 |---|---|
-| `src/lib.rs`, `src/main.rs`, `app.manifest` | Tauri v2 双窗口初始化、Per-Monitor DPI v2、`Alt+L` 全局热键（250ms 防抖）、单实例（二次启动聚焦 dashboard）、关窗即 `shutdown + exit(0)`、18 个 IPC 命令注册 |
-| `src/state.rs`, `src/commands/{mod,overlay,sync,system,settings,match_cmd}.rs` | 全局 `AppState`（paths/db/sync/overlay/inference/match_service/shutdown）+ 按领域拆分的 IPC 命令层（18 条命令） |
+| `src/lib.rs`, `src/main.rs`, `app.manifest` | Tauri v2 双窗口初始化、Per-Monitor DPI v2、`Alt+L` 全局热键（250ms 防抖）、单实例（二次启动聚焦 dashboard）、关窗即 `shutdown + exit(0)`、19 个 IPC 命令注册 |
+| `src/state.rs`, `src/commands/{mod,overlay,sync,system,settings,match_cmd}.rs` | 全局 `AppState`（paths/db/sync/overlay/inference/match_service/shutdown）+ 按领域拆分的 IPC 命令层（19 条命令） |
 | `src/services/match_service.rs` | Phase 3b 核心：250ms 独立 OS 线程尾追 `Player.log`、`restarted` 全量重置、`manual_open_mana` 唯一所有者、节流广播 `overlay:match_update`、`MatchRecord` 组装与 `upsert_match` 幂等落库、异画/同名余量兜底（§2.4） |
 | `src/commands/match_cmd.rs` | `lookup_cards_batch`：去重/250 上限/未知 id 返回 `card: None`，首帧只查本地缓存，缺图后台三并发补并广播 `cards:images_hydrated`（统一 `CardLookupItem` 载荷） |
 | `src/config.rs` | 应用目录解析（`mtga_tracker.sqlite`、`cache/images/{crop,zhs,en,back}`、`logs/`）、Steam VDF 与 MTGA 安装/BepInEx/Player.log 健康检查 |
@@ -102,7 +102,7 @@
 3. **`services/match_service.rs`**：250ms 独立 OS 线程尾追、`restarted` 全量重置（引擎/手动费用/计时/`inMatch:false` 帧）、`dropped_lines` 告警、`manual_open_mana` 唯一所有者（命令改写并即时广播）、节流 `app.emit("overlay:match_update")`、完赛 `MatchRecord` 组装（`deck_json`/`opp_cards_json`/WUBRG 色组）与幂等落库、异画/同名余量兜底（§2.4）。
 4. **`db` + 命令**：`db/match_repo.rs` 承载 `MatchRecord`/`upsert_match`（冲突不覆写 `played_at`）/`get_cards_batch`（alt→base 归一化）/`count_matches`/`get_match`；`commands/match_cmd.rs` 的 `lookup_cards_batch` 去重、250 上限、未知 id 返回 `card: None`，后台三并发补图并广播 `cards:images_hydrated`（统一 `CardLookupItem`）。
 5. **前端**：`matchAdapter.ts` 单向适配（占位 `CardMeta`、明/暗手牌槽、手动/自动费用、`formatKey` 前缀防御）；`matchStore` 双模式 + 派生只读 `matchState` + `cardCache`；两窗口注册/卸载 `onMatchUpdate`/`onCardsImagesHydrated`；`zh/en` 补齐 27 个嵌套 `format.*` 与 `overlay.waitingForMatch` 空态胶囊。
-6. **验收**：`check:all` 0 FAIL（1 既有 PORT-001 WARN、3 条封顶内 DEBT，`manager.rs` 897→677、`repo.rs` 774→584）；`pnpm run build` 通过（JS 316.34 kB / CSS 72.04 kB hash 未变）；`cargo test` 65 项（64 passed, 1 ignored）。
+6. **验收**：`check:all` 0 FAIL（1 既有 PORT-001 WARN、3 条封顶内 DEBT，`manager.rs` 897→677、`repo.rs` 774→584）；`pnpm run build` 通过（JS 317.40 kB / CSS 72.04 kB hash 未变）；`cargo test` 66 项（65 passed, 1 ignored）。
 
 **待实机终验**：1 局完整 MTGA 对局余量与抽牌率零漂移、`matches` 表落库 1 条、关闭 dashboard 后进程彻底退出、二次启动自动唤醒已有窗口。
 

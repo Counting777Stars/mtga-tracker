@@ -8,6 +8,7 @@ import { LimitedTricksWidget } from "@/components/overlay/LimitedTricksWidget";
 import { OpponentPanel } from "@/components/overlay/OpponentPanel";
 import { PlayerDeckPanel } from "@/components/overlay/PlayerDeckPanel";
 import {
+  getLiveMatchSnapshot,
   isTauriRuntime,
   onAppPreferencesChanged,
   onCardsImagesHydrated,
@@ -201,6 +202,20 @@ export function OverlayApp() {
       }
     };
 
+    // 启动竞态兜底：Rust 首帧广播可能早于本 WebView 注册监听，主动补拉一次。
+    void getLiveMatchSnapshot()
+      .then((snapshot) => {
+        const store = useMatchStore.getState();
+        store.applyMatchUpdate(snapshot);
+        store.ensureCards([
+          ...snapshot.playerDeck.map((count) => count.arenaId),
+          ...snapshot.opponentPlayed.map((count) => count.arenaId),
+          ...snapshot.opponentRevealedHandGrpIds,
+          ...snapshot.opponentOpenManaLandGrpIds,
+        ]);
+      })
+      .catch(() => undefined);
+
     window.addEventListener("resize", syncLocalViewport);
     window.addEventListener("mousemove", handleDomMove);
     window.addEventListener("keydown", handleKeyDown);
@@ -225,7 +240,7 @@ export function OverlayApp() {
   ]);
 
   const isWaitingForMatch =
-    dataMode === "live" && liveSnapshot?.inMatch === false;
+    dataMode === "live" && (liveSnapshot === null || liveSnapshot.inMatch === false);
 
   return (
     <div

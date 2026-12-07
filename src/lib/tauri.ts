@@ -93,6 +93,37 @@ export async function lookupCardsBatch(
   });
 }
 
+/**
+ * WebView 挂载晚于 Rust 首帧广播时主动补拉一次最新快照（启动竞态）。
+ * 非 Tauri 浏览器环境下返回空态快照，保证 UI 仍可用。
+ */
+export async function getLiveMatchSnapshot(): Promise<MatchLiveSnapshot> {
+  if (!isTauriRuntime()) {
+    return {
+      inMatch: false,
+      matchId: null,
+      formatCategory: "unknown",
+      formatKey: "unknown",
+      setCode: null,
+      gameNumber: 0,
+      turnNumber: 0,
+      onPlay: null,
+      opponentName: "",
+      playerLibraryCount: 0,
+      playerLandsRemaining: 0,
+      playerDeck: [],
+      opponentPlayed: [],
+      opponentHandCount: 0,
+      opponentRevealedHandGrpIds: [],
+      opponentOpenManaTotal: 0,
+      opponentOpenManaLandGrpIds: [],
+      manualOpenMana: { enabled: false, total: 0, colors: {} },
+      lastResult: "",
+    };
+  }
+  return invoke<MatchLiveSnapshot>("get_live_match_snapshot");
+}
+
 export async function toggleOverlayWindow(visible?: boolean): Promise<boolean> {
   if (!isTauriRuntime()) {
     return Boolean(visible ?? true);

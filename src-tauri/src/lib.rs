@@ -22,10 +22,10 @@ use tracing::{info, warn};
 
 use crate::commands::{
     dispatch_overlay_mock_control, get_app_preferences, get_db_stats, get_draft_calibration,
-    get_overlay_layout, lookup_card, lookup_cards_batch, run_health_check, save_draft_calibration,
-    save_overlay_layout, set_app_preferences, set_interactive_hotzones, set_manual_open_mana,
-    set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window, sync_local_and_mtgch,
-    toggle_overlay_window,
+    get_live_match_snapshot, get_overlay_layout, lookup_card, lookup_cards_batch, run_health_check,
+    save_draft_calibration, save_overlay_layout, set_app_preferences, set_interactive_hotzones,
+    set_manual_open_mana, set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window,
+    sync_local_and_mtgch, toggle_overlay_window,
 };
 use crate::config::AppPaths;
 use crate::db::Database;
@@ -107,7 +107,7 @@ pub fn run() {
             let paths = AppPaths::from_base_dir(app_data_dir, seed_dir);
 
             init_logging(&paths.logs_dir);
-            info!("MTGA Tracker Phase 2 booting");
+            info!("MTGA Tracker booting");
 
             let db = Arc::new(Database::open(&paths.db_path).map_err(|e| e.message)?);
             match db.import_seed_dir(&paths.seed_dir) {
@@ -185,6 +185,7 @@ pub fn run() {
             sync_local_and_mtgch,
             lookup_card,
             lookup_cards_batch,
+            get_live_match_snapshot,
             toggle_overlay_window,
             set_interactive_hotzones,
             set_manual_open_mana,
