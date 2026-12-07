@@ -136,10 +136,7 @@ git status
 > **提交门禁**：每个 Phase 提交前必须跑通；除已登记在 `baseline` / `baseline_caps` 的既有欠账外不允许 FAIL，**严禁新增违规或突破既有行数封顶**。加 `--strict` 时 P3 警告也算失败。
 > **当前状态（Step 2 整改后）**：`0 FAIL / 1 WARN / 3 DEBT`。唯一 WARN 是 `PORT-001`（`tauri.conf.json` 的 `pnpm.cmd`，Windows 下暂留）；3 条 DEBT 是 `SIZE-002` 的三个 Rust 大文件，均在 `baseline_caps` 封顶内，只降不增。`FILE-001`、`SEC-003`、`ARCH-002`、`SIZE-001` 已全部转绿。
 
-> **启动报错排查（`WebView2 error 0x800700AA` / `0x8000FFFF`）**：
-> 1. 先排除残留实例：`Get-Process mtga-tracker` 应为空；`tauri-plugin-single-instance` 已把二次启动变成「聚焦已有 dashboard」，关主窗口也会 `exit(0)`。
-> 2. 仍失败就查 **事件查看器 → `Microsoft-Windows-CodeIntegrity/Operational`** 的 **3033** 事件。本机实测到过一次：`msedgewebview2.exe` 尝试加载第三方输入法的注入模块（`C:\Program Files\DoubaoIME\bootstrap\ImeWatchdog.exe`）被 WDAC 策略拦截（日志原文 "did not meet the Microsoft signing level requirements"），Chromium 随即在 `msedge_elf.dll` 以 `0x80000003`（STATUS_BREAKPOINT）崩溃——在 Tauri 侧表现为「failed to create webview」。**这与项目代码无关**，处置办法是退出/卸载该注入软件，或调整对应的应用控制策略。
-> 3. 用普通终端启动（受限/沙箱终端会额外放大问题）；直接双击或经 `explorer` 启动可绕开终端自身的令牌限制。
+> **启动报错排查**：若启动报 `WebView2 error 0x800700AA（请求的资源在使用中）`，说明同 identifier 的另一个实例仍占着 `%LOCALAPPDATA%\com.mtgacoach.tracker\EBWebView`。现已接入 `tauri-plugin-single-instance`（二次启动改为聚焦已有 dashboard）与「关主窗口即 `exit(0)`」；若仍撞上，先在任务管理器结束残留的 `mtga-tracker.exe`（其 WebView2 子进程会随之退出）再启动。注意别误杀 `SearchHost.exe` / `GameViewer.exe` 名下的 `msedgewebview2.exe`，那是系统搜索和其他应用的。
 
 ---
 
