@@ -88,6 +88,7 @@ export function DashboardApp() {
       }),
     ];
     // 启动竞态兜底：首帧广播可能早于本 WebView 注册监听。
+    void useMatchStore.getState().loadDeckView();
     void getLiveMatchSnapshot()
       .then((snapshot) => useMatchStore.getState().applyMatchUpdate(snapshot))
       .catch(() => undefined);

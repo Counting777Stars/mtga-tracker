@@ -713,6 +713,10 @@ export function createMockMatchState(): MatchOverlayState {
       { card: MOCK_CARDS.spellSnare, initialCount: 1, remainingCount: 1, drawProbability: 0 },
       { card: MOCK_CARDS.eclipsedRealms, initialCount: 3, remainingCount: 3, drawProbability: 0 },
     ],
+    playerGraveyard: [],
+    playerExile: [],
+    opponentGraveyard: [],
+    opponentExile: [],
     opponentHandSlots: [
       { instanceId: 301, drawnTurn: 1, isOpeningHand: true, zone: "hand" },
       {

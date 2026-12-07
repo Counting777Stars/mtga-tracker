@@ -1,10 +1,15 @@
 import { create } from "zustand";
 import i18n from "@/i18n";
-import { adaptLiveSnapshotToOverlayState } from "@/lib/matchAdapter";
 import {
+  adaptLiveSnapshotToOverlayState,
+  DEFAULT_DECK_VIEW,
+} from "@/lib/matchAdapter";
+import {
+  getMatchDeckView,
   isTauriRuntime,
   lookupCardsBatch,
   setManualOpenMana,
+  setMatchDeckView,
 } from "@/lib/tauri";
 import {
   createMockMatchState,
@@ -18,7 +23,9 @@ import type {
   CardLookupItem,
   CardMeta,
   CombatTrickCandidate,
+  DeckSortKey,
   ManaColor,
+  MatchDeckViewPrefs,
   MatchLiveSnapshot,
   MatchOverlayState,
 } from "@/types/tracker";
@@ -33,6 +40,7 @@ interface MatchStoreState {
   /** 派生只读字段：4 个既有面板组件只读它（零 Props 改动）。 */
   matchState: MatchOverlayState;
   dataMode: MatchDataMode;
+  deckView: MatchDeckViewPrefs;
   liveSnapshot: MatchLiveSnapshot | null;
   mockState: MatchOverlayState;
   cardCache: Record<number, CardMeta>;
@@ -40,6 +48,9 @@ interface MatchStoreState {
   applyMatchUpdate: (snapshot: MatchLiveSnapshot) => void;
   hydrateCards: (items: CardLookupItem[]) => void;
   setDataMode: (mode: MatchDataMode) => void;
+  setDeckSortKey: (sortKey: DeckSortKey) => void;
+  toggleLandsLast: () => void;
+  loadDeckView: () => Promise<void>;
   ensureCards: (arenaIds: number[]) => void;
   refreshCardsForLang: (preferredArtLang: "zh" | "en") => Promise<void>;
   hydrateMockCards: (preferredArtLang: "zh" | "en") => Promise<void>;
@@ -54,6 +65,9 @@ interface MatchStoreState {
 
 const translate = (key: string, options?: { defaultValue?: string }): string =>
   i18n.t(key, { defaultValue: options?.defaultValue });
+
+/** 当前牌库视图偏好；派生函数在所有 set 回调外读取，避免逐个调用点加参数。 */
+let currentDeckView: MatchDeckViewPrefs = { ...DEFAULT_DECK_VIEW };
 
 /**
  * live 模式尚未收到任何快照时的空态（不回落 Mock，否则开机首帧会误显 30 张假牌）。
@@ -73,6 +87,10 @@ const EMPTY_LIVE_SNAPSHOT: MatchLiveSnapshot = {
   playerLandsRemaining: 0,
   playerDeck: [],
   opponentPlayed: [],
+  playerGraveyard: [],
+  playerExile: [],
+  opponentGraveyard: [],
+  opponentExile: [],
   opponentHandCount: 0,
   opponentRevealedHandGrpIds: [],
   opponentOpenManaTotal: 0,
@@ -92,7 +110,8 @@ function deriveMatchState(
     return adaptLiveSnapshotToOverlayState(
       liveSnapshot ?? EMPTY_LIVE_SNAPSHOT,
       cardCache,
-      translate
+      translate,
+      currentDeckView
     );
   }
   return mockState;
@@ -226,6 +245,7 @@ const initialMockState = createMockMatchState();
 export const useMatchStore = create<MatchStoreState>((set, get) => ({
   matchState: deriveMatchState("live", null, initialMockState, {}),
   dataMode: "live",
+  deckView: { ...DEFAULT_DECK_VIEW },
   liveSnapshot: null,
   mockState: initialMockState,
   cardCache: {},
@@ -296,6 +316,64 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
         state.cardCache
       ),
     }));
+  },
+
+  setDeckSortKey: (sortKey) => {
+    const deckView: MatchDeckViewPrefs = { ...get().deckView, sortKey };
+    currentDeckView = deckView;
+    set((state) => ({
+      deckView,
+      matchState: deriveMatchState(
+        state.dataMode,
+        state.liveSnapshot,
+        state.mockState,
+        state.cardCache
+      ),
+    }));
+    if (isTauriRuntime()) {
+      void setMatchDeckView(deckView);
+    }
+  },
+
+  toggleLandsLast: () => {
+    const deckView: MatchDeckViewPrefs = {
+      ...get().deckView,
+      landsLast: !get().deckView.landsLast,
+    };
+    currentDeckView = deckView;
+    set((state) => ({
+      deckView,
+      matchState: deriveMatchState(
+        state.dataMode,
+        state.liveSnapshot,
+        state.mockState,
+        state.cardCache
+      ),
+    }));
+    if (isTauriRuntime()) {
+      void setMatchDeckView(deckView);
+    }
+  },
+
+  loadDeckView: async () => {
+    if (!isTauriRuntime()) {
+      return;
+    }
+    try {
+      const deckView = await getMatchDeckView();
+      currentDeckView = deckView;
+      set((state) => ({
+        deckView,
+        matchState: deriveMatchState(
+          state.dataMode,
+          state.liveSnapshot,
+          state.mockState,
+          state.cardCache
+        ),
+      }));
+    } catch {
+      // 非 Tauri 或后端暂不可用时保持默认排序。
+    }
   },
 
   ensureCards: (arenaIds) => {

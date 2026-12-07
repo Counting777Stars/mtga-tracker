@@ -402,6 +402,9 @@ pub struct MatchLiveCardCount {
     pub remaining_count: i32,
     /// 0.0 ..= 1.0; the frontend formats it as a percentage.
     pub draw_probability: f64,
+    /// `"drawn"` / `"played"` for one frame after the change, so the bar can flash (`CardBar`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub just_changed: Option<String>,
 }
 
 /// `overlay:match_update` payload. Carries ids, i18n keys and numbers only — never localized text.
@@ -421,12 +424,35 @@ pub struct MatchLiveSnapshot {
     pub player_lands_remaining: i32,
     pub player_deck: Vec<MatchLiveCardCount>,
     pub opponent_played: Vec<MatchLiveCardCount>,
+    pub player_graveyard: Vec<MatchLiveCardCount>,
+    pub player_exile: Vec<MatchLiveCardCount>,
+    pub opponent_graveyard: Vec<MatchLiveCardCount>,
+    pub opponent_exile: Vec<MatchLiveCardCount>,
     pub opponent_hand_count: i32,
     pub opponent_revealed_hand_grp_ids: Vec<i32>,
     pub opponent_open_mana_total: i32,
     pub opponent_open_mana_land_grp_ids: Vec<i32>,
     pub manual_open_mana: ManualOpenManaPayload,
     pub last_result: String,
+}
+
+/// Persisted overlay deck-view preference (sort key + land grouping).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MatchDeckViewPrefs {
+    /// `cmc` / `type` / `color` / `name`.
+    pub sort_key: String,
+    /// Keep lands at the bottom of the list.
+    pub lands_last: bool,
+}
+
+impl Default for MatchDeckViewPrefs {
+    fn default() -> Self {
+        Self {
+            sort_key: "cmc".to_string(),
+            lands_last: true,
+        }
+    }
 }
 
 /// One resolved card (or a `None` placeholder) returned by `lookup_cards_batch`.

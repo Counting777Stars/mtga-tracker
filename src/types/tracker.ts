@@ -184,6 +184,16 @@ export interface MatchLiveCardCount {
   remainingCount: number;
   /** 0.0 ~ 1.0；playerDeck 走 hypergeom(draws=1)，opponentPlayed 固定 0.0 */
   drawProbability: number;
+  /** 单帧提示：抽到 / 对手打出，驱动 CardBar 扫光 */
+  justChanged?: "drawn" | "played";
+}
+
+export type DeckSortKey = "cmc" | "type" | "color" | "name";
+
+/** 悬浮窗牌库视图偏好（持久化在 app_settings.match_deck_view） */
+export interface MatchDeckViewPrefs {
+  sortKey: DeckSortKey;
+  landsLast: boolean;
 }
 
 export interface MatchLiveSnapshot {
@@ -201,6 +211,10 @@ export interface MatchLiveSnapshot {
   playerLandsRemaining: number;
   playerDeck: MatchLiveCardCount[];
   opponentPlayed: MatchLiveCardCount[];
+  playerGraveyard: MatchLiveCardCount[];
+  playerExile: MatchLiveCardCount[];
+  opponentGraveyard: MatchLiveCardCount[];
+  opponentExile: MatchLiveCardCount[];
   opponentHandCount: number;
   opponentRevealedHandGrpIds: number[];
   opponentOpenManaTotal: number;
@@ -225,6 +239,10 @@ export interface MatchOverlayState {
   playerLandsRemaining: number;
   playerDeck: DeckCardEntry[];
   opponentPlayed: DeckCardEntry[];
+  playerGraveyard: DeckCardEntry[];
+  playerExile: DeckCardEntry[];
+  opponentGraveyard: DeckCardEntry[];
+  opponentExile: DeckCardEntry[];
   opponentHandSlots: {
     instanceId: number;
     drawnTurn: number;

@@ -17,7 +17,9 @@ use crate::db::{repo, Database};
 use crate::engine::{CompletedMatch, MatchEngine, MatchState};
 use crate::log_parser::events::parse_line;
 use crate::log_parser::watcher::{PlayerLogWatcher, PollBatch};
-use crate::models::{ManualOpenManaPayload, MatchLiveCardCount, MatchLiveSnapshot};
+use crate::models::{ManualOpenManaPayload, MatchLiveSnapshot};
+
+use super::match_snapshot::build_snapshot;
 
 const POLL_INTERVAL_MS: u64 = 250;
 
@@ -30,6 +32,7 @@ pub struct MatchService {
     manual_open_mana: Mutex<ManualOpenManaPayload>,
     last_state: Mutex<Option<MatchState>>,
     last_match_id: Mutex<Option<String>>,
+    last_snapshot: Mutex<Option<MatchLiveSnapshot>>,
 }
 
 impl MatchService {
@@ -47,6 +50,7 @@ impl MatchService {
             manual_open_mana: Mutex::new(ManualOpenManaPayload::default()),
             last_state: Mutex::new(None),
             last_match_id: Mutex::new(None),
+            last_snapshot: Mutex::new(None),
         }
     }
 
@@ -158,75 +162,25 @@ impl MatchService {
     }
 
     fn snapshot_from(&self, state: &MatchState) -> MatchLiveSnapshot {
-        let library = state.effective_library_count().max(0);
         let remaining = effective_remaining(&self.db, state);
-        let deck_ids: Vec<i64> = state
-            .my_initial_deck
-            .keys()
-            .map(|id| i64::from(*id))
-            .collect();
-        let rows = repo::get_cards_batch(&self.db, &deck_ids).unwrap_or_default();
-
-        let player_deck: Vec<MatchLiveCardCount> = remaining
-            .iter()
-            .map(|(arena_id, left)| MatchLiveCardCount {
-                arena_id: i64::from(*arena_id),
-                initial_count: state.my_initial_deck.get(arena_id).copied().unwrap_or(0),
-                remaining_count: *left,
-                draw_probability: crate::engine::hypergeom_at_least_one(library, *left, 1),
-            })
-            .collect();
-
-        let player_lands_remaining = remaining
-            .iter()
-            .filter(|(arena_id, _)| {
-                rows.get(&i64::from(**arena_id))
-                    .is_some_and(|row| is_land(row))
-            })
-            .map(|(_, left)| *left)
-            .sum();
-
-        let opponent_played: Vec<MatchLiveCardCount> = state
-            .opponent_played_cards
-            .iter()
-            .map(|played| MatchLiveCardCount {
-                arena_id: i64::from(played.grp_id),
-                initial_count: played.count,
-                remaining_count: 0,
-                draw_probability: 0.0,
-            })
-            .collect();
-
-        let mut revealed: Vec<i32> = state
-            .opponent_cards
-            .iter()
-            .filter(|card| card.zone == "revealed_hand")
-            .map(|card| card.grp_id)
-            .collect();
-        revealed.sort_unstable();
-        revealed.dedup();
-
-        MatchLiveSnapshot {
-            in_match: state.active,
-            match_id: self.last_match_id.lock().ok().and_then(|guard| guard.clone()),
-            format_category: state.format_category.clone(),
-            format_key: state.format_key.clone(),
-            set_code: (!state.set_code.is_empty()).then(|| state.set_code.clone()),
-            game_number: state.game_number,
-            turn_number: state.turn_number,
-            on_play: state.on_play,
-            opponent_name: state.opponent_name.clone(),
-            player_library_count: library,
-            player_lands_remaining,
-            player_deck,
-            opponent_played,
-            opponent_hand_count: state.opponent_hand_total,
-            opponent_revealed_hand_grp_ids: revealed,
-            opponent_open_mana_total: state.opponent_open_mana_total,
-            opponent_open_mana_land_grp_ids: state.opponent_open_mana_grp_ids.clone(),
-            manual_open_mana: self.manual_open_mana(),
-            last_result: state.last_result.clone(),
+        let match_id = self.last_match_id.lock().ok().and_then(|guard| guard.clone());
+        let previous = self
+            .last_snapshot
+            .lock()
+            .ok()
+            .and_then(|guard| guard.clone());
+        let snapshot = build_snapshot(
+            &self.db,
+            state,
+            &remaining,
+            match_id,
+            self.manual_open_mana(),
+            previous.as_ref(),
+        );
+        if let Ok(mut guard) = self.last_snapshot.lock() {
+            *guard = Some(snapshot.clone());
         }
+        snapshot
     }
 
     fn persist(&self, completed: &CompletedMatch, started: Option<Instant>) {
@@ -437,10 +391,6 @@ pub fn effective_remaining(
         &state.my_outside_library,
         state.remaining_deck(),
     )
-}
-
-fn is_land(row: &repo::StoredCardRow) -> bool {
-    row.types.iter().any(|kind| kind.eq_ignore_ascii_case("land"))
 }
 
 /// Distinct colors in WUBRG order, e.g. `"UB"`; `None` when the cards are colorless.

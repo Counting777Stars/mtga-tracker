@@ -1,19 +1,23 @@
 import type {
   CardMeta,
   DeckCardEntry,
+  DeckSortKey,
   ManaColor,
+  MatchDeckViewPrefs,
   MatchLiveCardCount,
   MatchLiveSnapshot,
   MatchOverlayState,
 } from "@/types/tracker";
 
 /**
- * Phase 3b 前端纯适配层（v4 §4.2）。
+ * Phase 3b/3c 前端纯适配层。
  *
  * 只做 `MatchLiveSnapshot` → `MatchOverlayState` 的单向映射：
  * 不产生副作用、不发请求、不读全局 store，方便 4 个既有悬浮窗面板
- * （PlayerDeckPanel / OpponentPanel / BombAlertToast / LimitedTricksWidget）
- * 继续以 `s.matchState` 取数并保持 Props 零改动。
+ * 继续以 `s.matchState` 取数。
+ *
+ * 3c-2 增补：牌库排序/地牌置底/同名印制聚合（ruling D3）、
+ * `justChanged` 扫光（D5）、双方坟场/放逐区（D5）。
  */
 export type MatchAdapterTranslate = (
   key: string,
@@ -23,6 +27,12 @@ export type MatchAdapterTranslate = (
 type CardCache = Record<number, CardMeta>;
 
 const MANUAL_MANA_COLORS: readonly ManaColor[] = ["W", "U", "B", "R", "G"];
+const COLOR_RANK: Record<string, number> = { W: 0, U: 1, B: 2, R: 3, G: 4 };
+
+export const DEFAULT_DECK_VIEW: MatchDeckViewPrefs = {
+  sortKey: "cmc",
+  landsLast: true,
+};
 
 /** cardCache 未命中时构造完整占位 `CardMeta`：`Card #${arenaId}` + 无图渐变底纹。 */
 function createPlaceholderCard(arenaId: number): CardMeta {
@@ -52,8 +62,56 @@ function createPlaceholderCard(arenaId: number): CardMeta {
 }
 
 function resolveCard(cardCache: CardCache, arenaId: number): CardMeta {
-  const cached: CardMeta | undefined = cardCache[arenaId];
-  return cached ?? createPlaceholderCard(arenaId);
+  return cardCache[arenaId] ?? createPlaceholderCard(arenaId);
+}
+
+function isLand(card: CardMeta): boolean {
+  return card.types.some((type) => type.toLowerCase() === "land");
+}
+
+function colorRank(card: CardMeta): number {
+  if (card.colors.length === 0) {
+    return 9;
+  }
+  return Math.min(...card.colors.map((color) => COLOR_RANK[color] ?? 9));
+}
+
+function displayName(card: CardMeta): string {
+  return (card.nameZh || card.nameEn).toLowerCase();
+}
+
+function compareEntries(
+  left: DeckCardEntry,
+  right: DeckCardEntry,
+  sortKey: DeckSortKey,
+  landsLast: boolean
+): number {
+  if (landsLast) {
+    const landDelta = Number(isLand(left.card)) - Number(isLand(right.card));
+    if (landDelta !== 0) {
+      return landDelta;
+    }
+  }
+  if (sortKey === "type") {
+    const typeDelta = (left.card.types[0] ?? "").localeCompare(
+      right.card.types[0] ?? ""
+    );
+    if (typeDelta !== 0) {
+      return typeDelta;
+    }
+  } else if (sortKey === "color") {
+    const colorDelta = colorRank(left.card) - colorRank(right.card);
+    if (colorDelta !== 0) {
+      return colorDelta;
+    }
+  }
+  if (sortKey !== "name") {
+    const cmcDelta = left.card.cmc - right.card.cmc;
+    if (cmcDelta !== 0) {
+      return cmcDelta;
+    }
+  }
+  return displayName(left.card).localeCompare(displayName(right.card));
 }
 
 function toDeckCardEntries(
@@ -64,18 +122,69 @@ function toDeckCardEntries(
   return counts.map((count) => ({
     card: resolveCard(cardCache, count.arenaId),
     initialCount: count.initialCount,
-    // 对手已出牌没有「剩余」概念：用已见张数渲染 ×N（Phase 3b F2，消灭 ×0）。
+    // 对手已出牌没有「剩余」概念：用已见张数渲染 ×N（Phase 3b F2）。
     remainingCount: useInitialAsRemaining
       ? count.initialCount
       : count.remainingCount,
-    // 后端已按 0~1 给出（playerDeck: hypergeom(draws=1)；opponentPlayed: 0），原样透传。
     drawProbability: count.drawProbability,
+    ...(count.justChanged ? { justChanged: count.justChanged } : {}),
   }));
 }
 
+/** 同名不同印制在展示层聚合累加（ruling D3）。 */
+function aggregateByName(entries: DeckCardEntry[]): DeckCardEntry[] {
+  const grouped = new Map<string, DeckCardEntry>();
+  for (const entry of entries) {
+    const key = entry.card.nameEn.trim().toLowerCase();
+    const existing = grouped.get(key);
+    if (!existing) {
+      grouped.set(key, { ...entry });
+      continue;
+    }
+    existing.initialCount += entry.initialCount;
+    existing.remainingCount += entry.remainingCount;
+    existing.drawProbability = Math.max(
+      existing.drawProbability,
+      entry.drawProbability
+    );
+    existing.justChanged = entry.justChanged ?? existing.justChanged;
+  }
+  return [...grouped.values()];
+}
+
+function buildPlayerDeck(
+  snapshot: MatchLiveSnapshot,
+  cardCache: CardCache,
+  deckView: MatchDeckViewPrefs
+): DeckCardEntry[] {
+  return aggregateByName(
+    toDeckCardEntries(snapshot.playerDeck, cardCache)
+  ).sort((left, right) =>
+    compareEntries(left, right, deckView.sortKey, deckView.landsLast)
+  );
+}
+
+function buildOpponentPlayed(
+  snapshot: MatchLiveSnapshot,
+  cardCache: CardCache
+): DeckCardEntry[] {
+  return toDeckCardEntries(snapshot.opponentPlayed, cardCache, true).sort(
+    (left, right) => compareEntries(left, right, "cmc", false)
+  );
+}
+
+function buildZoneEntries(
+  counts: MatchLiveCardCount[],
+  cardCache: CardCache
+): DeckCardEntry[] {
+  return toDeckCardEntries(counts, cardCache).sort((left, right) =>
+    compareEntries(left, right, "cmc", false)
+  );
+}
+
 /**
- * 明牌优先（负数 instanceId 与真实实例 id 不冲突），再按
- * `opponentHandCount - revealed.length` 补齐隐藏手牌槽位。
+ * 明牌优先（负数 instanceId 与真实实例 id 不冲突），再补齐隐藏手牌槽位。
+ * 3c-2 起隐藏手牌不再逐张渲染 `T0`，面板改用 `手牌 ×N` 徽标，这里只保留数据形状。
  */
 function buildOpponentHandSlots(
   snapshot: MatchLiveSnapshot,
@@ -154,7 +263,8 @@ function buildAutoOpenMana(
 export function adaptLiveSnapshotToOverlayState(
   snapshot: MatchLiveSnapshot,
   cardCache: CardCache,
-  t: MatchAdapterTranslate
+  t: MatchAdapterTranslate,
+  deckView: MatchDeckViewPrefs = DEFAULT_DECK_VIEW
 ): MatchOverlayState {
   // 双保险：Rust 侧已统一无前缀 key，这里仍防御历史 `format.` 前缀与空白。
   const formatKey =
@@ -171,8 +281,12 @@ export function adaptLiveSnapshotToOverlayState(
     onPlay: snapshot.onPlay,
     playerLibraryCount: snapshot.playerLibraryCount,
     playerLandsRemaining: snapshot.playerLandsRemaining,
-    playerDeck: toDeckCardEntries(snapshot.playerDeck, cardCache),
-    opponentPlayed: toDeckCardEntries(snapshot.opponentPlayed, cardCache, true),
+    playerDeck: buildPlayerDeck(snapshot, cardCache, deckView),
+    opponentPlayed: buildOpponentPlayed(snapshot, cardCache),
+    playerGraveyard: buildZoneEntries(snapshot.playerGraveyard, cardCache),
+    playerExile: buildZoneEntries(snapshot.playerExile, cardCache),
+    opponentGraveyard: buildZoneEntries(snapshot.opponentGraveyard, cardCache),
+    opponentExile: buildZoneEntries(snapshot.opponentExile, cardCache),
     opponentHandSlots: buildOpponentHandSlots(snapshot, cardCache),
     // Phase 4 之前：威胁 / 诡计 / 炸弹预警由适配层统一取空。
     opponentThreats: [],

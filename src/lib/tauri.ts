@@ -13,6 +13,7 @@ import type {
   HealthCheckStatus,
   InteractiveHotzone,
   ManualOpenManaPayload,
+  MatchDeckViewPrefs,
   MatchLiveSnapshot,
   MockControlEvent,
   OverlayLayoutConfig,
@@ -97,6 +98,16 @@ export async function lookupCardsBatch(
  * WebView 挂载晚于 Rust 首帧广播时主动补拉一次最新快照（启动竞态）。
  * 非 Tauri 浏览器环境下返回空态快照，保证 UI 仍可用。
  */
+export async function getMatchDeckView(): Promise<MatchDeckViewPrefs> {
+  return invoke<MatchDeckViewPrefs>("get_match_deck_view");
+}
+
+export async function setMatchDeckView(
+  prefs: MatchDeckViewPrefs
+): Promise<void> {
+  return invoke<void>("set_match_deck_view", { prefs });
+}
+
 export async function getLiveMatchSnapshot(): Promise<MatchLiveSnapshot> {
   if (!isTauriRuntime()) {
     return {
@@ -113,6 +124,10 @@ export async function getLiveMatchSnapshot(): Promise<MatchLiveSnapshot> {
       playerLandsRemaining: 0,
       playerDeck: [],
       opponentPlayed: [],
+      playerGraveyard: [],
+      playerExile: [],
+      opponentGraveyard: [],
+      opponentExile: [],
       opponentHandCount: 0,
       opponentRevealedHandGrpIds: [],
       opponentOpenManaTotal: 0,

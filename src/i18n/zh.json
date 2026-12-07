@@ -101,7 +101,18 @@
     "zhOracleToggle": "简体中文规则",
     "hoverScore": "推荐分",
     "hoverSynergy": "协同分",
-    "hoverAlsa": "ALSA"
+    "hoverAlsa": "ALSA",
+    "sortCmc": "费用",
+    "sortType": "类型",
+    "sortColor": "颜色",
+    "sortName": "名称",
+    "landsLast": "地置底",
+    "myGraveyard": "己方坟场",
+    "myExile": "己方放逐",
+    "opponentGraveyard": "对手坟场",
+    "opponentExile": "对手放逐",
+    "handCount": "手牌 {{count}}",
+    "revealedTitle": "已展示手牌"
   },
   "health": {
     "title": "运行环境健康检查",

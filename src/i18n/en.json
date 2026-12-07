@@ -101,7 +101,18 @@
     "zhOracleToggle": "Chinese Oracle Text",
     "hoverScore": "Score",
     "hoverSynergy": "Synergy",
-    "hoverAlsa": "ALSA"
+    "hoverAlsa": "ALSA",
+    "sortCmc": "Cost",
+    "sortType": "Type",
+    "sortColor": "Color",
+    "sortName": "Name",
+    "landsLast": "Lands ↓",
+    "myGraveyard": "My Graveyard",
+    "myExile": "My Exile",
+    "opponentGraveyard": "Opp Graveyard",
+    "opponentExile": "Opp Exile",
+    "handCount": "Hand {{count}}",
+    "revealedTitle": "Revealed hand"
   },
   "health": {
     "title": "Environment Health Check",

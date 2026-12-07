@@ -22,7 +22,8 @@ use tracing::{info, warn};
 
 use crate::commands::{
     dispatch_overlay_mock_control, get_app_preferences, get_db_stats, get_draft_calibration,
-    get_live_match_snapshot, get_overlay_layout, lookup_card, lookup_cards_batch, run_health_check,
+    get_live_match_snapshot, get_match_deck_view, get_overlay_layout, lookup_card,
+    lookup_cards_batch, run_health_check, set_match_deck_view,
     save_draft_calibration, save_overlay_layout, set_app_preferences, set_interactive_hotzones,
     set_manual_open_mana, set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window,
     sync_local_and_mtgch, toggle_overlay_window,
@@ -186,6 +187,8 @@ pub fn run() {
             lookup_card,
             lookup_cards_batch,
             get_live_match_snapshot,
+            get_match_deck_view,
+            set_match_deck_view,
             toggle_overlay_window,
             set_interactive_hotzones,
             set_manual_open_mana,

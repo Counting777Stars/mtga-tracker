@@ -4,7 +4,9 @@ pub mod settings;
 pub mod sync;
 pub mod system;
 
-pub use self::match_cmd::{get_live_match_snapshot, lookup_cards_batch};
+pub use self::match_cmd::{
+    get_live_match_snapshot, get_match_deck_view, lookup_cards_batch, set_match_deck_view,
+};
 pub use self::overlay::{
     dispatch_overlay_mock_control, get_draft_calibration, get_overlay_layout,
     save_draft_calibration, save_overlay_layout, set_interactive_hotzones, set_manual_open_mana,

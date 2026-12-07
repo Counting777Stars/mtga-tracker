@@ -203,6 +203,7 @@ export function OverlayApp() {
     };
 
     // 启动竞态兜底：Rust 首帧广播可能早于本 WebView 注册监听，主动补拉一次。
+    void useMatchStore.getState().loadDeckView();
     void getLiveMatchSnapshot()
       .then((snapshot) => {
         const store = useMatchStore.getState();

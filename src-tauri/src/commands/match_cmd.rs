@@ -8,7 +8,7 @@ use tracing::warn;
 
 use crate::db::repo;
 use crate::error::AppError;
-use crate::models::{CardLookupItem, MatchLiveSnapshot};
+use crate::models::{CardLookupItem, MatchDeckViewPrefs, MatchLiveSnapshot};
 use crate::state::AppState;
 use crate::sync::stored_to_card_meta;
 
@@ -16,6 +16,8 @@ use crate::sync::stored_to_card_meta;
 const MAX_BATCH: usize = 250;
 /// Background image hydration concurrency (mirrors the upstream rate limiters).
 const HYDRATE_CHUNK: usize = 3;
+/// `app_settings` key for the overlay deck-view preference.
+const DECK_VIEW_SETTINGS_KEY: &str = "match_deck_view";
 
 /// Deduplicates, drops non-positive ids and enforces the per-batch cap.
 fn dedupe_ids(arena_ids: Vec<i64>) -> Result<Vec<i64>, AppError> {
@@ -46,6 +48,27 @@ fn hydration_candidates(ids: &[i64], has_front: &HashMap<i64, bool>) -> Vec<i64>
 #[tauri::command]
 pub fn get_live_match_snapshot(state: State<'_, AppState>) -> MatchLiveSnapshot {
     state.match_service.latest_snapshot()
+}
+
+/// Overlay deck-view preference (sort key + land grouping), persisted in `app_settings`.
+#[tauri::command]
+pub fn get_match_deck_view(state: State<'_, AppState>) -> MatchDeckViewPrefs {
+    repo::get_setting(&state.db, DECK_VIEW_SETTINGS_KEY)
+        .ok()
+        .flatten()
+        .and_then(|raw| serde_json::from_str(&raw).ok())
+        .unwrap_or_default()
+}
+
+/// Persists the overlay deck-view preference; the caller also re-derives its local view.
+#[tauri::command]
+pub fn set_match_deck_view(
+    state: State<'_, AppState>,
+    prefs: MatchDeckViewPrefs,
+) -> Result<(), AppError> {
+    let raw = serde_json::to_string(&prefs)
+        .map_err(|err| AppError::new("SERIALIZE_ERROR", err.to_string(), false))?;
+    repo::set_setting(&state.db, DECK_VIEW_SETTINGS_KEY, &raw)
 }
 
 /// Resolves many `arena_id`s in one DB round-trip and never blocks on network I/O.
