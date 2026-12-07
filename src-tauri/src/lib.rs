@@ -58,15 +58,6 @@ pub fn run() {
     overlay_platform.enable_dpi_awareness();
 
     let mut builder = tauri::Builder::default()
-        // 必须第一个注册：二次启动时直接拉起已有实例的 dashboard，而不是再开一个进程
-        // 去抢 WebView2 用户数据目录（抢不到会以 0x800700AA 启动失败）。
-        .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
-            if let Some(window) = app.get_webview_window("dashboard") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
-        }))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_fs::init());
 
@@ -125,17 +116,6 @@ pub fn run() {
 
             if let Some(overlay) = app.get_webview_window("overlay") {
                 apply_click_through_to_window(&overlay, overlay_platform.as_ref(), true);
-            }
-
-            // 还没有系统托盘：关掉主窗口就等于退出整个进程。否则隐藏的 overlay 窗口会让
-            // 进程继续驻留并占着 WebView2 用户数据目录，下次启动会以 0x800700AA 失败。
-            if let Some(dashboard) = app.get_webview_window("dashboard") {
-                let app_handle = app.handle().clone();
-                dashboard.on_window_event(move |event| {
-                    if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
-                        app_handle.exit(0);
-                    }
-                });
             }
 
             let alt_l = Shortcut::new(Some(Modifiers::ALT), Code::KeyL);
