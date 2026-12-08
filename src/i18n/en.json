@@ -127,7 +127,7 @@
     "deckFilterSorcery": "Sorcery",
     "deckFilterInstant": "Instant",
     "deckFilterOther": "Other",
-    "deckFilterLand": "Land",
+    "deckFilterNonland": "Nonland",
     "deckFilterEmpty": "No cards in this category"
   },
   "health": {

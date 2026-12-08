@@ -127,7 +127,7 @@
     "deckFilterSorcery": "法术",
     "deckFilterInstant": "瞬间",
     "deckFilterOther": "其他",
-    "deckFilterLand": "地",
+    "deckFilterNonland": "非地",
     "deckFilterEmpty": "该分类暂无牌"
   },
   "health": {

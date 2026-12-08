@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { CardBar } from "@/components/card/CardBar";
 import {
   DECK_FILTER_OPTIONS,
-  deckCategory,
+  matchesDeckFilter,
   sortDeckEntries,
-  type DeckCategory,
+  type DeckFilterCategory,
 } from "@/lib/deckSort";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { useLayoutStore } from "@/stores/layoutStore";
@@ -18,29 +18,31 @@ export function PlayerDeckPanel() {
   const match = useMatchStore((s) => s.matchState);
   const safeHeight = useLayoutStore((s) => s.gameRect.safeViewport.height);
 
-  const [category, setCategory] = useState<DeckCategory>("all");
+  const [category, setCategory] = useState<DeckFilterCategory>("all");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [overflowing, setOverflowing] = useState(false);
 
-  // Batch 2B：统一默认排序（CMC → 颜色序 → 名称），「全部」视图地牌置底。
+  // UX-1：统一默认排序（非地 CMC → 颜色序 → 名称；地牌置底且基本地按 平原→…→荒野 殿后）。
   const sortedDeck = useMemo(
     () => sortDeckEntries(match.playerDeck),
     [match.playerDeck]
   );
   const categoryCounts = useMemo(() => {
-    const counts = new Map<DeckCategory, number>([["all", 0]]);
+    const counts = {} as Record<DeckFilterCategory, number>;
+    for (const option of DECK_FILTER_OPTIONS) {
+      counts[option.key] = 0;
+    }
     for (const entry of sortedDeck) {
-      const key = deckCategory(entry.card);
-      counts.set(key, (counts.get(key) ?? 0) + entry.remainingCount);
-      counts.set("all", (counts.get("all") ?? 0) + entry.remainingCount);
+      for (const option of DECK_FILTER_OPTIONS) {
+        if (matchesDeckFilter(entry.card, option.key)) {
+          counts[option.key] += entry.remainingCount;
+        }
+      }
     }
     return counts;
   }, [sortedDeck]);
   const visibleDeck = useMemo(
-    () =>
-      category === "all"
-        ? sortedDeck
-        : sortedDeck.filter((entry) => deckCategory(entry.card) === category),
+    () => sortedDeck.filter((entry) => matchesDeckFilter(entry.card, category)),
     [sortedDeck, category]
   );
 
@@ -133,7 +135,7 @@ export function PlayerDeckPanel() {
               >
                 {t(option.labelKey)}
                 <span className="ml-0.5 opacity-60">
-                  {categoryCounts.get(option.key) ?? 0}
+                  {categoryCounts[option.key]}
                 </span>
               </button>
             ))}

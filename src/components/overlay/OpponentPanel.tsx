@@ -3,9 +3,9 @@ import { useTranslation } from "react-i18next";
 import { CardBar } from "@/components/card/CardBar";
 import {
   DECK_FILTER_OPTIONS,
-  deckCategory,
+  matchesDeckFilter,
   sortDeckEntries,
-  type DeckCategory,
+  type DeckFilterCategory,
 } from "@/lib/deckSort";
 import { useMatchStore } from "@/stores/matchStore";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
@@ -32,58 +32,70 @@ export function OpponentPanel() {
   const match = useMatchStore((s) => s.matchState);
   const isLimited = match.formatCategory === "limited";
   const openMana = match.opponentOpenMana;
-  const [category, setCategory] = useState<DeckCategory>("all");
+  const [category, setCategory] = useState<DeckFilterCategory>("all");
 
-  // F4：对方不再按坟场/放逐/手牌/战场拆区，所有已暴露明牌按 arenaId 去重合并数量。
+  // F4：对方不再按坟场/放逐/手牌/战场拆区；UX-1 起与己方牌库同口径，按规范化牌名聚合同名异画
+  // （占位卡无真实牌名，回退 arenaId 单独成行）。
   const mergedCards = useMemo<MergedCard[]>(() => {
-    const byArenaId = new Map<number, MergedCard>();
+    const byName = new Map<string, MergedCard>();
+    const seenArenaIds = new Set<number>();
     const add = (
       card: CardMeta,
       count: number,
       justChanged?: MergedCard["justChanged"]
     ) => {
-      const previous = byArenaId.get(card.arenaId);
+      const normalizedName = card.nameEn.trim().toLowerCase();
+      const key =
+        normalizedName.length > 0 && !card.nameEn.startsWith("Card #")
+          ? normalizedName
+          : `arena:${card.arenaId}`;
+      const previous = byName.get(key);
       if (previous) {
         previous.count += count;
         previous.justChanged = previous.justChanged ?? justChanged;
         return;
       }
-      byArenaId.set(card.arenaId, { card, count, justChanged });
+      byName.set(key, { card, count, justChanged });
     };
 
     for (const entry of match.opponentPlayed) {
+      seenArenaIds.add(entry.card.arenaId);
       add(entry.card, entry.remainingCount, entry.justChanged);
     }
     for (const slot of match.opponentHandSlots) {
       if (slot.revealedCard) {
+        seenArenaIds.add(slot.revealedCard.arenaId);
         add(slot.revealedCard, 1);
       }
     }
     for (const threat of match.opponentThreats) {
       // 威胁通常是 opponentPlayed 的子集（同一张已出牌生物）；只有尚未收录时才补一条，
       // 避免 Phase 4 接入真实威胁数据后按 arenaId 重复 +1。
-      if (!byArenaId.has(threat.card.arenaId)) {
+      if (!seenArenaIds.has(threat.card.arenaId)) {
         add(threat.card, 1);
       }
     }
-    return Array.from(byArenaId.values());
+    return Array.from(byName.values());
   }, [match.opponentPlayed, match.opponentHandSlots, match.opponentThreats]);
 
-  // Batch 2B：对方牌库与己方共用默认排序与分类筛选。
+  // UX-1：对方牌库与己方共用排序、筛选与计数口径。
   const sortedCards = useMemo(() => sortDeckEntries(mergedCards), [mergedCards]);
   const categoryCounts = useMemo(() => {
-    const counts = new Map<DeckCategory, number>([["all", sortedCards.length]]);
+    const counts = {} as Record<DeckFilterCategory, number>;
+    for (const option of DECK_FILTER_OPTIONS) {
+      counts[option.key] = 0;
+    }
     for (const entry of sortedCards) {
-      const key = deckCategory(entry.card);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+      for (const option of DECK_FILTER_OPTIONS) {
+        if (matchesDeckFilter(entry.card, option.key)) {
+          counts[option.key] += 1;
+        }
+      }
     }
     return counts;
   }, [sortedCards]);
   const visibleCards = useMemo(
-    () =>
-      category === "all"
-        ? sortedCards
-        : sortedCards.filter((entry) => deckCategory(entry.card) === category),
+    () => sortedCards.filter((entry) => matchesDeckFilter(entry.card, category)),
     [sortedCards, category]
   );
 
@@ -154,7 +166,7 @@ export function OpponentPanel() {
             >
               {t(option.labelKey)}
               <span className="ml-0.5 opacity-60">
-                {categoryCounts.get(option.key) ?? 0}
+                {categoryCounts[option.key]}
               </span>
             </button>
           ))}
