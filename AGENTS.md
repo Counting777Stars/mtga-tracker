@@ -88,7 +88,7 @@ python tools\arch_guard.py .
 - Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行（见 `reviews/phase3/review-round-1.md`）。
 - **已知缺陷（2026-12-09 用户报）**：非 seed 卡大部分无卡图（例：`电震` ANB #75525 悬停预览回退文字卡面）。已取事实：DB 20614 行仅 630 行有图 URL；Scryfall 请求在 App 内 `error sending request` 失败，但同机 curl(Schannel)/Python(OpenSSL+系统证书库) 访问同一 URL 均 200（App 用 reqwest rustls、不用系统证书库/代理）；mtgch 因 arena_id 不匹配不写图 URL；补图仅一次性+3s 退避无周期队列。**RCA 请求已发 Neon（交换 35 + 36），Neon 回 IMG-1 提案（`Cargo.toml` 恢复 `default-tls`+`system-proxy`、3 客户端加 `connect_timeout` + 错误链），Lead 审阅采纳并验证编译可行（交换 38），Neon Mutual Go 后已实施 `1baca89`（5 文件，含 `sync/mod.rs` describe_http_error + image_cache 去静默吞错），Neon 独立代码审查 **Go（0 P1/P2/P3）**、双方一致；用户实机：网络层生效（URL 630→651、缓存增长、`起死回生` #75497 有图），但 `万世创伤伊莫库` ROE #51281 等仍无图 → 转 IMG-2（`is_same_printing` 放宽/多源），见交换 43。**
 - **新缺陷（2026-12-09 用户报，交换 43）**：对手牌区域往返后计数重复（例 `伤寒鼠` 手牌↔坟场）。事实：`opp_root_records` 按 `root_iid` 汇总 grp_id count，`lineage` 仅由 `ObjectIdChanged` 注解填充；疑区域往返新 instanceId 无注解导致重复累加。待 Neon RCA，`match_state.rs` 已 956/960 禁止追加行数。
-- **UX-2（筛选行美化）**：筛选行溢出（原生横向滚动条）已按 Neon 设计裁决实施 `c4bbd37`（双方牌库改 3×2 等宽网格，2 文件），Neon 独立代码审查 **Go（0 P1/P2/P3）**、双方一致；用户实机目测通过（3×2 网格、无滚动条），待用户正式确认后归档关闭。
+- **UX-2（筛选行美化）**：筛选行溢出（原生横向滚动条）已按 Neon 设计裁决实施 `c4bbd37`（双方牌库改 3×2 等宽网格，2 文件），Neon 独立代码审查 **Go（0 P1/P2/P3）**、**用户实机验收通过（2026-12-09）**，已归档放行（待 Neon 签发关闭）。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - `arch_guard` 现存 0 FAIL；3 条 `SIZE-002`（Rust 大文件）在 `baseline_caps` 封顶内，只降不增。
 - **Phase 4 前置约束**：`engine/match_state.rs` 已到 956/960，新逻辑（17Lands 评分、`threat_eval`、诡计评估）必须落在独立模块，禁止再向该文件追加行数。
