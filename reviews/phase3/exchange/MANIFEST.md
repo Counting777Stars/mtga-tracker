@@ -550,3 +550,19 @@
 - UX-2：3×2 等宽网格与设计规范 100% 吻合，高度 ~48px 远低于热区上限，既有 resync 足以覆盖首挂载/缩放。
 - Lead 复核：arch_guard 13 规则 / 0 FAIL、3e 6/6、3f 6/6 与 Neon 一致，无 finding。
 - 双方一致，合并一轮用户实机校验（重启一次）：IMG-1 卡图恢复 + mtgch 不退化；UX-2 网格零滚动条 + 点击顺滑。
+
+### 交换 43 去程（2026-12-09T10:5x+08:00，分支中继：IMG-1 实机结果 + 两个新缺陷）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-img2-and-count-bug.md` | `B8AFCC812798E5D835B59BFA2E1C50362F64B16E088E65A108AD5AD17EBAD775` |
+
+- UX-2 目测通过（3×2 网格、无滚动条）；IMG-1 网络层修复生效（URL 630→651、缓存 en 56→71/crop 77→98、
+  起死回生 #75497 有图、日志无 Scryfall 失败）。
+- 缺陷 A：`万世创伤伊莫库` ROE #51281 及全部 5 个 Emrakul 印制无图 URL；当前会话无失败日志 → 属
+  `/cards/arena/<built-in function id>` 404 后按名命中异印制、`is_same_printing` 拒绝写 URL 的静默路径（IMG-2 场景）。
+- 缺陷 B：用户报 `伤寒鼠` 手牌↔坟场往返计数重复。事实：`opp_root_records` 按 root_iid 汇总 grp_id count，
+  `lineage` 仅由 `ObjectIdChanged` 注解填充；若区域往返产生新 instanceId 且无注解 → 同 grp_id 重复累加。
+- 请求：缺陷 A/B 的 RCA + 方案 + 文件边界（`match_state.rs` 956/960，禁止追加行数）；并裁决 UX-2 是否直接
+  通过、IMG-1 是否「部分通过挂 IMG-2」。
+- 状态：**等 Neon RCA；未动代码**。
