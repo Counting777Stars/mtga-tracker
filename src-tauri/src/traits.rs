@@ -45,6 +45,18 @@ pub trait OverlayPlatform: Send + Sync {
         None
     }
 
+    /// Foreground window handle (0 when unavailable); the polling loop uses it so that showing the
+    /// overlay or clicking one of its hotzones is not treated as "MTGA lost focus" (Phase 3d H0).
+    fn foreground_window(&self) -> isize {
+        0
+    }
+
+    /// Shows the overlay without stealing foreground focus (`SW_SHOWNA`); returns false when the
+    /// platform cannot do it and the caller falls back to `WebviewWindow::show`.
+    fn show_overlay_no_activate(&self, _overlay_hwnd: isize) -> bool {
+        false
+    }
+
     fn set_click_through(&self, overlay_hwnd: isize, ignore: bool) -> Result<(), AppError>;
 
     fn get_cursor_logical(&self, reference_hwnd: isize) -> Option<(f64, f64)>;

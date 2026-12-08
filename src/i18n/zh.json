@@ -119,7 +119,8 @@
     "calibrationNoMtga": "未检测到 MTGA · 按主屏工作区预览",
     "calibrationTarget": "{{w}}×{{h}} @ {{dpr}}%",
     "exitApp": "退出应用",
-    "exitHint": "关闭窗口将最小化到系统托盘"
+    "exitHint": "关闭窗口将最小化到系统托盘",
+    "showOnStart": "启动显示悬浮窗"
   },
   "health": {
     "title": "运行环境健康检查",

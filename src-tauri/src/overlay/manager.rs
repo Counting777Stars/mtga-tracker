@@ -46,6 +46,10 @@ pub(super) struct OverlayRuntimeState {
     pub(super) last_cursor: Option<CursorPosEvent>,
     pub(super) auto_hidden_by_focus: bool,
     pub(super) saw_mtga_window: bool,
+    /// 用户主动点了「隐藏悬浮窗」（区别于自动隐藏/初始未显示）。
+    user_manually_hidden: bool,
+    /// 启动即显示悬浮窗（app_preferences.showOverlayOnStart）。
+    show_overlay_on_start: bool,
     last_alt_l_toggle: Option<Instant>,
 }
 
@@ -61,6 +65,8 @@ impl Default for OverlayRuntimeState {
             last_cursor: None,
             auto_hidden_by_focus: false,
             saw_mtga_window: false,
+            user_manually_hidden: false,
+            show_overlay_on_start: false,
             last_alt_l_toggle: None,
         }
     }
@@ -146,6 +152,32 @@ impl OverlayController {
             .lock()
             .map(|s| s.auto_hidden_by_focus)
             .unwrap_or(false)
+    }
+
+    pub fn user_manually_hidden(&self) -> bool {
+        self.state
+            .lock()
+            .map(|s| s.user_manually_hidden)
+            .unwrap_or(false)
+    }
+
+    pub fn set_user_manually_hidden(&self, hidden: bool) {
+        if let Ok(mut s) = self.state.lock() {
+            s.user_manually_hidden = hidden;
+        }
+    }
+
+    pub fn show_overlay_on_start(&self) -> bool {
+        self.state
+            .lock()
+            .map(|s| s.show_overlay_on_start)
+            .unwrap_or(false)
+    }
+
+    pub fn set_show_overlay_on_start(&self, enabled: bool) {
+        if let Ok(mut s) = self.state.lock() {
+            s.show_overlay_on_start = enabled;
+        }
     }
 }
 
@@ -523,17 +555,22 @@ pub fn show_and_align_overlay(
     platform: &dyn OverlayPlatform,
 ) -> Result<(), AppError> {
     let mtga_opt = platform.find_mtga_window_metrics();
-    if let Some(ref mtga) = mtga_opt {
-        if !mtga.minimized {
-            align_overlay_physical(overlay, mtga);
+    match mtga_opt.as_ref() {
+        Some(mtga) if !mtga.minimized => align_overlay_physical(overlay, mtga),
+        _ => {
+            // 无 MTGA（或最小化）时按主显示器工作区预览，避免停在 1280×720 默认窗口。
+            let _ = super::calibration::align_overlay_to_work_area(app, platform);
         }
     }
 
-    overlay.show().map_err(|e| AppError::io(e.to_string()))?;
+    let overlay_hwnd = overlay_hwnd_as_isize(overlay);
+    // Phase 3d H0：透明置顶层用 SW_SHOWNA 显示，绝不在 show() 瞬间抢走 MTGA 的焦点。
+    if !platform.show_overlay_no_activate(overlay_hwnd) {
+        overlay.show().map_err(|e| AppError::io(e.to_string()))?;
+    }
 
     let is_edit = controller.is_edit_mode();
     let zones = controller.get_hotzones();
-    let overlay_hwnd = overlay_hwnd_as_isize(overlay);
 
     let rect_ev = match mtga_opt.as_ref().filter(|m| !m.minimized) {
         Some(mtga) => snapshot_window_game_rect(overlay, platform, mtga.focused).unwrap_or(
@@ -630,8 +667,9 @@ pub fn apply_edit_mode_and_notify(
     let applied = controller.set_edit_mode(is_edit_mode);
     if let Some(overlay) = app.get_webview_window("overlay") {
         let is_vis = overlay.is_visible().unwrap_or(false);
-        let was_auto_hidden = controller.was_auto_hidden();
-        if applied && !is_vis && was_auto_hidden {
+        if applied && !is_vis {
+            // D-Q4/C：编辑态永远强制显示（无 MTGA 时按主屏工作区出现）并允许拖拽校准。
+            controller.set_user_manually_hidden(false);
             let _ = show_and_align_overlay(app, &overlay, controller, platform);
         } else if is_vis {
             let zones = controller.get_hotzones();
@@ -664,6 +702,22 @@ pub fn apply_edit_mode_and_notify(
     );
     if applied && is_edit_mode {
         let _ = super::calibration::enter_edit_mode(app, controller, platform);
+    }
+    if !is_edit_mode
+        && app
+            .get_webview_window("overlay")
+            .and_then(|window| window.is_visible().ok())
+            .unwrap_or(false)
+    {
+        // 退出编辑态回到待机：没有 MTGA 且未要求启动常显时自动隐藏。
+        let mtga_detected = platform
+            .find_mtga_window_metrics()
+            .is_some_and(|mtga| !mtga.minimized);
+        if !mtga_detected && !controller.show_overlay_on_start() {
+            if let Some(overlay) = app.get_webview_window("overlay") {
+                let _ = overlay.hide();
+            }
+        }
     }
 }
 

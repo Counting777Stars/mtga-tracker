@@ -5,6 +5,8 @@ export interface AppPreferences {
   preferredArtLang: "zh" | "en";
   /** 非限制赛「对手开放费用」只读微胶囊（默认开） */
   openManaCapsule: boolean;
+  /** 启动即显示悬浮窗（默认关；编辑态/MTGA 聚焦会自动显示） */
+  showOverlayOnStart: boolean;
 }
 export type ManaColor = "W" | "U" | "B" | "R" | "G" | "C";
 export type ThreatTier = "S" | "A" | "B" | "C";

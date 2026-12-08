@@ -17,6 +17,9 @@ pub async fn set_app_preferences(
     preferences: AppPreferences,
 ) -> Result<AppPreferences, AppError> {
     let saved = store_app_preferences(&state.db, &preferences)?;
+    state
+        .overlay_controller
+        .set_show_overlay_on_start(saved.show_overlay_on_start);
     let _ = app.emit("app:preferences_changed", saved.clone());
     Ok(saved)
 }

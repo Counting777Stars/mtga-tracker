@@ -12,6 +12,19 @@ use crate::traits::OverlayPlatform;
 
 use super::manager::OverlayController;
 
+/// Aligns the overlay to the primary monitor work area (used when MTGA is absent).
+pub fn align_overlay_to_work_area(app: &AppHandle, platform: &dyn OverlayPlatform) -> bool {
+    let Some(overlay) = app.get_webview_window("overlay") else {
+        return false;
+    };
+    let Some(work) = platform.primary_work_area() else {
+        return false;
+    };
+    let _ = overlay.set_position(PhysicalPosition::new(work.x, work.y));
+    let _ = overlay.set_size(PhysicalSize::new(work.width, work.height));
+    true
+}
+
 /// Aligns the overlay for calibration and broadcasts the diagnostics frame.
 pub fn enter_edit_mode(
     app: &AppHandle,

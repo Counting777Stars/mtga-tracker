@@ -119,7 +119,8 @@
     "calibrationNoMtga": "MTGA not detected · previewing primary work area",
     "calibrationTarget": "{{w}}×{{h}} @ {{dpr}}%",
     "exitApp": "Quit",
-    "exitHint": "Closing the window minimizes it to the tray"
+    "exitHint": "Closing the window minimizes it to the tray",
+    "showOnStart": "Show overlay on start"
   },
   "health": {
     "title": "Environment Health Check",

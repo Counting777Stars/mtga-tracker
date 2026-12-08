@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager};
-use tracing::warn;
+use tracing::{debug, warn};
 
 use crate::models::{CursorPosEvent, GameRectEvent, LogicalRect};
 use crate::traits::OverlayPlatform;
@@ -20,6 +20,9 @@ use super::manager::{
     snapshot_window_game_rect, FocusVisibilityAction, MtgaFocusState, OverlayController,
 };
 
+/// 连续 8 个 33ms tick（≈250ms）失焦才自动隐藏，避免焦点乒乓导致闪烁（Phase 3d H0）。
+const UNFOCUS_HIDE_TICKS: u8 = 8;
+
 pub fn spawn_overlay_polling_loop(
     app: AppHandle,
     controller: Arc<OverlayController>,
@@ -28,6 +31,7 @@ pub fn spawn_overlay_polling_loop(
 ) {
     tauri::async_runtime::spawn(async move {
         let mut ticker = tokio::time::interval(Duration::from_millis(33));
+        let mut unfocused_ticks: u8 = 0;
         while !shutdown.load(Ordering::Acquire) {
             ticker.tick().await;
             let Some(overlay) = app.get_webview_window("overlay") else {
@@ -35,11 +39,19 @@ pub fn spawn_overlay_polling_loop(
             };
 
             let mtga_opt = platform.find_mtga_window_metrics();
-            let mtga_state = match &mtga_opt {
-                Some(m) if m.minimized => MtgaFocusState::Minimized,
-                Some(m) if m.focused => MtgaFocusState::VisibleFocused,
-                Some(_) => MtgaFocusState::VisibleUnfocused,
-                None => MtgaFocusState::NotFound,
+            let overlay_hwnd = overlay_hwnd_as_isize(&overlay);
+            // Phase 3d H0：overlay / 热区自己持有前台焦点时，不能当成"MTGA 失焦"。
+            let overlay_is_foreground =
+                overlay_hwnd != 0 && platform.foreground_window() == overlay_hwnd;
+            let mtga_state = if overlay_is_foreground {
+                MtgaFocusState::VisibleFocused
+            } else {
+                match &mtga_opt {
+                    Some(m) if m.minimized => MtgaFocusState::Minimized,
+                    Some(m) if m.focused => MtgaFocusState::VisibleFocused,
+                    Some(_) => MtgaFocusState::VisibleUnfocused,
+                    None => MtgaFocusState::NotFound,
+                }
             };
 
             let is_vis = overlay.is_visible().unwrap_or(false);
@@ -63,15 +75,39 @@ pub fn spawn_overlay_polling_loop(
                 }
             };
 
-            match decide_focus_visibility(
+            // D-Q4/B 修正：hidden 状态下只要 MTGA 聚焦且非用户主动隐藏，就自动现身。
+            if !is_vis
+                && !is_edit_mode
+                && !controller.user_manually_hidden()
+                && matches!(mtga_state, MtgaFocusState::VisibleFocused)
+            {
+                debug!("overlay hidden while MTGA focused: showing automatically");
+                let _ = show_and_align_overlay(&app, &overlay, &controller, platform.as_ref());
+                continue;
+            }
+
+            let mut action = decide_focus_visibility(
                 follow_focus,
                 is_edit_mode,
                 mtga_state,
                 saw_mtga,
                 is_vis,
                 was_auto_hidden,
-            ) {
+            );
+            if matches!(action, FocusVisibilityAction::HideAndMarkAutoHidden) {
+                unfocused_ticks = unfocused_ticks.saturating_add(1);
+                if unfocused_ticks < UNFOCUS_HIDE_TICKS {
+                    action = FocusVisibilityAction::NoChange;
+                } else {
+                    unfocused_ticks = 0;
+                }
+            } else {
+                unfocused_ticks = 0;
+            }
+
+            match action {
                 FocusVisibilityAction::HideAndMarkAutoHidden => {
+                    debug!("overlay auto-hide after sustained unfocus");
                     let _ = hide_overlay_and_reset(&app, &overlay, &controller, true);
                     continue;
                 }
@@ -184,6 +220,11 @@ pub fn spawn_overlay_polling_loop(
                     .unwrap_or(false);
 
                 if ignore_changed {
+                    debug!(
+                        should_ignore,
+                        foreground = platform.foreground_window(),
+                        "overlay click-through transition"
+                    );
                     apply_click_through_to_window(&overlay, platform.as_ref(), should_ignore);
                 }
 

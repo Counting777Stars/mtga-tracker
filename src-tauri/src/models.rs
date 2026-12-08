@@ -398,6 +398,9 @@ pub struct AppPreferences {
     pub preferred_art_lang: String,
     #[serde(default = "default_true")]
     pub open_mana_capsule: bool,
+    /// 启动即显示悬浮窗（默认 false：无 MTGA 时不打扰）。
+    #[serde(default)]
+    pub show_overlay_on_start: bool,
 }
 
 fn default_true() -> bool {
@@ -410,6 +413,7 @@ impl Default for AppPreferences {
             locale: "zh-CN".to_string(),
             preferred_art_lang: "zh".to_string(),
             open_mana_capsule: true,
+            show_overlay_on_start: false,
         }
     }
 }
@@ -520,5 +524,6 @@ mod tests {
         let prefs: AppPreferences =
             serde_json::from_str(legacy).expect("legacy prefs must keep loading");
         assert!(prefs.open_mana_capsule);
+        assert!(!prefs.show_overlay_on_start);
     }
 }

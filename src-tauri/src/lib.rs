@@ -37,7 +37,7 @@ use crate::db::Database;
 use crate::logging::init_logging;
 use crate::overlay::manager::{
     apply_click_through_to_window, apply_edit_mode_and_notify, load_overlay_layout,
-    OverlayController,
+    show_and_align_overlay, OverlayController,
 };
 use crate::overlay::poll_loop::spawn_overlay_polling_loop;
 use crate::overlay::win32::create_overlay_platform;
@@ -64,6 +64,22 @@ fn resolve_seed_dir(app: &tauri::App) -> PathBuf {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(windows)]
+    {
+        // H1：阻止 Chromium 对透明置顶 overlay 做原生遮挡降频/暂停（Phase 3d 闪烁兜底）。
+        let key = "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS";
+        let flag = "--disable-features=CalculateNativeWinOcclusion";
+        let current = std::env::var(key).unwrap_or_default();
+        if !current.contains("CalculateNativeWinOcclusion") {
+            let merged = if current.trim().is_empty() {
+                flag.to_string()
+            } else {
+                format!("{current} {flag}")
+            };
+            std::env::set_var(key, merged);
+        }
+    }
+
     let overlay_platform: Arc<dyn OverlayPlatform> = Arc::from(create_overlay_platform());
     overlay_platform.enable_dpi_awareness();
 
@@ -159,6 +175,25 @@ pub fn run() {
                 Arc::clone(&overlay_platform),
                 Arc::clone(&shutdown),
             );
+
+            // D-Q4：启动即显示（默认关闭）；编辑态/MTGA 聚焦会另行自动显示。
+            let show_overlay_on_start = repo::get_setting(&db, "app_preferences")
+                .ok()
+                .flatten()
+                .and_then(|raw| serde_json::from_str::<crate::models::AppPreferences>(&raw).ok())
+                .map(|prefs| prefs.show_overlay_on_start)
+                .unwrap_or(false);
+            overlay_controller.set_show_overlay_on_start(show_overlay_on_start);
+            if show_overlay_on_start {
+                if let Some(overlay) = app.get_webview_window("overlay") {
+                    let _ = show_and_align_overlay(
+                        app.handle(),
+                        &overlay,
+                        &overlay_controller,
+                        overlay_platform.as_ref(),
+                    );
+                }
+            }
 
             // D6/Q1：关窗 = 最小化到托盘；真正退出走托盘菜单或 Dashboard 顶栏按钮。
             // 托盘创建失败时退回"关窗即退出"，避免用户把窗口藏起来后无法唤回。
@@ -297,7 +332,7 @@ fn build_tray(
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id().as_ref() {
             "open_dashboard" => focus_dashboard(app),
-            "toggle_overlay" => toggle_overlay_visibility(app),
+            "toggle_overlay" => toggle_overlay_visibility(app, &menu_controller),
             "toggle_edit" => {
                 let next = !menu_controller.is_edit_mode();
                 apply_edit_mode_and_notify(app, &menu_controller, menu_platform.as_ref(), next);
@@ -335,12 +370,20 @@ fn focus_dashboard(app: &tauri::AppHandle) {
     }
 }
 
-fn toggle_overlay_visibility(app: &tauri::AppHandle) {
+fn toggle_overlay_visibility(app: &tauri::AppHandle, controller: &Arc<OverlayController>) {
     if let Some(window) = app.get_webview_window("overlay") {
         if window.is_visible().unwrap_or(false) {
+            controller.set_user_manually_hidden(true);
             let _ = window.hide();
         } else {
-            let _ = window.show();
+            controller.set_user_manually_hidden(false);
+            let _ = show_and_align_overlay(
+                app,
+                &window,
+                controller,
+                // 托盘没有 platform 句柄：直接用窗口 show 兜底。
+                app.state::<AppState>().overlay_platform.as_ref(),
+            );
         }
     }
 }

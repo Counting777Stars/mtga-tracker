@@ -10,13 +10,15 @@ let saveQueue: Promise<void> = Promise.resolve();
 interface SettingsState {
   locale: Locale;
   preferredArtLang: "zh" | "en";
+  openManaCapsule: boolean;
+  showOverlayOnStart: boolean;
   hydrated: boolean;
   hydratePreferences: () => Promise<AppPreferences>;
   applyPreferencesFromEvent: (prefs: AppPreferences) => void;
   setLocale: (locale: Locale) => void;
   setPreferredArtLang: (lang: "zh" | "en") => void;
-  openManaCapsule: boolean;
   setOpenManaCapsule: (enabled: boolean) => void;
+  setShowOverlayOnStart: (enabled: boolean) => void;
 }
 
 function enqueuePreferencePersist(
@@ -38,43 +40,16 @@ function enqueuePreferencePersist(
     });
 }
 
-export const useSettingsStore = create<SettingsState>((set, get) => ({
-  locale: "zh-CN",
-  preferredArtLang: "zh",
-  openManaCapsule: true,
-  hydrated: false,
+export const useSettingsStore = create<SettingsState>((set, get) => {
+  /** 从当前 store 组装完整 AppPreferences（新增字段只需改这里）。 */
+  const buildPrefs = (): AppPreferences => ({
+    locale: get().locale,
+    preferredArtLang: get().preferredArtLang,
+    openManaCapsule: get().openManaCapsule,
+    showOverlayOnStart: get().showOverlayOnStart,
+  });
 
-  hydratePreferences: async () => {
-    const startRev = localPrefsRev;
-    try {
-      const prefs = await getAppPreferences();
-      if (prefs && localPrefsRev === startRev) {
-        if (i18n.language !== prefs.locale) {
-          void i18n.changeLanguage(prefs.locale);
-        }
-        set({
-          locale: prefs.locale,
-          preferredArtLang: prefs.preferredArtLang,
-          openManaCapsule: prefs.openManaCapsule ?? true,
-          hydrated: true,
-        });
-        return prefs;
-      }
-    } catch {
-      // Fall back to defaults in standalone/browser mode
-    }
-    set({ hydrated: true });
-    return {
-      locale: get().locale,
-      preferredArtLang: get().preferredArtLang,
-      openManaCapsule: get().openManaCapsule,
-    };
-  },
-
-  applyPreferencesFromEvent: (prefs) => {
-    if (pendingSaveCount > 0) {
-      return;
-    }
+  const applyPrefs = (prefs: AppPreferences) => {
     if (i18n.language !== prefs.locale) {
       void i18n.changeLanguage(prefs.locale);
     }
@@ -82,73 +57,79 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       locale: prefs.locale,
       preferredArtLang: prefs.preferredArtLang,
       openManaCapsule: prefs.openManaCapsule ?? true,
+      showOverlayOnStart: prefs.showOverlayOnStart ?? false,
       hydrated: true,
     });
-  },
+  };
 
-  setLocale: (locale) => {
-    localPrefsRev += 1;
-    void i18n.changeLanguage(locale);
-    set({ locale, hydrated: true });
-    enqueuePreferencePersist(
-      () => ({
-        locale: get().locale,
-        preferredArtLang: get().preferredArtLang,
-        openManaCapsule: get().openManaCapsule,
-      }),
-      (saved) => {
-        if (pendingSaveCount <= 1) {
-          if (i18n.language !== saved.locale) {
-            void i18n.changeLanguage(saved.locale);
-          }
-          set({
-            locale: saved.locale,
-            preferredArtLang: saved.preferredArtLang,
-            openManaCapsule: saved.openManaCapsule ?? true,
-          });
+  const persistCurrent = () => {
+    enqueuePreferencePersist(buildPrefs, (saved) => {
+      if (pendingSaveCount <= 1) {
+        if (i18n.language !== saved.locale) {
+          void i18n.changeLanguage(saved.locale);
         }
+        set({
+          locale: saved.locale,
+          preferredArtLang: saved.preferredArtLang,
+          openManaCapsule: saved.openManaCapsule ?? true,
+          showOverlayOnStart: saved.showOverlayOnStart ?? false,
+        });
       }
-    );
-  },
+    });
+  };
 
-  setPreferredArtLang: (preferredArtLang) => {
-    localPrefsRev += 1;
-    set({ preferredArtLang, hydrated: true });
-    enqueuePreferencePersist(
-      () => ({
-        locale: get().locale,
-        preferredArtLang: get().preferredArtLang,
-        openManaCapsule: get().openManaCapsule,
-      }),
-      (saved) => {
-        if (pendingSaveCount <= 1) {
-          if (i18n.language !== saved.locale) {
-            void i18n.changeLanguage(saved.locale);
-          }
-          set({
-            locale: saved.locale,
-            preferredArtLang: saved.preferredArtLang,
-            openManaCapsule: saved.openManaCapsule ?? true,
-          });
-        }
-      }
-    );
-  },
+  return {
+    locale: "zh-CN",
+    preferredArtLang: "zh",
+    openManaCapsule: true,
+    showOverlayOnStart: false,
+    hydrated: false,
 
-  setOpenManaCapsule: (enabled) => {
-    localPrefsRev += 1;
-    set({ openManaCapsule: enabled });
-    enqueuePreferencePersist(
-      () => ({
-        locale: get().locale,
-        preferredArtLang: get().preferredArtLang,
-        openManaCapsule: get().openManaCapsule,
-      }),
-      (saved) => {
-        if (pendingSaveCount <= 1) {
-          set({ openManaCapsule: saved.openManaCapsule ?? true });
+    hydratePreferences: async () => {
+      const startRev = localPrefsRev;
+      try {
+        const prefs = await getAppPreferences();
+        if (prefs && localPrefsRev === startRev) {
+          applyPrefs(prefs);
+          return prefs;
         }
+      } catch {
+        // Fall back to defaults in standalone/browser mode
       }
-    );
-  },
-}));
+      set({ hydrated: true });
+      return buildPrefs();
+    },
+
+    applyPreferencesFromEvent: (prefs) => {
+      if (pendingSaveCount > 0) {
+        return;
+      }
+      applyPrefs(prefs);
+    },
+
+    setLocale: (locale) => {
+      localPrefsRev += 1;
+      void i18n.changeLanguage(locale);
+      set({ locale, hydrated: true });
+      persistCurrent();
+    },
+
+    setPreferredArtLang: (preferredArtLang) => {
+      localPrefsRev += 1;
+      set({ preferredArtLang, hydrated: true });
+      persistCurrent();
+    },
+
+    setOpenManaCapsule: (enabled) => {
+      localPrefsRev += 1;
+      set({ openManaCapsule: enabled });
+      persistCurrent();
+    },
+
+    setShowOverlayOnStart: (enabled) => {
+      localPrefsRev += 1;
+      set({ showOverlayOnStart: enabled });
+      persistCurrent();
+    },
+  };
+});

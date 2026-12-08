@@ -1,4 +1,4 @@
-import { Database, Droplets, Eye, Languages, LogOut } from "lucide-react";
+import { Database, Droplets, Eye, Languages, LogOut, Monitor } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Locale } from "@/types/tracker";
 
@@ -10,6 +10,8 @@ export interface DashboardHeaderProps {
   onToggleOverlay: () => void | Promise<void>;
   openManaCapsule: boolean;
   onToggleManaCapsule: () => void;
+  showOverlayOnStart: boolean;
+  onToggleShowOnStart: () => void;
   onExit: () => void;
 }
 
@@ -21,6 +23,8 @@ export function DashboardHeader({
   onToggleOverlay,
   openManaCapsule,
   onToggleManaCapsule,
+  showOverlayOnStart,
+  onToggleShowOnStart,
   onExit,
 }: DashboardHeaderProps) {
   const { t } = useTranslation();
@@ -88,6 +92,20 @@ export function DashboardHeader({
           >
             <Droplets className="h-3.5 w-3.5" />
             <span>{t("overlay.openManaCapsuleToggle")}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleShowOnStart}
+            title={t("overlay.showOnStart")}
+            className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition duration-180 ease-hdt-ease ${
+              showOverlayOnStart
+                ? "border-accent-trick/50 bg-accent-trick/10 text-accent-trick"
+                : "border-hairline bg-card-bar text-text-primary hover:border-white/20"
+            }`}
+          >
+            <Monitor className="h-3.5 w-3.5" />
+            <span>{t("overlay.showOnStart")}</span>
           </button>
 
           <button

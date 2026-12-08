@@ -4,6 +4,7 @@ import { CardHoverPreview } from "@/components/card/CardHoverPreview";
 import { BombAlertToast } from "@/components/overlay/BombAlertToast";
 import { DraftBriefPanel } from "@/components/overlay/DraftBriefPanel";
 import { DraftCardOverlays } from "@/components/overlay/DraftCardOverlays";
+import { EditPlaceholderPanel } from "@/components/overlay/EditPlaceholderPanel";
 import { LimitedTricksWidget } from "@/components/overlay/LimitedTricksWidget";
 import { ManaCapsule } from "@/components/overlay/ManaCapsule";
 import { OpponentPanel } from "@/components/overlay/OpponentPanel";
@@ -309,8 +310,27 @@ export function OverlayApp() {
       {/* Scene A: Match Deck & Limited Assist Overlay */}
       {activeScene === "match" &&
         (isWaitingForMatch ? (
-          // Live 模式且无对局：可拖迷你状态条（D7/Q6），不再固定屏幕正中。
-          <WaitingStatusBar />
+          <>
+            {/* Live 模式且无对局：可拖迷你状态条（D7/Q6） */}
+            <WaitingStatusBar />
+            {/* D-Q4④：编辑态且无对局时给出主面板占位骨架，方便提前拖位置 */}
+            {isEditMode && (
+              <>
+                <EditPlaceholderPanel
+                  panelKey="playerDeck"
+                  title="overlay.playerDeckTitle"
+                  widthPx={270}
+                  heightPx={360}
+                />
+                <EditPlaceholderPanel
+                  panelKey="opponent"
+                  title="overlay.opponentTitle"
+                  widthPx={270}
+                  heightPx={260}
+                />
+              </>
+            )}
+          </>
         ) : (
           <>
             <BombAlertToast />

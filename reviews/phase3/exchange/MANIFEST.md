@@ -54,3 +54,14 @@
 
 - 内容：用户实机复测 5 条反馈（闪烁 / 排序控件交互 / 开放费用并入对手情报 / 未启动时悬浮栏不可见不可拖 / 外观自定义与最终客户端设计）+ 原始 prompt 全文 + D-Q1~D-Q6 待裁决。
 - 状态：**未改代码**，等待 Neon 裁决后按 Phase 3d 分步实施。
+
+### 交换 4 回程（2026-12-08T21:0x+08:00，网页中继）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-3d-design-reply.md` | `43CC8E872C5330166441B4D7E0281DAE3B1296531B84F73507F8639B1F024AB2` |
+
+- 结论：同意立项 Phase 3d（3d-1/3d-2/3d-3）；追加定位 N1 确定性主因 H0（33ms Show/Hide 焦点乒乓）、N2 双层穿透陷阱（pointer-events-none 继承）。
+- 裁决要点：3d-1 H0+H1+日志 / 编辑态强制显示+MTGA自动唤起+showOverlayOnStart+占位骨架；
+  3d-2 useInteractiveHotzone+pointer-events-auto、删 ManaCapsule/LimitedTricksWidget、非限制赛零显示、限制赛并入对手情报；
+  3d-3 OverlayAppearance + Dashboard 四导航 + 开发者模式收纳。

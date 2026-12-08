@@ -26,6 +26,7 @@ pub async fn toggle_overlay_window(
         .map_err(|e| AppError::io(e.to_string()))?;
     let next = visible.unwrap_or(!currently_visible);
     if next {
+        state.overlay_controller.set_user_manually_hidden(false);
         show_and_align_overlay(
             &app,
             &window,
@@ -33,6 +34,7 @@ pub async fn toggle_overlay_window(
             state.overlay_platform.as_ref(),
         )?;
     } else {
+        state.overlay_controller.set_user_manually_hidden(true);
         hide_overlay_and_reset(&app, &window, &state.overlay_controller, false)?;
     }
     Ok(next)

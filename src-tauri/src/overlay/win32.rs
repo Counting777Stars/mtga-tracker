@@ -54,6 +54,34 @@ impl OverlayPlatform for WindowsOverlayPlatform {
         })
     }
 
+    fn foreground_window(&self) -> isize {
+        use windows::Win32::UI::WindowsAndMessaging::GetForegroundWindow;
+        unsafe { GetForegroundWindow().0 as isize }
+    }
+
+    fn show_overlay_no_activate(&self, overlay_hwnd: isize) -> bool {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetWindowLongPtrW, SetWindowLongPtrW, ShowWindow, GWL_EXSTYLE, SW_SHOWNA,
+            WS_EX_NOACTIVATE,
+        };
+        if overlay_hwnd == 0 {
+            return false;
+        }
+        let hwnd = HWND(overlay_hwnd as *mut std::ffi::c_void);
+        unsafe {
+            // 透明置顶层必须始终 WS_EX_NOACTIVATE，否则 show() 会短暂抢焦点，
+            // 触发 poll_loop 的焦点乒乓（Phase 3d H0）。
+            let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+            let no_activate = WS_EX_NOACTIVATE.0 as isize;
+            if style & no_activate == 0 {
+                SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | no_activate);
+            }
+            let _ = ShowWindow(hwnd, SW_SHOWNA);
+        }
+        true
+    }
+
     fn enable_dpi_awareness(&self) {
         use windows::Win32::UI::HiDpi::{
             SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,

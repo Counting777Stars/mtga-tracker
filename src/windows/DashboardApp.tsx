@@ -34,6 +34,8 @@ export function DashboardApp() {
   const setPreferredArtLang = useSettingsStore((s) => s.setPreferredArtLang);
   const openManaCapsule = useSettingsStore((s) => s.openManaCapsule);
   const setOpenManaCapsule = useSettingsStore((s) => s.setOpenManaCapsule);
+  const showOverlayOnStart = useSettingsStore((s) => s.showOverlayOnStart);
+  const setShowOverlayOnStart = useSettingsStore((s) => s.setShowOverlayOnStart);
   const hydratePreferences = useSettingsStore((s) => s.hydratePreferences);
   const applyPreferencesFromEvent = useSettingsStore(
     (s) => s.applyPreferencesFromEvent
@@ -138,6 +140,10 @@ export function DashboardApp() {
     setOpenManaCapsule(!openManaCapsule);
   };
 
+  const handleToggleShowOnStart = () => {
+    setShowOverlayOnStart(!showOverlayOnStart);
+  };
+
   const handleExit = () => {
     void exitApp();
   };
@@ -165,6 +171,8 @@ export function DashboardApp() {
         onToggleOverlay={handleToggleOverlay}
         openManaCapsule={openManaCapsule}
         onToggleManaCapsule={handleToggleManaCapsule}
+        showOverlayOnStart={showOverlayOnStart}
+        onToggleShowOnStart={handleToggleShowOnStart}
         onExit={handleExit}
       />
 
