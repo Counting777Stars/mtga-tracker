@@ -155,3 +155,13 @@
 - 内容：用户 4 条反馈热修（H1 悬浮卡图闪现一帧消失 / H2 对方牌库漏法术瞬间与进坟卡 / H3 取消坟场放逐显示 / H4 按类型分类 + 固定默认排序）。
 - 独立复核：H1 根因（layoutEffect 先于 useEffect）成立；H2 过滤条件实锤并补回归单测；H3 自检脚本检查项随产品变更同步（非放宽门禁）；H2 的 useEffect 收口已在 `25e3439` 完成。
 - 结果：3e/3f 自检 6/6；cargo test 76 项；check:all 0 FAIL；build 325.70 kB。
+
+### 交换 12 去程（2026-12-08T22:5x+08:00，网页中继：3g/3h 回退说明 + 回归讨论）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead → neon | `reviews\phase3\exchange\outbox\2026-12-08-lead-rollback-and-3g-regressions.md` | `ACD038768973028954880B8B7A9B758C1B9AE4E628054D6DF0B8644DE806D992` |
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-rollback-reply.md`（待回） | — |
+
+- 内容：回退到 `25e3439` 的说明 + G1 顶部筛选锁定态点不动 / G2 编辑态显示异常 的根因线索 + 要求先讨论方案再动手（用户新规）。
+- 状态：**未做新改动**，等 Neon 回复。
