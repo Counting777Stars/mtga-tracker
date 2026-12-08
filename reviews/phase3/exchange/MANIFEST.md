@@ -577,3 +577,28 @@
 - 代码 `c4bbd37`，Neon 独立代码审查 Go（`58DD2BCA…`），前端门禁全绿；请求 Neon 签发 UX-2 **关闭**。
 - 仍待 Neon 裁决：IMG-1 是否「部分通过挂 IMG-2」（交换 43）、伤寒鼠区域往返计数重复 RCA（交换 43）。
 - 状态：等 Neon 关闭确认 + IMG-2/计数 RCA。
+
+### 交换 45 回程（2026-12-09T11:4x+08:00，分支中继：UX-2/IMG-1 关闭 + IMG-2/计数 RCA 提案）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-ux2-close-and-img2-oppcount-rca.md` | `5C4BC9A9A2C7D1F3A2E3A47A3466E2ABEDD73723E151F5A65A554A8213978EE1` |
+
+- UX-2（`c4bbd37`）、IMG-1（`1baca89`）正式验收关闭。
+- IMG-2 RCA：Layer2/Layer3 已按名拿回卡图 URL，但 `is_same_printing=false` 时 `allow_image_urls=false` 把 URL 丢弃；
+  `upsert_card_enrichment_only` 5 个 URL 列本就是空位填充语义 → 扩大 allow 范围即可安全兜底。提案 2 文件
+  （`sync/mod.rs`、`db/repo.rs` + 单测），本期不引入新第三方源。
+- FIX-OPP-COUNT RCA：`opp_root_records` 永久保留旧 `root_iid`；隐藏区往返无 `ObjectIdChanged` → 同 grp_id 重复累加。
+  提案「同帧最大并存实例数」新建 `engine/opp_tracker.rs` + `match_state.rs` 净减 ≥15 行。
+
+### 交换 46 去程（2026-12-09T12:0x+08:00，分支中继：IMG-2 + FIX-OPP-COUNT 审阅）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-img2-oppcount-review.md` | `8763F1AD80C2895E3D900CCB56A3569BCAC37449BB6393AFF667A7FE770DDF4E` |
+
+- Lead 独立核实两处 RCA 引用属实（含 `repo.rs` 空位填充 SQL、`log_replay` bounce 断言）。
+- IMG-2 采纳 + 5 条细化（Layer2/3 allow 条件、404 debug 频控、repo 单测 3 例、验收清单）。
+- FIX-OPP-COUNT 采纳 + 3 条约束（count 语义写明、zone 行为本期不变、文件/行数/单测/清空规则）。
+- 排期：先 IMG-2 后 FIX-OPP-COUNT，各自独立审查；Go 后实施。
+- 状态：**等 Neon Go；未动代码**。
