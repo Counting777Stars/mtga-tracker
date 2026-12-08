@@ -345,14 +345,14 @@ pub fn upsert_card_enrichment_only(
                 is_dfc = CASE WHEN ?14 = 1 THEN 1 ELSE is_dfc END,
                 back_zh_name = CASE WHEN (is_dfc = 1 OR ?14 = 1) THEN COALESCE(NULLIF(?5, ''), back_zh_name) ELSE back_zh_name END,
                 back_zh_text = CASE WHEN (is_dfc = 1 OR ?14 = 1) THEN COALESCE(NULLIF(?6, ''), back_zh_text) ELSE back_zh_text END,
-                zhs_img_url = COALESCE(NULLIF(?7, ''), zhs_img_url),
+                zhs_img_url = COALESCE(NULLIF(zhs_img_url, ''), NULLIF(?7, ''), zhs_img_url),
                 back_zhs_url = CASE WHEN (is_dfc = 1 OR ?14 = 1) THEN COALESCE(NULLIF(?8, ''), back_zhs_url) ELSE back_zhs_url END,
                 art_crop_url = COALESCE(NULLIF(art_crop_url, ''), NULLIF(?9, ''), art_crop_url),
                 en_img_url = COALESCE(NULLIF(en_img_url, ''), NULLIF(?10, ''), en_img_url),
                 back_en_url = CASE WHEN (is_dfc = 1 OR ?14 = 1) THEN COALESCE(NULLIF(back_en_url, ''), NULLIF(?11, ''), back_en_url) ELSE back_en_url END,
                 zhs_available = CASE
-                    WHEN COALESCE(NULLIF(?7, ''), zhs_img_url) IS NOT NULL
-                     AND COALESCE(NULLIF(?7, ''), zhs_img_url) != '' THEN 1
+                    WHEN COALESCE(NULLIF(zhs_img_url, ''), NULLIF(?7, ''), zhs_img_url) IS NOT NULL
+                     AND COALESCE(NULLIF(zhs_img_url, ''), NULLIF(?7, ''), zhs_img_url) != '' THEN 1
                     WHEN ?12 = 0 THEN 0
                     ELSE zhs_available
                 END,
@@ -365,14 +365,14 @@ pub fn upsert_card_enrichment_only(
                  OR (CASE WHEN ?14 = 1 THEN 1 ELSE is_dfc END) IS NOT is_dfc
                  OR (CASE WHEN (is_dfc = 1 OR ?14 = 1) THEN COALESCE(NULLIF(?5, ''), back_zh_name) ELSE back_zh_name END) IS NOT back_zh_name
                  OR (CASE WHEN (is_dfc = 1 OR ?14 = 1) THEN COALESCE(NULLIF(?6, ''), back_zh_text) ELSE back_zh_text END) IS NOT back_zh_text
-                 OR COALESCE(NULLIF(?7, ''), zhs_img_url) IS NOT zhs_img_url
+                 OR COALESCE(NULLIF(zhs_img_url, ''), NULLIF(?7, ''), zhs_img_url) IS NOT zhs_img_url
                  OR (CASE WHEN (is_dfc = 1 OR ?14 = 1) THEN COALESCE(NULLIF(?8, ''), back_zhs_url) ELSE back_zhs_url END) IS NOT back_zhs_url
                  OR COALESCE(NULLIF(art_crop_url, ''), NULLIF(?9, ''), art_crop_url) IS NOT art_crop_url
                  OR COALESCE(NULLIF(en_img_url, ''), NULLIF(?10, ''), en_img_url) IS NOT en_img_url
                  OR (CASE WHEN (is_dfc = 1 OR ?14 = 1) THEN COALESCE(NULLIF(back_en_url, ''), NULLIF(?11, ''), back_en_url) ELSE back_en_url END) IS NOT back_en_url
                  OR (CASE
-                        WHEN COALESCE(NULLIF(?7, ''), zhs_img_url) IS NOT NULL
-                         AND COALESCE(NULLIF(?7, ''), zhs_img_url) != '' THEN 1
+                        WHEN COALESCE(NULLIF(zhs_img_url, ''), NULLIF(?7, ''), zhs_img_url) IS NOT NULL
+                         AND COALESCE(NULLIF(zhs_img_url, ''), NULLIF(?7, ''), zhs_img_url) != '' THEN 1
                         WHEN ?12 = 0 THEN 0
                         ELSE zhs_available
                     END) IS NOT zhs_available
@@ -581,3 +581,4 @@ pub fn set_setting(db: &Database, key: &str, value_json: &str) -> Result<(), App
 pub use super::match_repo::{
     count_matches, get_cards_batch, get_match, upsert_match, MatchRecord, MatchRow,
 };
+

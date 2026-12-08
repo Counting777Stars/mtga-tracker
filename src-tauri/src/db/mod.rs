@@ -1,6 +1,9 @@
 pub mod match_repo;
 pub mod repo;
 
+#[cfg(test)]
+mod repo_tests;
+
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;

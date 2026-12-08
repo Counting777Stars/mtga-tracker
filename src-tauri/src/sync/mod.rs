@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use tracing::{info, warn};
+use tracing::{debug, info, warn};
 
 use crate::config::{find_bepinex_card_db, find_mtga_card_db, find_mtga_install_dir, AppPaths};
 use crate::db::repo::{is_unhydrated_row, StoredCardRow};
@@ -473,6 +473,9 @@ impl CardSyncService {
             match self.zh_provider.fetch_card_by_name(&row.name_en).await {
                 Ok(Some(m_card)) => {
                     let same = is_same_printing(row.arena_id, m_card.arena_id);
+                    // P2-1/P2-2 既有安全约束：异画的 mtgch 中文图绝不写进本印制（e2e 用例
+                    // `phase1_pipeline::test_e2e_pipeline_...` 明确断言 cross-set zhs URL 不得泄漏）。
+                    // IMG-2 的中文图兜底若要做，需 Neon 显式修订该不变量；本轮只放开 Scryfall 英文图兜底。
                     repo::upsert_card_enrichment_only(&self.db, row.arena_id, &m_card, same, same)?;
                     self.record_zh_cache(row.arena_id, ZH_ENRICH_OK_TTL);
                     if let Some(refreshed) = repo::get_card_by_arena_id(&self.db, row.arena_id)? {
@@ -493,27 +496,60 @@ impl CardSyncService {
         if is_blank(row.en_img_url.as_deref())
             || (row.is_dfc && is_blank(row.back_en_url.as_deref()))
         {
-            let scry_res = if self.fallback_provider.supports_arena_id_lookup() {
-                match self
-                    .fallback_provider
-                    .fetch_card_by_arena_id(row.arena_id)
-                    .await
-                {
-                    Ok(Some(c)) => Ok(Some(c)),
-                    Ok(None) => self.fallback_provider.fetch_card_by_name(&row.name_en).await,
-                    Err(err) => {
-                        warn!(provider = self.fallback_provider.provider_name(), error = %err.message, "Fallback arena_id lookup failed");
-                        self.fallback_provider.fetch_card_by_name(&row.name_en).await
+            // 第二元素标记结果是否来自 `/cards/arena/{id}` 精确查询：
+            // - arena 查询返回异 arena_id 属 provider 完整性问题（P2-1），绝不写图；
+            // - 按名兜底（arena 无映射）允许同名异画填空位（IMG-2）。
+            let scry_res: Result<Option<(ProviderCardData, bool)>, AppError> =
+                if self.fallback_provider.supports_arena_id_lookup() {
+                    match self
+                        .fallback_provider
+                        .fetch_card_by_arena_id(row.arena_id)
+                        .await
+                    {
+                        Ok(Some(c)) => Ok(Some((c, true))),
+                        Ok(None) => {
+                            // IMG-2：Arena 印制在 Scryfall 无映射时记 1 行 debug，便于后续追踪
+                            // 「为何只能按名兜底」。受上方 en_img 空位判断与 TTL 缓存约束，不会刷屏。
+                            debug!(
+                                arena_id = row.arena_id,
+                                card = %row.name_en,
+                                "scryfall arena lookup has no printing; falling back to name"
+                            );
+                            self.fallback_provider
+                                .fetch_card_by_name(&row.name_en)
+                                .await
+                                .map(|opt| opt.map(|card| (card, false)))
+                        }
+                        Err(err) => {
+                            warn!(provider = self.fallback_provider.provider_name(), error = %err.message, "Fallback arena_id lookup failed");
+                            self.fallback_provider
+                                .fetch_card_by_name(&row.name_en)
+                                .await
+                                .map(|opt| opt.map(|card| (card, false)))
+                        }
                     }
-                }
-            } else {
-                self.fallback_provider.fetch_card_by_name(&row.name_en).await
-            };
+                } else {
+                    self.fallback_provider
+                        .fetch_card_by_name(&row.name_en)
+                        .await
+                        .map(|opt| opt.map(|card| (card, false)))
+                };
 
             match scry_res {
-                Ok(Some(s_card)) => {
+                Ok(Some((s_card, from_arena))) => {
                     let same = is_same_printing(row.arena_id, s_card.arena_id);
-                    repo::upsert_card_enrichment_only(&self.db, row.arena_id, &s_card, same, false)?;
+                    let same_name = row
+                        .name_en
+                        .trim()
+                        .eq_ignore_ascii_case(s_card.name_en.trim());
+                    let allow_images = if from_arena { same } else { same || same_name };
+                    repo::upsert_card_enrichment_only(
+                        &self.db,
+                        row.arena_id,
+                        &s_card,
+                        allow_images,
+                        false,
+                    )?;
                     if let Some(refreshed) = repo::get_card_by_arena_id(&self.db, row.arena_id)? {
                         row = refreshed;
                     }
