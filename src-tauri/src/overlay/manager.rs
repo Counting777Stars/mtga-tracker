@@ -2,7 +2,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
-use tracing::{debug, warn};
+use tracing::warn;
 
 use crate::db::{repo, Database};
 use crate::error::AppError;
@@ -495,25 +495,46 @@ pub fn overlay_hwnd_as_isize(window: &WebviewWindow) -> isize {
 
 pub fn apply_click_through_to_window(
     window: &WebviewWindow,
-    platform: &dyn OverlayPlatform,
+    _platform: &dyn OverlayPlatform,
     ignore_cursor: bool,
 ) {
-    // D-R5：Windows 上只走平台单一路径（修改 GWL_EXSTYLE），不再与 Tauri 的
-    // `set_ignore_cursor_events` 双写——一次热区进出连续改写两次扩展样式会闪帧。
-    #[cfg(windows)]
-    {
-        let hwnd = overlay_hwnd_as_isize(window);
-        if hwnd != 0 {
-            if let Err(err) = platform.set_click_through(hwnd, ignore_cursor) {
-                debug!(error = %err.message, "platform.set_click_through skipped");
-            }
-        }
+    // 启动期入口（lib.rs setup）保留原签名，reason 固定为 `startup`。
+    apply_click_through_reason(window, ignore_cursor, "startup");
+}
+
+/// Batch 2C-2 Amendment A：运行期穿透只走 Tauri/tao 原生 `set_ignore_cursor_events`。
+/// 裸写 `GWL_EXSTYLE` 会绕过 tao 的 `WindowFlags` 缓存，之后的任何原生样式应用都可能把它覆盖掉；
+/// 原生路径会同步缓存并保留 `WS_EX_TRANSPARENT` 的单一写入者。
+///
+/// 原生调用从非事件循环线程发起时是 `PostMessage`，因此 EXSTYLE 自证日志不能在调用线程同步读取
+/// （会读到旧值）。这里把「补回 NOACTIVATE|LAYERED 不变量 + 读 EXSTYLE」排到同一事件循环线程，
+/// 两条消息同队列 FIFO，保证读到真正生效后的位。
+pub(crate) fn apply_click_through_reason(
+    window: &WebviewWindow,
+    ignore_cursor: bool,
+    reason: &'static str,
+) {
+    if let Err(err) = window.set_ignore_cursor_events(ignore_cursor) {
+        warn!(
+            error = %err,
+            ignore = ignore_cursor,
+            reason,
+            "set_ignore_cursor_events failed"
+        );
     }
-    #[cfg(not(windows))]
-    {
-        if let Err(err) = window.set_ignore_cursor_events(ignore_cursor) {
-            debug!(error = %err, "set_ignore_cursor_events skipped");
-        }
+    let overlay_hwnd = overlay_hwnd_as_isize(window);
+    if overlay_hwnd == 0 {
+        return;
+    }
+    let app = window.app_handle().clone();
+    if let Err(err) = app.run_on_main_thread(move || {
+        super::win32::after_click_through_apply(overlay_hwnd, ignore_cursor, reason);
+    }) {
+        warn!(
+            error = %err,
+            reason,
+            "click-through diagnostics scheduling failed"
+        );
     }
 }
 
@@ -585,9 +606,18 @@ pub fn show_and_align_overlay(
     }
 
     let overlay_hwnd = overlay_hwnd_as_isize(overlay);
-    // Phase 3d H0：透明置顶层用 SW_SHOWNA 显示，绝不在 show() 瞬间抢走 MTGA 的焦点。
-    if !platform.show_overlay_no_activate(overlay_hwnd) {
-        overlay.show().map_err(|e| AppError::io(e.to_string()))?;
+    // Batch 2C-2 Amendment A：show 主路径回到 Tauri 原生，把 tao 的 `WindowFlags::VISIBLE`
+    // 缓存拉回 true —— 否则随后的原生 `set_ignore_cursor_events` 会在 `apply_diff` 里命中
+    // `!new.contains(VISIBLE)` 分支并 `ShowWindow(SW_HIDE)`（约 30Hz 显隐闪烁）。
+    // `tauri.conf` 的 `"focus": false` 让 tao 内部走 `SW_SHOWNOACTIVATE`，不抢 MTGA 焦点。
+    if let Err(err) = overlay.show() {
+        warn!(
+            error = %err,
+            "overlay.show failed; falling back to platform SW_SHOWNA"
+        );
+        if !platform.show_overlay_no_activate(overlay_hwnd) {
+            return Err(AppError::io(err.to_string()));
+        }
     }
 
     // Batch 2C：对齐后打印父/子 HWND 物理尺寸，确认 WebView2 输入区跟随窗口放大。
@@ -651,7 +681,7 @@ pub fn show_and_align_overlay(
         .unwrap_or(false);
 
     let should_ignore = compute_effective_click_through(is_edit, in_hotzone);
-    apply_click_through_to_window(overlay, platform, should_ignore);
+    apply_click_through_reason(overlay, should_ignore, "show");
 
     if let Ok(mut guard) = controller.state.lock() {
         guard.auto_hidden_by_focus = false;
@@ -735,7 +765,8 @@ pub fn apply_edit_mode_and_notify(
                     .unwrap_or(false);
                 compute_effective_click_through(false, in_hotzone)
             };
-            apply_click_through_to_window(&overlay, platform, should_ignore);
+            let reason = if applied { "edit_on" } else { "edit_off" };
+            apply_click_through_reason(&overlay, should_ignore, reason);
             if let Ok(mut guard) = controller.state.lock() {
                 guard.last_ignore_cursor = Some(should_ignore);
             }

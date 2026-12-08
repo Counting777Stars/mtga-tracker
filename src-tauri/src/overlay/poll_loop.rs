@@ -16,10 +16,10 @@ use crate::models::{
 use crate::traits::OverlayPlatform;
 
 use super::manager::{
-    align_overlay_physical, apply_click_through_to_window,
-    compute_overlay_relative_cursor, decide_focus_visibility, game_rect_differs,
-    hide_overlay_and_reset, overlay_hwnd_as_isize, show_and_align_overlay,
-    snapshot_window_game_rect, FocusVisibilityAction, MtgaFocusState, OverlayController,
+    align_overlay_physical, apply_click_through_reason, compute_overlay_relative_cursor,
+    decide_focus_visibility, game_rect_differs, hide_overlay_and_reset, overlay_hwnd_as_isize,
+    show_and_align_overlay, snapshot_window_game_rect, FocusVisibilityAction, MtgaFocusState,
+    OverlayController,
 };
 
 /// 连续 8 个 33ms tick（≈250ms）失焦才自动隐藏，避免焦点乒乓导致闪烁（Phase 3d H0）。
@@ -349,12 +349,22 @@ pub fn spawn_overlay_polling_loop(
                     .unwrap_or(false);
 
                 if ignore_changed {
+                    // Batch 2C-2：reason 标签用于把「谁触发了穿透切换」和 EXSTYLE 自证日志对上：
+                    // 编辑态 / 进入热区（互斥）/ 离开热区恢复穿透。
+                    let reason = if is_edit_mode {
+                        "edit_mode"
+                    } else if should_ignore {
+                        "exit"
+                    } else {
+                        "hotzone"
+                    };
                     debug!(
                         should_ignore,
                         foreground = platform.foreground_window(),
+                        reason,
                         "overlay click-through transition"
                     );
-                    apply_click_through_to_window(&overlay, platform.as_ref(), should_ignore);
+                    apply_click_through_reason(&overlay, should_ignore, reason);
                 }
 
                 // F3：MTGA 不在前台（且非编辑态）时禁止向上层推送 hover 光标，

@@ -1,4 +1,4 @@
-use tracing::info;
+use tracing::{info, warn};
 
 use crate::error::AppError;
 use crate::models::{GameWindowMetrics, LogicalRect, PhysicalRect};
@@ -370,6 +370,97 @@ impl OverlayPlatform for StubOverlayPlatform {
     fn get_cursor_logical(&self, _reference_hwnd: isize) -> Option<(f64, f64)> {
         None
     }
+}
+
+/// Batch 2C-2 Amendment A：原生 `set_ignore_cursor_events` 走 tao `WindowFlags::apply_diff`
+/// 时会按 tao 缓存整体重算 `GWL_EXSTYLE`，抹掉 raw 写入的 `WS_EX_NOACTIVATE`（`ignore=false`
+/// 时还会去掉 `WS_EX_LAYERED`）。本函数在**主事件循环线程**紧接原生调用执行：
+/// 1) 缺失时补回这两个不变量（已存在则短路；绝不碰 `WS_EX_TRANSPARENT`、不发 `SWP_FRAMECHANGED`），
+///    从而保持 `WS_EX_TRANSPARENT` 仍由 Tauri 原生独占写入；
+/// 2) 只读父 HWND + 前 4 个子 HWND 的 `GWL_EXSTYLE`，打 1 行日志（实际位与 `requested_ignore`
+///    不一致时打 `warn!`，用于实机自证原生写入是否真正生效）。
+#[cfg(windows)]
+pub fn after_click_through_apply(
+    overlay_hwnd: isize,
+    requested_ignore: bool,
+    reason: &'static str,
+) {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindow, GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, GW_CHILD, GW_HWNDNEXT,
+        WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TRANSPARENT,
+    };
+
+    if overlay_hwnd == 0 {
+        return;
+    }
+    let hwnd = HWND(overlay_hwnd as *mut core::ffi::c_void);
+    let transparent_bit = WS_EX_TRANSPARENT.0 as isize;
+    let no_activate_bit = WS_EX_NOACTIVATE.0 as isize;
+    let layered_bit = WS_EX_LAYERED.0 as isize;
+
+    unsafe {
+        let style = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
+        let invariants = no_activate_bit | layered_bit;
+        if style & invariants != invariants {
+            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, style | invariants);
+        }
+    }
+
+    // 以 SetWindowLongPtrW 之后的实际值为准（不信任本地变量，失败时也能暴露真实状态）。
+    let parent_style = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) };
+    let transparent = parent_style & transparent_bit != 0;
+    let layered = parent_style & layered_bit != 0;
+    let no_activate = parent_style & no_activate_bit != 0;
+
+    let mut children: u32 = 0;
+    let mut child_transparent_mask: u32 = 0;
+    let mut child = unsafe { GetWindow(hwnd, GW_CHILD) }.ok();
+    while let Some(window) = child {
+        if window.0.is_null() || children >= 4 {
+            break;
+        }
+        let child_style = unsafe { GetWindowLongPtrW(window, GWL_EXSTYLE) };
+        if child_style & transparent_bit != 0 {
+            child_transparent_mask |= 1 << children;
+        }
+        children += 1;
+        child = unsafe { GetWindow(window, GW_HWNDNEXT) }.ok();
+    }
+
+    if transparent == requested_ignore {
+        info!(
+            overlay_hwnd,
+            reason,
+            requested_ignore,
+            transparent,
+            layered,
+            no_activate,
+            children,
+            child_transparent_mask = format!("0x{child_transparent_mask:x}"),
+            "overlay click-through state"
+        );
+    } else {
+        warn!(
+            overlay_hwnd,
+            reason,
+            requested_ignore,
+            transparent,
+            layered,
+            no_activate,
+            children,
+            child_transparent_mask = format!("0x{child_transparent_mask:x}"),
+            "overlay click-through state mismatch"
+        );
+    }
+}
+
+#[cfg(not(windows))]
+pub fn after_click_through_apply(
+    _overlay_hwnd: isize,
+    _requested_ignore: bool,
+    _reason: &'static str,
+) {
 }
 
 pub fn create_overlay_platform() -> Box<dyn OverlayPlatform> {
