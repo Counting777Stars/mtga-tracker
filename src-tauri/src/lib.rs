@@ -37,7 +37,7 @@ use crate::db::Database;
 use crate::logging::init_logging;
 use crate::overlay::manager::{
     apply_click_through_to_window, apply_edit_mode_and_notify, load_overlay_layout,
-    show_and_align_overlay, OverlayController,
+    hide_overlay_and_reset, show_and_align_overlay, OverlayController,
 };
 use crate::overlay::poll_loop::spawn_overlay_polling_loop;
 use crate::overlay::win32::create_overlay_platform;
@@ -374,7 +374,8 @@ fn toggle_overlay_visibility(app: &tauri::AppHandle, controller: &Arc<OverlayCon
     if let Some(window) = app.get_webview_window("overlay") {
         if window.is_visible().unwrap_or(false) {
             controller.set_user_manually_hidden(true);
-            let _ = window.hide();
+            // 统一走 reset 路径：清 auto_hidden / 编辑态 / 穿透状态，并广播 visible=false。
+            let _ = hide_overlay_and_reset(app, &window, controller, false);
         } else {
             controller.set_user_manually_hidden(false);
             let _ = show_and_align_overlay(

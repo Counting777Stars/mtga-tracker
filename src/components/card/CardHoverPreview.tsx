@@ -11,6 +11,7 @@ import { ManaCost } from "./ManaCost";
 function CardPreviewFace({
   card,
   localPath,
+  fallbackArtPath,
   faceTitle,
   enSubtitle,
   oracleText,
@@ -19,6 +20,7 @@ function CardPreviewFace({
 }: {
   card: CardMeta;
   localPath: string | null;
+  fallbackArtPath?: string | null;
   faceTitle: string;
   enSubtitle?: string | null;
   oracleText: string;
@@ -32,6 +34,7 @@ function CardPreviewFace({
 
   const imgFailed = failedPath !== null && failedPath === localPath;
   const src = !imgFailed ? toAssetUrl(localPath) : null;
+  const artSrc = !imgFailed ? toAssetUrl(fallbackArtPath ?? null) : null;
   const stripe = resolveIdentityStripeColor(card);
 
   return (
@@ -39,11 +42,11 @@ function CardPreviewFace({
       style={{ width: `${widthPx}px` }}
       className="overflow-hidden rounded-[10px] border border-white/15 bg-card-bar shadow-2xl"
     >
-      {src ? (
+      {src || artSrc ? (
         <img
-          src={src}
+          src={(src ?? artSrc)!}
           alt={faceTitle}
-          onError={() => setFailedPath(localPath)}
+          onError={() => setFailedPath(localPath ?? fallbackArtPath ?? null)}
           className="aspect-[5/7] w-full object-cover"
         />
       ) : (
@@ -186,6 +189,7 @@ export function CardHoverPreview() {
         <CardPreviewFace
           card={card}
           localPath={card.localFrontImgPath}
+          fallbackArtPath={card.localArtCropPath}
           faceTitle={frontTitle}
           enSubtitle={isCardZh ? card.nameEn.split(" // ")[0] : null}
           oracleText={frontText}
@@ -196,6 +200,7 @@ export function CardHoverPreview() {
           <CardPreviewFace
             card={card}
             localPath={card.localBackImgPath}
+            fallbackArtPath={null}
             faceTitle={backTitle}
             enSubtitle={isCardZh ? card.nameEn.split(" // ")[1] ?? null : null}
             oracleText={backText}

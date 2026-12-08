@@ -9,6 +9,15 @@ export type DeckCategory =
   | "other"
   | "land";
 
+export const DECK_FILTER_OPTIONS: { key: DeckCategory; labelKey: string }[] = [
+  { key: "all", labelKey: "overlay.deckFilterAll" },
+  { key: "creature", labelKey: "overlay.deckFilterCreature" },
+  { key: "sorcery", labelKey: "overlay.deckFilterSorcery" },
+  { key: "instant", labelKey: "overlay.deckFilterInstant" },
+  { key: "other", labelKey: "overlay.deckFilterOther" },
+  { key: "land", labelKey: "overlay.deckFilterLand" },
+];
+
 const COLOR_ORDER: Record<string, number> = { W: 0, U: 1, B: 2, R: 3, G: 4 };
 
 function hasType(card: CardMeta, type: string): boolean {

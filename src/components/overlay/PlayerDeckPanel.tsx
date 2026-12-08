@@ -1,21 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CardBar } from "@/components/card/CardBar";
-import { deckCategory, sortDeckEntries, type DeckCategory } from "@/lib/deckSort";
+import {
+  DECK_FILTER_OPTIONS,
+  deckCategory,
+  sortDeckEntries,
+  type DeckCategory,
+} from "@/lib/deckSort";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 import { Hotzone } from "./Hotzone";
-
-const FILTERS: { key: DeckCategory; labelKey: string }[] = [
-  { key: "all", labelKey: "overlay.deckFilterAll" },
-  { key: "creature", labelKey: "overlay.deckFilterCreature" },
-  { key: "sorcery", labelKey: "overlay.deckFilterSorcery" },
-  { key: "instant", labelKey: "overlay.deckFilterInstant" },
-  { key: "other", labelKey: "overlay.deckFilterOther" },
-  { key: "land", labelKey: "overlay.deckFilterLand" },
-];
 
 export function PlayerDeckPanel() {
   const { t } = useTranslation();
@@ -125,7 +121,7 @@ export function PlayerDeckPanel() {
             id="deck-type-filter"
             className="flex flex-wrap items-center gap-0.5 rounded px-0.5 py-0.5 text-[10px]"
           >
-            {FILTERS.map((option) => (
+            {DECK_FILTER_OPTIONS.map((option) => (
               <button
                 key={option.key}
                 type="button"

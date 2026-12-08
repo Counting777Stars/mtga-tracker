@@ -589,6 +589,9 @@ pub fn show_and_align_overlay(
     if !platform.show_overlay_no_activate(overlay_hwnd) {
         overlay.show().map_err(|e| AppError::io(e.to_string()))?;
     }
+    // 所有显示路径（Dashboard/托盘/编辑态/MTGA 自动现身）统一广播可见性，
+    // 避免 Dashboard 的开关状态与实际窗口脱节后"隐藏"变成再次显示。
+    let _ = app.emit("overlay:visibility_changed", VisibilityEvent { visible: true });
 
     let is_edit = controller.is_edit_mode();
     let zones = controller.get_hotzones();
