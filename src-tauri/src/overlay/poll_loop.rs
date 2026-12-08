@@ -8,9 +8,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter, Manager};
-use tracing::{debug, warn};
+use tracing::{debug, info, warn};
 
-use crate::models::{CursorPosEvent, GameRectEvent, InteractiveHotzone, LogicalRect};
+use crate::models::{
+    CursorPosEvent, GameRectEvent, GameWindowMetrics, InteractiveHotzone, LogicalRect,
+};
 use crate::traits::OverlayPlatform;
 
 use super::manager::{
@@ -54,6 +56,23 @@ pub(crate) fn compute_loop_click_through(
     true
 }
 
+/// Batch 2A：MTGA 前台状态分类（纯函数，便于单测）。
+///
+/// `overlay` 自身持有前台焦点时只允许把「未最小化的 MTGA」视为 focused；
+/// `Minimized` / `NotFound` 绝对优先，不能被 `overlay_is_foreground` 覆盖，
+/// 否则离开/最小化 MTGA 后自动隐藏会永久失效。
+pub(crate) fn classify_mtga_focus(
+    mtga: Option<&GameWindowMetrics>,
+    overlay_is_foreground: bool,
+) -> MtgaFocusState {
+    match mtga {
+        None => MtgaFocusState::NotFound,
+        Some(m) if m.minimized => MtgaFocusState::Minimized,
+        Some(m) if m.focused || overlay_is_foreground => MtgaFocusState::VisibleFocused,
+        Some(_) => MtgaFocusState::VisibleUnfocused,
+    }
+}
+
 fn in_hotzone_with_margin(
     x: f64,
     y: f64,
@@ -79,6 +98,7 @@ pub fn spawn_overlay_polling_loop(
         let mut ticker = tokio::time::interval(Duration::from_millis(33));
         let mut unfocused_ticks: u8 = 0;
         let mut hotzone_exit_ticks: u8 = 0;
+        let mut last_focus_log: Option<(MtgaFocusState, bool, bool, bool)> = None;
         while !shutdown.load(Ordering::Acquire) {
             ticker.tick().await;
             let Some(overlay) = app.get_webview_window("overlay") else {
@@ -90,16 +110,7 @@ pub fn spawn_overlay_polling_loop(
             // Phase 3d H0：overlay / 热区自己持有前台焦点时，不能当成"MTGA 失焦"。
             let overlay_is_foreground =
                 overlay_hwnd != 0 && platform.foreground_window() == overlay_hwnd;
-            let mtga_state = if overlay_is_foreground {
-                MtgaFocusState::VisibleFocused
-            } else {
-                match &mtga_opt {
-                    Some(m) if m.minimized => MtgaFocusState::Minimized,
-                    Some(m) if m.focused => MtgaFocusState::VisibleFocused,
-                    Some(_) => MtgaFocusState::VisibleUnfocused,
-                    None => MtgaFocusState::NotFound,
-                }
-            };
+            let mtga_state = classify_mtga_focus(mtga_opt.as_ref(), overlay_is_foreground);
 
             let is_vis = overlay.is_visible().unwrap_or(false);
             let (follow_focus, is_edit_mode, was_auto_hidden, saw_mtga) = {
@@ -150,6 +161,27 @@ pub fn spawn_overlay_polling_loop(
                 }
             } else {
                 unfocused_ticks = 0;
+            }
+
+            // Batch 2A：仅在焦点相关四元组变化时输出 1 行 info，禁止每 tick 刷屏。
+            let focus_tuple = (mtga_state, is_edit_mode, follow_focus, is_vis);
+            if last_focus_log != Some(focus_tuple) {
+                last_focus_log = Some(focus_tuple);
+                info!(
+                    action = match action {
+                        FocusVisibilityAction::HideAndMarkAutoHidden => "hide",
+                        FocusVisibilityAction::Show => "show",
+                        FocusVisibilityAction::NoChange => "none",
+                    },
+                    fg_hwnd = platform.foreground_window(),
+                    overlay_hwnd,
+                    mtga_focused = mtga_opt.as_ref().map(|m| m.focused).unwrap_or(false),
+                    mtga_present = mtga_opt.is_some(),
+                    edit = is_edit_mode,
+                    follow = follow_focus,
+                    visible = is_vis,
+                    "overlay focus state changed"
+                );
             }
 
             match action {
@@ -371,5 +403,60 @@ mod click_through_tests {
             true,
             HOTZONE_EXIT_DEBOUNCE_TICKS,
         ));
+    }
+}
+
+#[cfg(test)]
+mod focus_classify_tests {
+    use super::{classify_mtga_focus, MtgaFocusState};
+    use crate::models::{GameWindowMetrics, LogicalRect, PhysicalRect};
+
+    fn metrics(focused: bool, minimized: bool) -> GameWindowMetrics {
+        GameWindowMetrics {
+            rect: LogicalRect { x: 0.0, y: 0.0, width: 1920.0, height: 1080.0 },
+            physical_rect: PhysicalRect { x: 0, y: 0, width: 3840, height: 2160 },
+            safe_viewport: LogicalRect { x: 0.0, y: 0.0, width: 1920.0, height: 1080.0 },
+            scale_factor: 1.75,
+            focused,
+            minimized,
+        }
+    }
+
+    #[test]
+    fn missing_mtga_is_not_found_even_when_overlay_is_foreground() {
+        assert_eq!(classify_mtga_focus(None, true), MtgaFocusState::NotFound);
+        assert_eq!(classify_mtga_focus(None, false), MtgaFocusState::NotFound);
+    }
+
+    #[test]
+    fn minimized_mtga_beats_overlay_foreground() {
+        let minimized = metrics(false, true);
+        assert_eq!(
+            classify_mtga_focus(Some(&minimized), true),
+            MtgaFocusState::Minimized
+        );
+    }
+
+    #[test]
+    fn overlay_foreground_keeps_unminimized_mtga_focused() {
+        let unfocused = metrics(false, false);
+        assert_eq!(
+            classify_mtga_focus(Some(&unfocused), true),
+            MtgaFocusState::VisibleFocused
+        );
+    }
+
+    #[test]
+    fn focused_and_unfocused_states() {
+        let focused = metrics(true, false);
+        assert_eq!(
+            classify_mtga_focus(Some(&focused), false),
+            MtgaFocusState::VisibleFocused
+        );
+        let unfocused = metrics(false, false);
+        assert_eq!(
+            classify_mtga_focus(Some(&unfocused), false),
+            MtgaFocusState::VisibleUnfocused
+        );
     }
 }
