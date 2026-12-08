@@ -69,6 +69,11 @@ python tools\arch_guard.py .
 - `arch_guard` 是架构与文件管理的程序化审查（`tools/arch_rules.json` 声明式规则 + `tools/rules/*.py` 插件，契约见 `tools/rules/README.md`）。**每个 Phase 提交前必须跑通**：除已登记在 `baseline` / `baseline_caps` 里的既有欠账外，不允许出现 FAIL；**严禁新增违规，也严禁突破既有行数封顶**（封顶只降不增）。
 - 一条命令跑全量：`pnpm run check:all`（typecheck + `check_layout` + `arch_guard`）。
 
+## 审查协作（与 Neon）
+
+- 与架构方 Neon 是**双向独立审查**：Neon 的裁决/脚本是审查意见，Lead 需独立验证后决定采纳/修正/反对并留痕；Lead 的提交由 Neon 独立代码审查后阶段才放行，不单向执行。
+- 交换协议见 `reviews/phase3/exchange/README.md`；每份交换文件附用户原始 prompt。
+
 ## 已知欠账
 
 与 `layout.json` 的 `debt` 保持同步。

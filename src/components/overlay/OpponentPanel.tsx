@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { ShieldAlert } from "lucide-react";
 import { CardBar } from "@/components/card/CardBar";
@@ -5,6 +6,7 @@ import { useMatchStore } from "@/stores/matchStore";
 import type { ManaColor } from "@/types/tracker";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 import { ZoneSection } from "./ZoneSection";
+import { requestHotzoneResync } from "@/stores/hotzoneStore";
 
 const MANA_COLORS: { color: ManaColor; bg: string }[] = [
   { color: "W", bg: "bg-mana-W text-black" },
@@ -23,6 +25,18 @@ export function OpponentPanel() {
     (slot) => slot.revealedCard !== undefined
   );
   const openMana = match.opponentOpenMana;
+
+  useEffect(() => {
+    // D-R4 扩展：对手情报内容（明牌/威胁/已出牌/坟场放逐）变化会改变面板高度，
+    // 把下方坟场/放逐热区整体推移；ResizeObserver 捕获不到，主动重同步一次。
+    requestHotzoneResync();
+  }, [
+    match.opponentHandSlots.length,
+    match.opponentThreats.length,
+    match.opponentPlayed.length,
+    match.opponentGraveyard.length,
+    match.opponentExile.length,
+  ]);
 
   return (
     <DraggableOverlayPanel
