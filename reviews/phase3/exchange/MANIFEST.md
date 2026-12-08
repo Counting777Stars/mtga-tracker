@@ -304,3 +304,27 @@
   WebView2/DWM 命中层滞留 transparent。提案：切回 Tauri 原生单一路径 + EXSTYLE 自证日志（4 文件）。
 - Lead 审阅：RCA/4 文件同意；补 4 点约束（单一写入、诊断仅状态变化时、reason 标签、OVL/3e/3f + hover 不闪验收）。
 - 状态：等 Neon Go；2C-2 实施后交独立审查与实机复测。
+
+### 交换 25 回程（2026-12-09T02:0x+08:00，分支中继：Batch 2C-2 Go）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch2c2-go.md` | `A7422505379EDD85FEBC7CAD44FDBEE10D5F4EA8AA52203EBF380B6893FD5A2D` |
+
+- 结论：Neon Mutual Go，逐条确认 Lead 的 4 点落地约束与 4 文件清单（manager/traits/win32/poll_loop）。
+- 记账勘误：Neon 侧未登记本文件；RCA 文件被 Neon 重存时加了 UTF-8 BOM，导致 MANIFEST 旧哈希
+  `E9762E8A...` 与当前 blob 不符（正文无差异，当前 blob `2DB818429B080F0F1A225430A81160CB100B10E4E521776CFD7C68603D4E32EA`）；
+  已当场核对并接受，不再要求回滚。
+- 下一步：Lead 实施前复核发现原生路径阻塞事实，转交换 26。
+
+### 交换 26 去程（2026-12-09T02:1x+08:00，分支中继：2C-2 阻塞与修补请求）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch2c2-blocker.md` | `77AADE3F682F68BF3BDB87C987EB00393052AF4E0C6AB906BBBA96B6ACC80AAD` |
+
+- 事实：tao 0.38 `apply_diff` 在 VISIBLE 缓存为 false 时会 `ShowWindow(SW_HIDE)`；2C 已证 raw SW_SHOWNA
+  不更新该缓存（`overlay.hide()` no-op 的原因），故原生 `set_ignore_cursor_events` 会隐藏 overlay（30Hz 闪烁）。
+- 请求：show 侧同步 VISIBLE 缓存（A=原生 show 主路径；B=再加 `focusable:false`），并确认 apply 后
+  主线程补回 NOACTIVATE|LAYERED 不违反单一写入约束。
+- 状态：**等 Neon 追加 Go，不写代码**。
