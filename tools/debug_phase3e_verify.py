@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Phase 3e automated self-debug & regression verification script for Lead.
+"""Phase 3e automated self-debug & regression verification script for DSH.
 
 Drop into: tools/debug_phase3e_verify.py
 Usage:     python tools/debug_phase3e_verify.py .
 
 Zero external dependencies (Python 3.10+ stdlib only).
-Checks R1-R5 code invariants and runs tools/arch_guard.py so Lead gets an
-instant red->green feedback loop before manual MTGA playtesting.
+Checks R1-R5 code invariants (comment-safe) and runs tools/arch_guard.py.
 """
 
 from __future__ import annotations
@@ -32,6 +31,14 @@ def _read(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="ignore")
 
 
+def _strip_css_comments(text: str) -> str:
+    return re.sub(r"/\*.*?\*/", "", text, flags=re.DOTALL)
+
+
+def _strip_rust_line_comments(text: str) -> str:
+    return "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("//"))
+
+
 def _extract_rust_fn(text: str, fn_name: str) -> str:
     m = re.search(rf"^\s*(?:pub(?:\([^)]*\))?\s+)?fn\s+{re.escape(fn_name)}\b", text, re.MULTILINE)
     if not m:
@@ -52,7 +59,7 @@ def _extract_rust_fn(text: str, fn_name: str) -> str:
 
 def check_r1_draw_feedback(root: Path) -> CheckResult:
     card_bar = _read(root / "src" / "components" / "card" / "CardBar.tsx")
-    globals_css = _read(root / "src" / "styles" / "globals.css")
+    globals_css = _strip_css_comments(_read(root / "src" / "styles" / "globals.css"))
     has_state_timer = "setTimeout" in card_bar and ("useState" in card_bar or "useEffect" in card_bar)
     blanket_reduced_motion = bool(
         re.search(
@@ -73,7 +80,7 @@ def check_r1_draw_feedback(root: Path) -> CheckResult:
 
 def check_r2_no_hide_on_exit_edit(root: Path) -> CheckResult:
     manager = _read(root / "src-tauri" / "src" / "overlay" / "manager.rs")
-    body = _extract_rust_fn(manager, "apply_edit_mode_and_notify")
+    body = _strip_rust_line_comments(_extract_rust_fn(manager, "apply_edit_mode_and_notify"))
     if not body:
         return CheckResult("R2", "退出编辑态不自动隐藏 overlay", False, "未找到 apply_edit_mode_and_notify")
     has_hide = bool(re.search(r"\b(?:hide_overlay_and_reset|overlay\.hide)\s*\(", body))
@@ -124,7 +131,7 @@ def check_r4_hotzone_component(root: Path) -> CheckResult:
 def check_r5_no_flicker_click_through(root: Path) -> CheckResult:
     win32 = _read(root / "src-tauri" / "src" / "overlay" / "win32.rs")
     poll_loop = _read(root / "src-tauri" / "src" / "overlay" / "poll_loop.rs")
-    set_ct_body = _extract_rust_fn(win32, "set_click_through")
+    set_ct_body = _strip_rust_line_comments(_extract_rust_fn(win32, "set_click_through"))
 
     reasons = []
     if not set_ct_body:

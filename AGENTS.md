@@ -41,6 +41,8 @@ cd src-tauri
 $env:PATH = "$env:USERPROFILE\.cargo\bin;$env:PATH"
 cargo check
 cargo test -- --nocapture
+cd ..
+python tools\debug_phase3e_verify.py .
 ```
 
 ## 路由地图

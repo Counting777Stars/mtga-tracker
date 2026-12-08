@@ -86,7 +86,24 @@ pnpm run check:all                        -> 0 FAIL（typecheck + test:unit + ch
 | 面板拖拽（编辑态） | ☐ | Alt+L 进入/退出均不隐藏 |
 | 编辑态热区透视层 | ☐ | 青色框 + id 与按钮重合 |
 
-## 6. 对 Neon 脚本的两点反馈（建议下一轮加固）
+## 6. 对 Neon 脚本的两点反馈（Neon 已在 v2 采纳）
+
+> **2026-12-08 更新**：Neon 已交付 v2 脚本（`tools/debug_phase3e_verify.py`，SHA-256 `861170B3…73E3`），
+> 在 R1 前剥离 CSS 块注释、R2/R5 前过滤 Rust 行注释；Lead 已独立验证两个剥离函数并重跑 **6/6**。
+> 残余非阻断项：R5 滞回仍是关键字启发式、R1 CardBar 检查未剥离 TS 注释、OVL-001 为文件级启发式，
+> 由 `test:unit` + 实机 9 项矩阵兜底。
+
+### 原始反馈（已解决）
+
+
 
 1. **R5 检查会被注释误伤**：`_extract_rust_fn` 不跳过注释，函数体内中文注释含 `SWP_FRAMECHANGED` 字样即判红；建议跳过 `//` 行（OVL-002 插件已做该处理）。
 2. **R1 检查会被 CSS 注释误伤**：正则 `[^{]*\*[^{]*\{` 中的 `\*` 会匹配 CSS 注释起始 `/*`，导致选择性降级块仍被判红；建议先剥离 `/* ... */` 再匹配。
+
+## 7. Neon 审查结果（2026-12-08，baseline `480a92a`）
+
+- **结论：Go（0 × P1 / 0 × P2 / 0 × P3）**，准予进入实机 9 项矩阵复测；复测全绿后推进 3d-3。
+- 审查单：`reviews/phase3/exchange/inbox/2026-12-08-neon-phase3e-code-review.md`（SHA-256 `904CF75D…ADFBE`）。
+- 脚本 v2 已安装并独立验证：注释剥离函数用注释内出现 `SWP_FRAMECHANGED` / `animation-duration` 的反例测试通过，当前树 **6/6 PASSED**。
+- 残余非阻断项（记录备查）：R5 滞回判定仍是关键字启发式（注释/无关常量也可满足）；R1 的 CardBar 检查未剥离 TS 注释；OVL-001 插件为文件级启发式（出现过 `<Hotzone` 即放行）。由 `test:unit` + 实机 9 项矩阵兜底。
+- 审查 baseline 不含之后的 `37760ee`（对手面板热区重同步 + 协作协议文档）；下一轮审查以最新 HEAD 为准。

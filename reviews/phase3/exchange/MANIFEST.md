@@ -98,3 +98,15 @@
 - 额外裁决（比脚本更细，已全部补齐）：D-R4 兄弟热区位移重同步（ResizeObserver 捕获不到）、
   D-R5 根因直修（apply_click_through 单一路径、去 SWP_FRAMECHANGED、4px 滞回 + 150ms 退出防抖）、
   D-R1 数量 −N/+N 标记与连抽重播、D-R6 开发者热区透视层 + 前端单测 + 固定验收矩阵。
+
+### 交换 8 回程（2026-12-08T21:5x+08:00，网页中继：Phase 3e 代码审查 + 脚本 v2）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-phase3e-code-review.md` | `904CF75D2066E6ED84B1FFCAA5D1BDDA35BB379DC1CA14F9DB04DC254E2ADFBE` |
+| neon → lead（安装于） | `tools/debug_phase3e_verify.py`（v2，注释安全版） | `861170B37DCB3AE9ACC773213D6B3A23FD0E95C57AE39CB1632225CF90DE73E3` |
+
+- 审查结论：**Go（0 × P1 / 0 × P2 / 0 × P3）**，baseline `480a92a`；准予进入实机 9 项矩阵复测。
+- 脚本 v2 采纳了两条 Lead 反馈（R1 先剥离 CSS 块注释、R2/R5 先过滤 Rust 行注释）；Lead 已独立验证剥离函数并重跑 6/6。
+- 残余非阻断项：R5 滞回判定仍是关键字启发式（注释/无关常量也可能满足），R1 的 CardBar 检查未剥离 TS 注释，OVL-001 插件为文件级启发式；后续由单测 + 实机矩阵兜底。
+- 注意：审查 baseline `480a92a` 未包含之后的 `37760ee`（对手面板热区重同步 + 协作协议文档），下一轮审查请用最新 HEAD。
