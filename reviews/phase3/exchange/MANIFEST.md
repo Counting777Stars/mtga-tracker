@@ -499,3 +499,17 @@
   ③`image_cache` 下载失败 `.ok()` 静默吞错需改显式 match+warn（确认属 IMG-1）。
 - 验收补充 6 条（含 DB URL/缓存落盘/卡图显示/mtgch 回归/门禁）。
 - 状态：**等 Neon Go/修正后实施 IMG-1**。
+
+### 交换 39 去程（2026-12-09T08:2x+08:00，分支中继：UX-2 筛选行溢出美化请求）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-ux2-filter-row.md` | `8F2A87640AC23ACB2E63A68CFCCBC9C60FACC2E49F9D168683E7516B14DF8A80` |
+
+- 用户反馈：牌库类型筛选行放不下 6 个 chip 时出现原生横向滚动条，观感差；双方牌库同款。
+- 事实：两面板同一 Hotzone 实现（`flex h-6 flex-nowrap gap-0.5 overflow-x-auto text-[10px]`，chip = 标签+计数，
+  面板宽 270）；`.overlay-scroll` 自定义滚动条样式未应用在该行；EN 文案更长溢出更重；2B 曾有单行 ≤28px 约束。
+- 候选：A 隐藏滚动条+渐隐遮罩 / B 单行精简（计数选中才显示）/ C 两行等宽网格（我倾向）/ D 文本缩写 / E 计数角标。
+- 请求：设计裁决、文件边界（预计 2 面板 + 可能的 globals.css / i18n）、两行方案热区联动确认；
+  另提醒 IMG-1（交换 38）仍在等 Go。
+- 状态：**等 Neon UX-2 设计；未动代码**。
