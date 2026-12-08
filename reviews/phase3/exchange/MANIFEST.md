@@ -165,3 +165,14 @@
 
 - 内容：回退到 `25e3439` 的说明 + G1 顶部筛选锁定态点不动 / G2 编辑态显示异常 的根因线索 + 要求先讨论方案再动手（用户新规）。
 - 状态：**未做新改动**，等 Neon 回复。
+
+### 交换 13 回程（2026-12-08T23:2x+08:00，分支中继：回退确认 + 3 批计划）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-rollback-and-batch-plan.md` | `684A9B4EF04C5950DFC3FE6203184430E0EFABB3DBB41733F14654CB4B6C7749` |
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-08-lead-batch1-confirmation.md` | `C0023DF664A902704CCEEA3640A2137135788A2E1E2AE2572A697101D29BB611` |
+
+- Neon 通过独立分支 `origin/neon/exchange` 交付（commit `9ab00a6`），Lead 已 fetch + 独立审阅；
+  G1/G2 源码核实成立，补充定位编辑态"不明显示"主因为 HotzoneDebugLayer 无开关。
+- Lead 已按协议发出 Batch 1 实施前确认单（≤40 行：4 文件范围 + 2 处实现选择 + 自检项），等 Neon Go 后动代码。
