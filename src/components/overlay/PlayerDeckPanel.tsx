@@ -117,24 +117,28 @@ export function PlayerDeckPanel() {
             <span>{t("overlay.spellRatio", { pct: spellPct })}</span>
           </div>
 
-          {/* Batch 2B：单行类型分类栏（锁定态可直接点，不换行、高度 ≤28px） */}
+          {/* UX-2：3×2 等宽网格分类栏（无横向滚动条，高度约 46–50px，锁定态可直接点） */}
           <Hotzone
             id="deck-type-filter"
-            className="flex h-6 flex-nowrap items-center gap-0.5 overflow-x-auto rounded px-0.5 text-[10px]"
+            className="grid grid-cols-3 gap-1 rounded-lg border border-white/5 bg-black/30 p-1 text-[10px]"
           >
             {DECK_FILTER_OPTIONS.map((option) => (
               <button
                 key={option.key}
                 type="button"
                 onClick={() => setCategory(option.key)}
-                className={`shrink-0 rounded px-1 py-0.5 transition-colors ${
+                className={`flex items-center justify-between gap-1 rounded px-1.5 py-0.5 leading-tight transition-colors ${
                   category === option.key
-                    ? "bg-accent-trick/20 text-accent-trick"
-                    : "text-text-secondary hover:text-text-primary"
+                    ? "bg-accent-trick/20 font-medium text-accent-trick ring-1 ring-inset ring-accent-trick/35"
+                    : "text-text-secondary hover:bg-white/5 hover:text-text-primary"
                 }`}
               >
-                {t(option.labelKey)}
-                <span className="ml-0.5 opacity-60">
+                <span className="truncate">{t(option.labelKey)}</span>
+                <span
+                  className={`text-[9px] tabular-nums ${
+                    category === option.key ? "opacity-95" : "opacity-75"
+                  }`}
+                >
                   {categoryCounts[option.key]}
                 </span>
               </button>
