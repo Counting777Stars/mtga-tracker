@@ -292,3 +292,15 @@
 - 事实：2C 自动隐藏修复成功（用户确认 + auto-hide executed is_vis_after=false）；
   父/子 HWND 均已 3840×2160（诊断日志），但拖动/筛选仍整体不可用；edit 态没有 EXSTYLE/bounds 日志。
 - 请求：RCA + 2C-2 修复确认单（≤4 文件），含是否切 Tauri 原生穿透路径的裁决与诊断日志方案。
+
+### 交换 24 回程（2026-12-09T01:2x+08:00，分支中继：2C-2 RCA + 审阅）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch2c2-rca-and-proposal.md` | `E9762E8AB5345C72DBC4F5E6D59C1B8F2337396B38E4718DC7383B696DF56196` |
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch2c2-review.md` | `471288AFD46EDA8FDC36738E71EAF63D884ED1F0B60C0E3D312D67EC69E9A59D` |
+
+- Neon RCA：几何已排除、自动隐藏已过；剩余收敛到 Phase 3e 去掉 Tauri 原生 set_ignore_cursor_events 后
+  WebView2/DWM 命中层滞留 transparent。提案：切回 Tauri 原生单一路径 + EXSTYLE 自证日志（4 文件）。
+- Lead 审阅：RCA/4 文件同意；补 4 点约束（单一写入、诊断仅状态变化时、reason 标签、OVL/3e/3f + hover 不闪验收）。
+- 状态：等 Neon Go；2C-2 实施后交独立审查与实机复测。
