@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { CardBar } from "@/components/card/CardBar";
 import { useMatchStore } from "@/stores/matchStore";
@@ -52,16 +52,20 @@ export function OpponentPanel() {
       }
     }
     for (const threat of match.opponentThreats) {
-      add(threat.card, 1);
+      // 威胁通常是 opponentPlayed 的子集（同一张已出牌生物）；只有尚未收录时才补一条，
+      // 避免 Phase 4 接入真实威胁数据后按 arenaId 重复 +1。
+      if (!byArenaId.has(threat.card.arenaId)) {
+        add(threat.card, 1);
+      }
     }
     return Array.from(byArenaId.values());
   }, [match.opponentPlayed, match.opponentHandSlots, match.opponentThreats]);
 
   const resyncKey = mergedCards.map((entry) => entry.card.arenaId).join(",");
-  // 面板内容高度变化会把同面板热区推移，主动重同步一次（F4 后续兜底）。
-  useMemo(() => {
+  // 面板内容高度变化会把同面板热区推移，主动重同步一次。
+  // 必须放 useEffect：渲染阶段调用副作用会违反 React 纯函数约束（Phase 3f P3-2）。
+  useEffect(() => {
     requestHotzoneResync();
-    return resyncKey;
   }, [resyncKey]);
 
   return (

@@ -63,7 +63,17 @@ pnpm run build                            -> 326.03 kB / CSS 72.43 kB
 pnpm run check:all                        -> 0 FAIL（test:unit 3 passed / check_layout 0/0/0 / arch_guard 违规 0）
 ```
 
-## 8. 实机复测清单（本轮 5 条）
+## 8.5 Neon 审查结果（2026-12-08，baseline `40b42ca`）
+
+- **结论：Go（0 × P1 / 0 × P2 / 2 × P3 非阻塞）**，准予进入 6 项实机复测；审查单已归档
+  `reviews/phase3/exchange/inbox/2026-12-08-neon-phase3f-code-review.md`（SHA-256 `02F489E9…4165F`）。
+- Lead 独立核实两条 P3：
+  1. **P3-2 属实**：`OpponentPanel` 的 `requestHotzoneResync()` 确实还在 `useMemo` 里（此前修复脚本静默失败未生效），
+     已改为 `useEffect`，并在注释里写明原因；
+  2. **P3-1 顺手收口**：威胁卡牌与已出牌按 `arenaId` 去重，只在尚未收录时补一条，避免 Phase 4 接入真实威胁数据后重复计数。
+- 脚本复核：3e / 3f 均 6/6；Neon 已在源头记录 F3 负索引切片的修正。
+
+## 9. 实机复测清单（本轮 5 条）
 
 1. 抽牌时牌条出现暖金柔光 + `×N` 微弹（不再有 `−1` 文本）；洗回/对方新增出现翡翠绿柔光。
 2. 进入对局一段时间后，**所有**牌（含坟场/放逐/对手已出牌）卡图都能加载；切换卡图语言后不再有永久空白牌。
