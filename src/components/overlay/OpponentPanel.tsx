@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { CardBar } from "@/components/card/CardBar";
+import { sortDeckEntries } from "@/lib/deckSort";
 import { useMatchStore } from "@/stores/matchStore";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import type { CardMeta, ManaColor } from "@/types/tracker";
@@ -61,7 +62,10 @@ export function OpponentPanel() {
     return Array.from(byArenaId.values());
   }, [match.opponentPlayed, match.opponentHandSlots, match.opponentThreats]);
 
-  const resyncKey = mergedCards.map((entry) => entry.card.arenaId).join(",");
+  // H4：对方牌库与己方共用默认排序（CMC → 颜色 → 名称）。
+  const sortedCards = useMemo(() => sortDeckEntries(mergedCards), [mergedCards]);
+
+  const resyncKey = sortedCards.map((entry) => entry.card.arenaId).join(",");
   // 面板内容高度变化会把同面板热区推移，主动重同步一次。
   // 必须放 useEffect：渲染阶段调用副作用会违反 React 纯函数约束（Phase 3f P3-2）。
   useEffect(() => {
@@ -82,7 +86,7 @@ export function OpponentPanel() {
             {t("overlay.opponentDeckTitle")}
           </span>
           <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-text-secondary tabular-nums">
-            {t("overlay.cardCount", { count: mergedCards.length })}
+            {t("overlay.cardCount", { count: sortedCards.length })}
           </span>
         </div>
 
@@ -115,13 +119,13 @@ export function OpponentPanel() {
           <div className="px-0.5 text-[10px] font-medium text-text-secondary">
             {t("overlay.opponentDeckTitle")}
           </div>
-          {mergedCards.length === 0 ? (
+          {sortedCards.length === 0 ? (
             <div className="rounded-lg border border-dashed border-hairline px-2 py-3 text-center text-[10px] text-text-secondary">
               {t("overlay.opponentDeckEmpty")}
             </div>
           ) : (
             <div className="overlay-scroll max-h-[280px] space-y-1 overflow-y-auto pr-0.5">
-              {mergedCards.map((entry) => (
+              {sortedCards.map((entry) => (
                 <CardBar
                   key={`opp-merged-${entry.card.arenaId}`}
                   hoverId={`opp-merged-${entry.card.arenaId}`}

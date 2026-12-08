@@ -107,7 +107,6 @@ def check_r3_hover_preview_measure(root: Path) -> CheckResult:
 
 def check_r4_hotzone_component(root: Path) -> CheckResult:
     hotzone = _read(root / "src" / "components" / "overlay" / "Hotzone.tsx")
-    zone_section = _read(root / "src" / "components" / "overlay" / "ZoneSection.tsx")
     player_deck = _read(root / "src" / "components" / "overlay" / "PlayerDeckPanel.tsx")
 
     reasons = []
@@ -118,8 +117,6 @@ def check_r4_hotzone_component(root: Path) -> CheckResult:
             reasons.append("Hotzone.tsx 未内置 pointer-events-auto")
         if "useCallback" not in hotzone and "ref={" not in hotzone:
             reasons.append("Hotzone.tsx 未检测到 callback ref 挂载管理")
-    if "<Hotzone" not in zone_section:
-        reasons.append("ZoneSection.tsx 未使用 <Hotzone>")
     if "<Hotzone" not in player_deck:
         reasons.append("PlayerDeckPanel.tsx 未使用 <Hotzone>")
 

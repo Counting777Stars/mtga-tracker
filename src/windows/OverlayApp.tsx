@@ -152,8 +152,6 @@ export function OverlayApp() {
         store.applyMatchUpdate(snapshot);
         store.ensureCards([
           ...snapshot.playerDeck.map((count) => count.arenaId),
-          ...snapshot.playerGraveyard.map((entry) => entry.arenaId),
-          ...snapshot.playerExile.map((entry) => entry.arenaId),
           ...snapshot.opponentPlayed.map((count) => count.arenaId),
           ...snapshot.opponentRevealedHandGrpIds,
           ...snapshot.opponentOpenManaLandGrpIds,

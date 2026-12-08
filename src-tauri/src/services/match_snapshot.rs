@@ -41,11 +41,11 @@ pub fn build_snapshot(
         .map(|(_, left)| *left)
         .sum();
 
-    // "Played" means currently on the battlefield/stack; graveyard/exile get their own sections.
+    // H2：对手本局所有已暴露/使用过的非衍生物卡牌（战场、堆叠、坟场、放逐、统帅区），
+    // 包含已结算进坟场的法术/瞬间与已阵亡生物；不能再按 zone 过滤。
     let opponent_played: Vec<MatchLiveCardCount> = state
         .opponent_played_cards
         .iter()
-        .filter(|played| played.zone != "graveyard" && played.zone != "exile")
         .map(|played| simple_card(played.grp_id, played.count))
         .collect();
 
@@ -243,7 +243,11 @@ fn is_land(row: &repo::StoredCardRow) -> bool {
 #[cfg(test)]
 mod tests {
     use super::apply_just_changed;
+    use crate::db::Database;
+    use crate::engine::{MatchState, OpponentPlayed};
     use crate::models::{ManualOpenManaPayload, MatchLiveCardCount, MatchLiveSnapshot};
+    use std::collections::BTreeMap;
+    use tempfile::TempDir;
 
     fn frame(deck: Vec<(i64, i32)>, played: Vec<i64>) -> MatchLiveSnapshot {
         let card = |arena_id: i64, remaining: i32| MatchLiveCardCount {
@@ -307,5 +311,42 @@ mod tests {
         assert!(unchanged.and_then(|c| c.just_changed.clone()).is_none());
         let played = current.opponent_played.iter().filter(|c| c.just_changed.is_some()).count();
         assert_eq!(played, 1, "only the new opponent card flashes");
+    }
+
+    #[test]
+    fn opponent_played_keeps_graveyard_and_exile_entries() {
+        let tmp = TempDir::new().expect("tempdir");
+        let db = Database::open(&tmp.path().join("snapshot.sqlite")).expect("open db");
+        let mut state = MatchState::default();
+        state.opponent_played_cards = vec![
+            OpponentPlayed {
+                grp_id: 11,
+                count: 1,
+                zone: "graveyard".to_string(),
+            },
+            OpponentPlayed {
+                grp_id: 12,
+                count: 1,
+                zone: "exile".to_string(),
+            },
+            OpponentPlayed {
+                grp_id: 13,
+                count: 1,
+                zone: "battlefield".to_string(),
+            },
+        ];
+        let snapshot = super::build_snapshot(
+            &db,
+            &state,
+            &BTreeMap::new(),
+            None,
+            ManualOpenManaPayload::default(),
+            None,
+        );
+        let ids: Vec<i64> = snapshot.opponent_played.iter().map(|c| c.arena_id).collect();
+        assert!(
+            ids.contains(&11) && ids.contains(&12) && ids.contains(&13),
+            "graveyard/exile played cards must stay in opponent_played: {ids:?}"
+        );
     }
 }
