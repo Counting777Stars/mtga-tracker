@@ -113,14 +113,12 @@
     "opponentExile": "对手放逐",
     "handCount": "手牌 {{count}}",
     "revealedTitle": "已展示手牌",
-    "openManaCapsule": "对手开放费用 {{total}}",
-    "openManaCapsuleEmpty": "对手暂无开放费用",
-    "openManaCapsuleToggle": "开放费用微胶囊",
     "calibrationNoMtga": "未检测到 MTGA · 按主屏工作区预览",
     "calibrationTarget": "{{w}}×{{h}} @ {{dpr}}%",
     "exitApp": "退出应用",
     "exitHint": "关闭窗口将最小化到系统托盘",
-    "showOnStart": "启动显示悬浮窗"
+    "showOnStart": "启动显示悬浮窗",
+    "openManaLabel": "开放费用 {{total}}"
   },
   "health": {
     "title": "运行环境健康检查",

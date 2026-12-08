@@ -5,8 +5,6 @@ import { BombAlertToast } from "@/components/overlay/BombAlertToast";
 import { DraftBriefPanel } from "@/components/overlay/DraftBriefPanel";
 import { DraftCardOverlays } from "@/components/overlay/DraftCardOverlays";
 import { EditPlaceholderPanel } from "@/components/overlay/EditPlaceholderPanel";
-import { LimitedTricksWidget } from "@/components/overlay/LimitedTricksWidget";
-import { ManaCapsule } from "@/components/overlay/ManaCapsule";
 import { OpponentPanel } from "@/components/overlay/OpponentPanel";
 import { PlayerDeckPanel } from "@/components/overlay/PlayerDeckPanel";
 import { WaitingStatusBar } from "@/components/overlay/WaitingStatusBar";
@@ -39,8 +37,6 @@ export function OverlayApp() {
   const { t } = useTranslation();
   const isEditMode = useLayoutStore((s) => s.isEditMode);
   const [calibration, setCalibration] = useState<CalibrationState | null>(null);
-  const formatCategory = useMatchStore((s) => s.matchState.formatCategory);
-  const openManaCapsule = useSettingsStore((s) => s.openManaCapsule);
   const activeScene = useLayoutStore((s) => s.activeScene);
   const previewBackdrop = useLayoutStore((s) => s.previewBackdrop);
   const gameRect = useLayoutStore((s) => s.gameRect);
@@ -336,11 +332,6 @@ export function OverlayApp() {
             <BombAlertToast />
             <OpponentPanel />
             <PlayerDeckPanel />
-            {formatCategory === "limited" ? (
-              <LimitedTricksWidget />
-            ) : openManaCapsule ? (
-              <ManaCapsule />
-            ) : null}
           </>
         ))}
 

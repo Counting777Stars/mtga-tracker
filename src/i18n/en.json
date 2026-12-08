@@ -113,14 +113,12 @@
     "opponentExile": "Opp Exile",
     "handCount": "Hand {{count}}",
     "revealedTitle": "Revealed hand",
-    "openManaCapsule": "Opp open mana {{total}}",
-    "openManaCapsuleEmpty": "No open mana",
-    "openManaCapsuleToggle": "Open-mana capsule",
     "calibrationNoMtga": "MTGA not detected · previewing primary work area",
     "calibrationTarget": "{{w}}×{{h}} @ {{dpr}}%",
     "exitApp": "Quit",
     "exitHint": "Closing the window minimizes it to the tray",
-    "showOnStart": "Show overlay on start"
+    "showOnStart": "Show overlay on start",
+    "openManaLabel": "Open mana {{total}}"
   },
   "health": {
     "title": "Environment Health Check",

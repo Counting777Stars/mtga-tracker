@@ -1,15 +1,12 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CardBar } from "@/components/card/CardBar";
-import { removeHotzoneRect, upsertHotzoneRect } from "@/stores/hotzoneStore";
+import { useInteractiveHotzone } from "@/hooks/useInteractiveHotzone";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
 import type { DeckSortKey } from "@/types/tracker";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 import { ZoneSection } from "./ZoneSection";
-
-const SCROLL_HOTZONE_ID = "match-deck-scroll";
-const SCROLLBAR_WIDTH = 16;
 
 const SORT_OPTIONS: { key: DeckSortKey; labelKey: string }[] = [
   { key: "cmc", labelKey: "overlay.sortCmc" },
@@ -25,7 +22,18 @@ export function PlayerDeckPanel() {
   const setDeckSortKey = useMatchStore((s) => s.setDeckSortKey);
   const toggleLandsLast = useMatchStore((s) => s.toggleLandsLast);
   const safeHeight = useLayoutStore((s) => s.gameRect.safeViewport.height);
+
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const [overflowing, setOverflowing] = useState(false);
+
+  // D-Q2：锁定态可点的三处微控件之一——排序条。
+  const sortHotzoneRef =
+    useInteractiveHotzone<HTMLDivElement>("deck-sort-bar");
+  // 仅当内容真的溢出时才注册右侧 16px 滚动条热区（避免挡住游戏点击）。
+  const scrollHotzoneRef = useInteractiveHotzone<HTMLDivElement>(
+    "match-deck-scroll",
+    overflowing
+  );
 
   const lib = Math.max(0, match.playerLibraryCount);
   const landPct = lib > 0 ? Math.round((match.playerLandsRemaining / lib) * 100) : 0;
@@ -39,17 +47,7 @@ export function PlayerDeckPanel() {
       return;
     }
     const sync = () => {
-      if (el.scrollHeight > el.clientHeight + 2) {
-        const rect = el.getBoundingClientRect();
-        upsertHotzoneRect(SCROLL_HOTZONE_ID, {
-          x: rect.right - SCROLLBAR_WIDTH,
-          y: rect.top,
-          width: SCROLLBAR_WIDTH,
-          height: rect.height,
-        });
-      } else {
-        removeHotzoneRect(SCROLL_HOTZONE_ID);
-      }
+      setOverflowing(el.scrollHeight > el.clientHeight + 2);
     };
     const rafId = window.requestAnimationFrame(sync);
     const observer =
@@ -58,7 +56,6 @@ export function PlayerDeckPanel() {
     return () => {
       window.cancelAnimationFrame(rafId);
       observer?.disconnect();
-      removeHotzoneRect(SCROLL_HOTZONE_ID);
     };
   }, [match.playerDeck.length, listMaxHeight]);
 
@@ -105,8 +102,11 @@ export function PlayerDeckPanel() {
             <span>{t("overlay.spellRatio", { pct: spellPct })}</span>
           </div>
 
-          {/* Sort controls (ruling D3) */}
-          <div className="flex items-center gap-0.5 text-[10px]">
+          {/* Sort controls (ruling D3 + D-Q2：锁定态可直接点) */}
+          <div
+            ref={sortHotzoneRef}
+            className="pointer-events-auto flex items-center gap-0.5 rounded px-0.5 py-0.5 text-[10px] transition-colors hover:bg-white/5"
+          >
             {SORT_OPTIONS.map((option) => (
               <button
                 key={option.key}
@@ -135,27 +135,39 @@ export function PlayerDeckPanel() {
           </div>
         </div>
 
-        {/* Deck Card Bars */}
-        <div
-          ref={scrollRef}
-          className="overlay-scroll space-y-1 overflow-y-auto pr-0.5"
-          style={{ maxHeight: listMaxHeight }}
-        >
-          {match.playerDeck.map((entry) => {
-            const pctText = `${Math.round(entry.drawProbability * 100)}%`;
-            return (
-              <CardBar
-                key={`player-${entry.card.arenaId}`}
-                hoverId={`player-${entry.card.arenaId}`}
-                card={entry.card}
-                context="match"
-                rightText={`×${entry.remainingCount}`}
-                rightSubtext={entry.remainingCount > 0 ? pctText : "0%"}
-                depleted={entry.remainingCount === 0}
-                justChanged={entry.justChanged}
-              />
-            );
-          })}
+        {/* Deck Card Bars + 溢出时的滚动条热区（16px） */}
+        <div className="relative">
+          <div
+            ref={scrollRef}
+            className="overlay-scroll space-y-1 overflow-y-auto pr-0.5"
+            style={{ maxHeight: listMaxHeight }}
+          >
+            {match.playerDeck.map((entry) => {
+              const pctText = `${Math.round(entry.drawProbability * 100)}%`;
+              return (
+                <CardBar
+                  key={`player-${entry.card.arenaId}`}
+                  hoverId={`player-${entry.card.arenaId}`}
+                  card={entry.card}
+                  context="match"
+                  rightText={`×${entry.remainingCount}`}
+                  rightSubtext={entry.remainingCount > 0 ? pctText : "0%"}
+                  depleted={entry.remainingCount === 0}
+                  justChanged={entry.justChanged}
+                />
+              );
+            })}
+          </div>
+          {overflowing && (
+            <div
+              ref={scrollHotzoneRef}
+              aria-hidden="true"
+              className="pointer-events-auto absolute right-0 top-0 h-full w-4"
+              onWheel={(event) => {
+                scrollRef.current?.scrollBy({ top: event.deltaY });
+              }}
+            />
+          )}
         </div>
 
         <ZoneSection

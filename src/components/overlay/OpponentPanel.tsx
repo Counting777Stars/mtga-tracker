@@ -2,16 +2,27 @@ import { useTranslation } from "react-i18next";
 import { ShieldAlert } from "lucide-react";
 import { CardBar } from "@/components/card/CardBar";
 import { useMatchStore } from "@/stores/matchStore";
+import type { ManaColor } from "@/types/tracker";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 import { ZoneSection } from "./ZoneSection";
+
+const MANA_COLORS: { color: ManaColor; bg: string }[] = [
+  { color: "W", bg: "bg-mana-W text-black" },
+  { color: "U", bg: "bg-mana-U text-white" },
+  { color: "B", bg: "bg-mana-B text-white" },
+  { color: "R", bg: "bg-mana-R text-white" },
+  { color: "G", bg: "bg-mana-G text-white" },
+];
 
 export function OpponentPanel() {
   const { t } = useTranslation();
   const match = useMatchStore((s) => s.matchState);
+  const isLimited = match.formatCategory === "limited";
 
   const revealedSlots = match.opponentHandSlots.filter(
     (slot) => slot.revealedCard !== undefined
   );
+  const openMana = match.opponentOpenMana;
 
   return (
     <DraggableOverlayPanel
@@ -30,6 +41,30 @@ export function OpponentPanel() {
             {t("overlay.handCount", { count: match.opponentHandSlots.length })}
           </span>
         </div>
+
+        {/* 3d-2 / D-Q3：限制赛的开放费用合并进对手情报；非限制赛完全不渲染。 */}
+        {isLimited && (
+          <div className="flex items-center justify-between rounded-lg bg-black/35 px-2 py-1 text-[10px] text-text-secondary tabular-nums">
+            <span className="truncate">
+              {t("overlay.openManaLabel", { total: openMana.totalOpenMana })}
+            </span>
+            <span className="flex shrink-0 items-center gap-0.5">
+              {MANA_COLORS.map(({ color, bg }) => {
+                const count = openMana.availableColors[color] ?? 0;
+                return (
+                  <span
+                    key={color}
+                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-semibold tabular-nums ${bg} ${
+                      count > 0 ? "" : "opacity-25"
+                    }`}
+                  >
+                    {count}
+                  </span>
+                );
+              })}
+            </span>
+          </div>
+        )}
 
         {/* Revealed hand cards only (T0 slots removed in 3c-2 / ruling D5). */}
         {revealedSlots.length > 0 && (

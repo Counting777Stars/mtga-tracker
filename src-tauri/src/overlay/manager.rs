@@ -353,7 +353,6 @@ pub fn validate_overlay_layout(layout: &OverlayLayoutConfig) -> Result<(), AppEr
     for (name, anchor) in [
         ("playerDeck", layout.player_deck),
         ("opponent", layout.opponent),
-        ("limitedTricks", layout.limited_tricks),
         ("draftBrief", layout.draft_brief),
     ] {
         if !anchor.x.is_finite()

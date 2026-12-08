@@ -3,8 +3,6 @@ export type Locale = "zh-CN" | "en-US";
 export interface AppPreferences {
   locale: Locale;
   preferredArtLang: "zh" | "en";
-  /** 非限制赛「对手开放费用」只读微胶囊（默认开） */
-  openManaCapsule: boolean;
   /** 启动即显示悬浮窗（默认关；编辑态/MTGA 聚焦会自动显示） */
   showOverlayOnStart: boolean;
 }
@@ -333,9 +331,7 @@ export interface OverlayLayoutConfig {
   followFocus: boolean;
   playerDeck: PanelAnchor;
   opponent: PanelAnchor;
-  limitedTricks: PanelAnchor;
   draftBrief: PanelAnchor;
-  manaCapsule: PanelAnchor;
   waitingStatus: PanelAnchor;
 }
 

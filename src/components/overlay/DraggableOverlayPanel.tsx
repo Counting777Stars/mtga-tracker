@@ -7,9 +7,7 @@ interface DraggableOverlayPanelProps {
   panelKey:
     | "playerDeck"
     | "opponent"
-    | "limitedTricks"
     | "draftBrief"
-    | "manaCapsule"
     | "waitingStatus";
   title: string;
   widthPx: number;

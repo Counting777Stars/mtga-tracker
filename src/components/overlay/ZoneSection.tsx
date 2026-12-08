@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { CardBar } from "@/components/card/CardBar";
-import { removeHotzoneRect, upsertHotzoneRect } from "@/stores/hotzoneStore";
+import { useInteractiveHotzone } from "@/hooks/useInteractiveHotzone";
 import type { DeckCardEntry } from "@/types/tracker";
 
 interface ZoneSectionProps {
@@ -20,39 +20,8 @@ export function ZoneSection({
   defaultOpen = false,
 }: ZoneSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
-  const headerRef = useRef<HTMLButtonElement | null>(null);
-
-  const syncHotzone = useCallback(() => {
-    const el = headerRef.current;
-    if (!el) {
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    upsertHotzoneRect(hotzoneId, {
-      x: rect.left,
-      y: rect.top,
-      width: rect.width,
-      height: rect.height,
-    });
-  }, [hotzoneId]);
-
-  useEffect(() => {
-    const rafId = window.requestAnimationFrame(() => syncHotzone());
-    const el = headerRef.current;
-    if (!el || typeof ResizeObserver === "undefined") {
-      return () => {
-        window.cancelAnimationFrame(rafId);
-        removeHotzoneRect(hotzoneId);
-      };
-    }
-    const observer = new ResizeObserver(() => syncHotzone());
-    observer.observe(el);
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      observer.disconnect();
-      removeHotzoneRect(hotzoneId);
-    };
-  }, [hotzoneId, syncHotzone]);
+  // D-Q2：热区注册 + pointer-events-auto 双绑定，否则 DOM 继承 pointer-events:none 会吞点击。
+  const headerRef = useInteractiveHotzone<HTMLButtonElement>(hotzoneId);
 
   if (entries.length === 0) {
     return null;
@@ -64,7 +33,7 @@ export function ZoneSection({
         ref={headerRef}
         type="button"
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center justify-between gap-1 px-1 py-0.5 text-[10px] text-text-secondary hover:text-text-primary"
+        className="pointer-events-auto flex w-full items-center justify-between gap-1 rounded px-1 py-0.5 text-[10px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary"
       >
         <span className="flex items-center gap-1 truncate">
           {open ? (

@@ -10,14 +10,12 @@ let saveQueue: Promise<void> = Promise.resolve();
 interface SettingsState {
   locale: Locale;
   preferredArtLang: "zh" | "en";
-  openManaCapsule: boolean;
   showOverlayOnStart: boolean;
   hydrated: boolean;
   hydratePreferences: () => Promise<AppPreferences>;
   applyPreferencesFromEvent: (prefs: AppPreferences) => void;
   setLocale: (locale: Locale) => void;
   setPreferredArtLang: (lang: "zh" | "en") => void;
-  setOpenManaCapsule: (enabled: boolean) => void;
   setShowOverlayOnStart: (enabled: boolean) => void;
 }
 
@@ -45,7 +43,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   const buildPrefs = (): AppPreferences => ({
     locale: get().locale,
     preferredArtLang: get().preferredArtLang,
-    openManaCapsule: get().openManaCapsule,
     showOverlayOnStart: get().showOverlayOnStart,
   });
 
@@ -56,7 +53,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     set({
       locale: prefs.locale,
       preferredArtLang: prefs.preferredArtLang,
-      openManaCapsule: prefs.openManaCapsule ?? true,
       showOverlayOnStart: prefs.showOverlayOnStart ?? false,
       hydrated: true,
     });
@@ -71,7 +67,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
         set({
           locale: saved.locale,
           preferredArtLang: saved.preferredArtLang,
-          openManaCapsule: saved.openManaCapsule ?? true,
           showOverlayOnStart: saved.showOverlayOnStart ?? false,
         });
       }
@@ -81,7 +76,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   return {
     locale: "zh-CN",
     preferredArtLang: "zh",
-    openManaCapsule: true,
     showOverlayOnStart: false,
     hydrated: false,
 
@@ -117,12 +111,6 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     setPreferredArtLang: (preferredArtLang) => {
       localPrefsRev += 1;
       set({ preferredArtLang, hydrated: true });
-      persistCurrent();
-    },
-
-    setOpenManaCapsule: (enabled) => {
-      localPrefsRev += 1;
-      set({ openManaCapsule: enabled });
       persistCurrent();
     },
 

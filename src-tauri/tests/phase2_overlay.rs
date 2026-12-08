@@ -281,10 +281,8 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
         follow_focus: true,
         player_deck: PanelAnchor { x: 1020.0, y: 64.0 },
         opponent: PanelAnchor { x: 24.0, y: 72.0 },
-        limited_tricks: PanelAnchor { x: 740.0, y: 500.0 },
-        draft_brief: PanelAnchor { x: 20.0, y: 60.0 },
-        mana_capsule: PanelAnchor { x: 16.0, y: 320.0 },
-        waiting_status: PanelAnchor { x: 150.0, y: 44.0 },
+                draft_brief: PanelAnchor { x: 20.0, y: 60.0 },
+                waiting_status: PanelAnchor { x: 150.0, y: 44.0 },
     };
     store_overlay_layout(&db, &custom_layout).expect("save layout");
     assert_eq!(load_overlay_layout(&db).expect("reload layout"), custom_layout);
@@ -364,8 +362,7 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
     let custom_prefs = AppPreferences {
         locale: "en-US".to_string(),
         preferred_art_lang: "en".to_string(),
-        open_mana_capsule: true,
-        show_overlay_on_start: false,
+                show_overlay_on_start: false,
     };
     store_app_preferences(&db, &custom_prefs).expect("save custom prefs");
     assert_eq!(
@@ -379,8 +376,7 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
         validate_app_preferences(&AppPreferences {
             locale: "fr-FR".to_string(),
             preferred_art_lang: "zh".to_string(),
-            open_mana_capsule: true,
-            show_overlay_on_start: false,
+                        show_overlay_on_start: false,
         })
         .unwrap_err()
         .code,
@@ -390,8 +386,7 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
         validate_app_preferences(&AppPreferences {
             locale: "zh-CN".to_string(),
             preferred_art_lang: "jp".to_string(),
-            open_mana_capsule: true,
-            show_overlay_on_start: false,
+                        show_overlay_on_start: false,
         })
         .unwrap_err()
         .code,
