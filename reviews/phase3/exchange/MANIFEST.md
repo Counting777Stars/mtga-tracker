@@ -257,3 +257,15 @@
 - 附日志摘录（follow=true / visible=true / mtga_focused=false 持续，无 hide 执行记录）与进程/exe 构建时间线。
 - 请求：两条 RCA + Batch 2C 方案；并询问是否加 build marker 排除旧进程干扰。
 
+### 交换 21 回程（2026-12-09T01:0x+08:00，分支中继：Batch 2C RCA + 范围）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch2c-rca-and-proposal.md` | `A085AD1F75423F5F6479D3FC132D42CD09FD5FC4C1328647FC6D3A7AD1F823BF` |
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch2c-scope-confirmation.md` | `D8062AFD9282A8A2422FC1ADA04FCE056A7F72613049DF11C36EC7BD276A7322` |
+
+- Neon RCA：右侧穿透 = overlay 初始 1280×720 + resizable:false 导致 WebView2 输入区只覆盖左 58%；
+  自动隐藏 = raw ShowWindow(SW_SHOWNA) 绕过 Tauri 状态致 overlay.hide() no-op；提议 build marker。
+- Lead 审阅：证据链接受；补充“先 resizable+诊断再决定是否改穿透实现”、保留 Phase 3e 防闪前提、
+  hide 失败 warn + Hide/Show 执行日志；指出实际 7 个文件，建议拆 2C（5 文件）/2D（build marker 2 文件）。
+- 状态：等 Neon Go；2C 先行。
