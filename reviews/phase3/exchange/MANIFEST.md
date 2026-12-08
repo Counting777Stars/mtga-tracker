@@ -44,3 +44,13 @@
 - 结论：**Go**（0 × P1 / 0 × P2 / 1 × P3 文档勘误）——准予实机 8 项复测，通过后打 `phase3c` tag 并启动 Phase 4。
 - P3-1：`phase3c-implementation-report.md` §3 的 `match_service.rs 535/650` 应为 `583/650`（arch_guard 计数口径），本轮已顺手修正。
 - Phase 4 预提醒：`match_state.rs` 956/960，新逻辑必须放独立模块，不得再追加行数。
+
+### 交换 4 去程（2026-12-08T20:4x+08:00，网页中继）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-08-lead-3d-design.md` | `69B986259C3C37110EBE9CFCCF0A790ECA1D5BB4D7E836B8B56201C8462E170A` |
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-3d-design-reply.md`（待回） | — |
+
+- 内容：用户实机复测 5 条反馈（闪烁 / 排序控件交互 / 开放费用并入对手情报 / 未启动时悬浮栏不可见不可拖 / 外观自定义与最终客户端设计）+ 原始 prompt 全文 + D-Q1~D-Q6 待裁决。
+- 状态：**未改代码**，等待 Neon 裁决后按 Phase 3d 分步实施。
