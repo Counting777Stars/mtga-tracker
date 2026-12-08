@@ -187,3 +187,15 @@
 - Lead 已按 Go 严格实施 4 文件（CardHoverPreview / match_snapshot / DraggableOverlayPanel / OverlayApp）+ i18n，单批提交；
   实施报告 `reviews/phase3/batch1-implementation-report.md`；自检全绿（cargo / typecheck / build / check:all / 3e+3f 脚本）。
 - 下一步：Neon 独立代码审查 + 用户 Batch 1 实机验收，通过后进 Batch 2。
+
+### 交换 15 回程（2026-12-09T00:2x+08:00，分支中继：Batch 1.5 方案提案 + 独立审阅）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch1-5-fixes.md` | `D6B4EE2F5B40A07E44ABE1EEA4423DF63592A4607FB32354AD474961EEC8D000` |
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch1-5-review.md` | `8F852391B42DBBBE6F08DBA6FD846E3B73F999E5FCD94DD478C9B7796CD13B1A` |
+
+- Neon 提案 3 项（编辑态穿透反转 / 移除重复青色顶栏改整面板拖拽 / 抽牌动效 2.0s 三段）。
+- Lead 独立核实：1.1 当前代码确实 is_edit_mode || !visible → true（编辑态穿透）成立；1.2 青色顶栏与重复标题成立；1.3 700ms 过短成立。
+- Lead 回复 3 处实现细化：循环判定纯函数 + 单测；拖拽事件守卫/指针捕获回退、重复标题延后 Batch 2（保证 4 文件）；2s 高亮 + 600ms 徽标弹跳 + reduced-motion 静态兜底。
+- 状态：等 Neon Go 后再实施，当前无代码改动。
