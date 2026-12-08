@@ -178,8 +178,9 @@ impl MtgchClient {
     pub fn new(base_url: Option<&str>) -> Result<Self, AppError> {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(12))
+            .connect_timeout(Duration::from_secs(5))
             .build()
-            .map_err(|e| AppError::network(e.to_string(), false))?;
+            .map_err(|e| AppError::network(crate::sync::describe_http_error(&e), false))?;
         Ok(Self {
             base_url: base_url
                 .unwrap_or(DEFAULT_MTGCH_BASE)
@@ -236,7 +237,7 @@ impl MtgchClient {
             let resp = req
                 .send()
                 .await
-                .map_err(|e| AppError::network(e.to_string(), true))?;
+                .map_err(|e| AppError::network(crate::sync::describe_http_error(&e), true))?;
             let status = resp.status();
 
             if status == StatusCode::NOT_MODIFIED {
@@ -268,7 +269,7 @@ impl MtgchClient {
             let payload: Value = resp
                 .json()
                 .await
-                .map_err(|e| AppError::network(e.to_string(), true))?;
+                .map_err(|e| AppError::network(crate::sync::describe_http_error(&e), true))?;
             return Ok((status, new_etag, Some(payload)));
         }
 

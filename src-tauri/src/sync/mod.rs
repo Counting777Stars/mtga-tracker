@@ -49,6 +49,35 @@ fn is_same_printing(target_arena_id: i64, patch_arena_id: i64) -> bool {
     patch_arena_id > 0 && patch_arena_id == target_arena_id
 }
 
+/// IMG-1：把 `reqwest::Error` 展开成「分类 + 状态码 + source 链」。
+/// 之前全链路只透传 `error sending request`，无法区分 DNS / 连接 / TLS / 超时 / HTTP 状态，
+/// 导致缺卡图问题只能靠外部探测反推。
+pub(crate) fn describe_http_error(err: &reqwest::Error) -> String {
+    use std::error::Error as _;
+
+    let mut summary = format!(
+        "timeout={} connect={} request={} body={} decode={}",
+        err.is_timeout(),
+        err.is_connect(),
+        err.is_request(),
+        err.is_body(),
+        err.is_decode(),
+    );
+    if let Some(status) = err.status() {
+        summary.push_str(&format!(" status={status}"));
+    }
+
+    let mut chain = err.to_string();
+    let mut source = err.source();
+    while let Some(cause) = source {
+        chain.push_str(" <- ");
+        chain.push_str(&cause.to_string());
+        source = cause.source();
+    }
+
+    format!("{summary} | {chain}")
+}
+
 impl CardSyncService {
     pub fn new(paths: AppPaths, db: Arc<Database>) -> Result<Self, AppError> {
         let local_mtga = Arc::new(MtgaLocalDbProvider::new());

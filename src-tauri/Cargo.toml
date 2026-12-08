@@ -24,7 +24,7 @@ thiserror = "2"
 async-trait = "0.1"
 tokio = { version = "1", features = ["full"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "gzip"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "gzip", "default-tls", "system-proxy", "http2", "charset"] }
 regex = "1"
 chrono = "0.4"
 url = "2"

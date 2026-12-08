@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use reqwest::header::{ACCEPT, USER_AGENT};
+use tracing::warn;
 
 use crate::db::repo::StoredCardRow;
 use crate::error::AppError;
@@ -87,8 +88,9 @@ impl ImageCacheService {
 
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(12))
+            .connect_timeout(Duration::from_secs(5))
             .build()
-            .map_err(|e| AppError::network(e.to_string(), false))?;
+            .map_err(|e| AppError::network(crate::sync::describe_http_error(&e), false))?;
 
         Ok(Self {
             crop_dir,
@@ -181,7 +183,7 @@ impl ImageCacheService {
             .header(ACCEPT, "image/webp,image/png,image/jpeg,image/*,*/*")
             .send()
             .await
-            .map_err(|e| AppError::network(e.to_string(), true))?;
+            .map_err(|e| AppError::network(crate::sync::describe_http_error(&e), true))?;
 
         if !resp.status().is_success() {
             return Ok(None);
@@ -189,7 +191,7 @@ impl ImageCacheService {
         let bytes = resp
             .bytes()
             .await
-            .map_err(|e| AppError::network(e.to_string(), true))?;
+            .map_err(|e| AppError::network(crate::sync::describe_http_error(&e), true))?;
         let Some(ext) = detect_image_format(&bytes) else {
             return Ok(None);
         };
@@ -249,10 +251,18 @@ impl ImageCacheService {
         let art_crop = if let Some(existing) = Self::find_existing(&self.crop_dir, &stem) {
             Some(existing)
         } else if let Some(url) = card.art_crop_url.as_deref() {
-            self.download_to_dir(url, &self.crop_dir, &stem)
-                .await
-                .ok()
-                .flatten()
+            match self.download_to_dir(url, &self.crop_dir, &stem).await {
+                Ok(saved) => saved,
+                Err(err) => {
+                    warn!(
+                        arena_id = card.arena_id,
+                        url,
+                        error = %err.message,
+                        "image download failed (art_crop)"
+                    );
+                    None
+                }
+            }
         } else {
             None
         };
@@ -265,9 +275,18 @@ impl ImageCacheService {
                 front = Some(existing);
                 front_lang = "zh".to_string();
             } else if let Some(url) = card.zhs_img_url.as_deref() {
-                if let Ok(Some(saved)) = self.download_to_dir(url, &self.zhs_dir, &stem).await {
-                    front = Some(saved);
-                    front_lang = "zh".to_string();
+                match self.download_to_dir(url, &self.zhs_dir, &stem).await {
+                    Ok(Some(saved)) => {
+                        front = Some(saved);
+                        front_lang = "zh".to_string();
+                    }
+                    Ok(None) => {}
+                    Err(err) => warn!(
+                        arena_id = card.arena_id,
+                        url,
+                        error = %err.message,
+                        "image download failed (front zh)"
+                    ),
                 }
             }
         }
@@ -277,9 +296,18 @@ impl ImageCacheService {
                 front = Some(existing);
                 front_lang = "en".to_string();
             } else if let Some(url) = card.en_img_url.as_deref() {
-                if let Ok(Some(saved)) = self.download_to_dir(url, &self.en_dir, &stem).await {
-                    front = Some(saved);
-                    front_lang = "en".to_string();
+                match self.download_to_dir(url, &self.en_dir, &stem).await {
+                    Ok(Some(saved)) => {
+                        front = Some(saved);
+                        front_lang = "en".to_string();
+                    }
+                    Ok(None) => {}
+                    Err(err) => warn!(
+                        arena_id = card.arena_id,
+                        url,
+                        error = %err.message,
+                        "image download failed (front en)"
+                    ),
                 }
             }
         }
@@ -291,11 +319,18 @@ impl ImageCacheService {
                 back = Self::find_existing(&self.back_dir, &back_zh_stem);
                 if back.is_none() {
                     if let Some(url) = card.back_zhs_url.as_deref() {
-                        back = self
+                        match self
                             .download_to_dir(url, &self.back_dir, &back_zh_stem)
                             .await
-                            .ok()
-                            .flatten();
+                        {
+                            Ok(saved) => back = saved,
+                            Err(err) => warn!(
+                                arena_id = card.arena_id,
+                                url,
+                                error = %err.message,
+                                "image download failed (back zh)"
+                            ),
+                        }
                     }
                 }
             }
@@ -304,11 +339,18 @@ impl ImageCacheService {
                 back = Self::find_existing(&self.back_dir, &back_en_stem);
                 if back.is_none() {
                     if let Some(url) = card.back_en_url.as_deref() {
-                        back = self
+                        match self
                             .download_to_dir(url, &self.back_dir, &back_en_stem)
                             .await
-                            .ok()
-                            .flatten();
+                        {
+                            Ok(saved) => back = saved,
+                            Err(err) => warn!(
+                                arena_id = card.arena_id,
+                                url,
+                                error = %err.message,
+                                "image download failed (back en)"
+                            ),
+                        }
                     }
                 }
             }

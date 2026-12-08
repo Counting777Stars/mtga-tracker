@@ -151,8 +151,9 @@ impl ScryfallClient {
     pub fn new(base_url: Option<&str>) -> Result<Self, AppError> {
         let http = reqwest::Client::builder()
             .timeout(Duration::from_secs(10))
+            .connect_timeout(Duration::from_secs(5))
             .build()
-            .map_err(|e| AppError::network(e.to_string(), false))?;
+            .map_err(|e| AppError::network(crate::sync::describe_http_error(&e), false))?;
         Ok(Self {
             base_url: base_url
                 .unwrap_or(DEFAULT_SCRYFALL_BASE)
@@ -184,7 +185,7 @@ impl ScryfallClient {
             .header(ACCEPT, "application/json")
             .send()
             .await
-            .map_err(|e| AppError::network(e.to_string(), true))?;
+            .map_err(|e| AppError::network(crate::sync::describe_http_error(&e), true))?;
 
         if resp.status() == StatusCode::NOT_FOUND {
             return Ok(None);
@@ -199,7 +200,7 @@ impl ScryfallClient {
         let payload: Value = resp
             .json()
             .await
-            .map_err(|e| AppError::network(e.to_string(), true))?;
+            .map_err(|e| AppError::network(crate::sync::describe_http_error(&e), true))?;
         Ok(Some(payload))
     }
 }
