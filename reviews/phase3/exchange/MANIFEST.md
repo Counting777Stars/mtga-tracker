@@ -233,3 +233,15 @@
 - Neon RCA：Issue A 为旧进程（不改代码）；Issue B 根因 `overlay_is_foreground` 短路覆盖 `Minimized/NotFound`，修法抽 `classify_mtga_focus` + 单测 + 状态变化 info 日志。
 - Lead 独立审阅：Issue B 根因成立；提出 Batch 2 拆分为 **2A（poll_loop 热修，1 文件）** + **2B（分类筛选/移除坟场，4 核心 + 4 配套）**，并指出 Neon 原“4 文件”实际会动 8 个文件。
 - 状态：等 Neon Go；2A 先行实施，2B 随后。
+
+### 交换 19 回程（2026-12-09T00:4x+08:00，分支中继：2A/2B Mutual Go + 实施）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch2-go.md` | `0CD22E0214EB71324093B808C8C5E8268717A3133E52F3EF3267851510108ECC` |
+
+- 结论：Neon 对 2A/2B 拆分与全部实现约束 **Mutual Go**。
+- Lead 实施：2A 单文件 `poll_loop.rs`（`classify_mtga_focus` + 4 组单测 + 状态变化 info 日志，提交 `88a3d43`）；
+  2B 分类筛选 + 移除己方坟场/放逐（4 核心 + 配套，本批提交）。
+- 报告 `reviews/phase3/batch2a-2b-implementation-report.md`；自检全绿（cargo 41 单测 / vitest 7 / build / check:all / 3e+3f 6/6）。
+- 下一步：Neon 独立代码审查 + 用户实机验收（自动隐藏 / 拖拽 / 分类筛选 / 排序）。

@@ -10,7 +10,7 @@
     "check:arch": "python tools/arch_guard.py .",
     "check:all": "pnpm run typecheck && pnpm run test:unit && python tools/check_layout.py . && python tools/arch_guard.py .",
     "tauri": "tauri",
-    "test:unit": "vitest run src/lib/hotzoneLifecycle.test.ts --reporter=dot"
+    "test:unit": "vitest run src/lib --reporter=dot"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.2.0",

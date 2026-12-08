@@ -121,7 +121,14 @@
     "openManaLabel": "Open mana {{total}}",
     "opponentDeckTitle": "Opponent Deck",
     "opponentDeckEmpty": "No revealed cards yet",
-    "editHud": "Physical {{pw}}×{{ph}} @ {{dpr}}% · Logical {{lw}}×{{lh}}"
+    "editHud": "Physical {{pw}}×{{ph}} @ {{dpr}}% · Logical {{lw}}×{{lh}}",
+    "deckFilterAll": "All",
+    "deckFilterCreature": "Creature",
+    "deckFilterSorcery": "Sorcery",
+    "deckFilterInstant": "Instant",
+    "deckFilterOther": "Other",
+    "deckFilterLand": "Land",
+    "deckFilterEmpty": "No cards in this category"
   },
   "health": {
     "title": "Environment Health Check",
