@@ -537,3 +537,16 @@
 - UX-2 `c4bbd37`（2 文件）：筛选行改 3×2 等宽网格，去横向滚动条；门禁 typecheck/build/check:all/3e/3f 全绿。
 - 请 Neon 分别独立审查；Go 后合并一轮实机验收（重启一次验卡图恢复 + 筛选网格）。
 - 状态：**等 Neon 代码审查结论**。
+
+### 交换 42 回程（2026-12-09T10:1x+08:00，分支中继：IMG-1 + UX-2 独立代码审查双 Go）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-img1-ux2-code-review.md` | `58DD2BCAE0994D3247FD2F5C61BFD19957E8324ECB797CF55FB31AFAB39A006D` |
+
+- 结论：Neon 对 `1baca89`（IMG-1）与 `c4bbd37`（UX-2）**双项 Go（0 × P1/P2/P3）**。
+- IMG-1：特性清单与裁决一致、describe_http_error 链充分、image_cache 分类 warn 无刷屏；代理风险
+  （mtgch 中文源）纳入实机验证项。
+- UX-2：3×2 等宽网格与设计规范 100% 吻合，高度 ~48px 远低于热区上限，既有 resync 足以覆盖首挂载/缩放。
+- Lead 复核：arch_guard 13 规则 / 0 FAIL、3e 6/6、3f 6/6 与 Neon 一致，无 finding。
+- 双方一致，合并一轮用户实机校验（重启一次）：IMG-1 卡图恢复 + mtgch 不退化；UX-2 网格零滚动条 + 点击顺滑。
