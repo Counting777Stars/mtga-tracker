@@ -28,6 +28,32 @@ const HOTZONE_EXIT_MARGIN: f64 = 4.0;
 /// 退出热区后再等 5 个 33ms tick（≈150ms）才恢复穿透，彻底消除边缘 1px 抖动。
 const HOTZONE_EXIT_DEBOUNCE_TICKS: u8 = 5;
 
+/// 点击穿透判定（Batch 1.5，纯函数便于单测）。
+///
+/// 编辑态必须恒为可交互（`false`），否则 33ms 后重新打开 `WS_EX_TRANSPARENT`，
+/// 鼠标穿透导致无法拖拽；非编辑态则按光标可见性/热区/退出防抖决定。
+pub(crate) fn compute_loop_click_through(
+    is_edit_mode: bool,
+    visible: bool,
+    in_hotzone: bool,
+    was_interactive: bool,
+    hotzone_exit_ticks: u8,
+) -> bool {
+    if is_edit_mode {
+        return false;
+    }
+    if !visible {
+        return true;
+    }
+    if in_hotzone {
+        return false;
+    }
+    if was_interactive && hotzone_exit_ticks < HOTZONE_EXIT_DEBOUNCE_TICKS {
+        return false;
+    }
+    true
+}
+
 fn in_hotzone_with_margin(
     x: f64,
     y: f64,
@@ -241,15 +267,13 @@ pub fn spawn_overlay_polling_loop(
                 } else {
                     hotzone_exit_ticks = 0;
                 }
-                let should_ignore = if is_edit_mode || !visible {
-                    true
-                } else if in_hotzone {
-                    false
-                } else if was_interactive && hotzone_exit_ticks < HOTZONE_EXIT_DEBOUNCE_TICKS {
-                    false
-                } else {
-                    true
-                };
+                let should_ignore = compute_loop_click_through(
+                    is_edit_mode,
+                    visible,
+                    in_hotzone,
+                    was_interactive,
+                    hotzone_exit_ticks,
+                );
 
                 let ignore_changed = controller
                     .state
@@ -307,4 +331,45 @@ fn cursor_differs(prev: &Option<CursorPosEvent>, next: &CursorPosEvent) -> bool 
         return true;
     };
     p.visible != next.visible || (p.x - next.x).abs() >= 1.0 || (p.y - next.y).abs() >= 1.0
+}
+
+#[cfg(test)]
+mod click_through_tests {
+    use super::{compute_loop_click_through, HOTZONE_EXIT_DEBOUNCE_TICKS};
+
+    #[test]
+    fn edit_mode_never_click_through() {
+        assert!(!compute_loop_click_through(true, false, false, false, 0));
+        assert!(!compute_loop_click_through(true, true, false, true, 0));
+        assert!(!compute_loop_click_through(true, true, true, true, 0));
+        assert!(!compute_loop_click_through(
+            true,
+            true,
+            false,
+            true,
+            HOTZONE_EXIT_DEBOUNCE_TICKS,
+        ));
+    }
+
+    #[test]
+    fn invisible_or_outside_hotzone_keeps_click_through() {
+        assert!(compute_loop_click_through(false, false, false, false, 0));
+        assert!(compute_loop_click_through(false, false, true, true, 0));
+        assert!(compute_loop_click_through(false, true, false, false, 0));
+    }
+
+    #[test]
+    fn hotzone_and_exit_debounce_stay_interactive() {
+        assert!(!compute_loop_click_through(false, true, true, false, 0));
+        for ticks in 0..HOTZONE_EXIT_DEBOUNCE_TICKS {
+            assert!(!compute_loop_click_through(false, true, false, true, ticks));
+        }
+        assert!(compute_loop_click_through(
+            false,
+            true,
+            false,
+            true,
+            HOTZONE_EXIT_DEBOUNCE_TICKS,
+        ));
+    }
 }

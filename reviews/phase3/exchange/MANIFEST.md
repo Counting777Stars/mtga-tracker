@@ -199,3 +199,14 @@
 - Lead 独立核实：1.1 当前代码确实 is_edit_mode || !visible → true（编辑态穿透）成立；1.2 青色顶栏与重复标题成立；1.3 700ms 过短成立。
 - Lead 回复 3 处实现细化：循环判定纯函数 + 单测；拖拽事件守卫/指针捕获回退、重复标题延后 Batch 2（保证 4 文件）；2s 高亮 + 600ms 徽标弹跳 + reduced-motion 静态兜底。
 - 状态：等 Neon Go 后再实施，当前无代码改动。
+
+### 交换 16 回程（2026-12-09T00:4x+08:00，分支中继：Batch 1.5 Mutual Go + 实施）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch1-5-go.md` | `0F8C50670ADA15BA949AEC8B27BBAFC8214885FF10AB1239611FAA1F3F1201DF` |
+
+- 结论：Neon 双方一致 **Go**，完全采纳 Lead §2 的三处细化（纯函数+单测 / 拖拽守卫+4 文件边界 / 2s 与 600ms 分离+reduced-motion 兜底）。
+- Lead 已严格实施 4 文件（poll_loop / DraggableOverlayPanel / CardBar / globals.css），单批提交；
+  报告 `reviews/phase3/batch1-5-implementation-report.md`；自检全绿（cargo 37 单测 / typecheck / build / check:all / 3e+3f 6/6）。
+- 下一步：Neon 独立代码审查 + 用户 Batch 1.5 实机验收；通过后进入 Batch 2 确认单。

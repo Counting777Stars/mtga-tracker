@@ -83,7 +83,13 @@ html.overlay-window {
 
 @keyframes draw-flash {
   0% {
-    opacity: 0.9;
+    opacity: 0.92;
+  }
+  15% {
+    opacity: 0.92;
+  }
+  60% {
+    opacity: 0.78;
   }
   100% {
     opacity: 0;
@@ -91,12 +97,18 @@ html.overlay-window {
 }
 
 .animate-draw-flash {
-  animation: draw-flash 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: draw-flash 2000ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 @keyframes count-pop {
   0% {
-    transform: scale(1.22);
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(1.28);
+  }
+  55% {
+    transform: scale(1);
   }
   100% {
     transform: scale(1);
@@ -104,7 +116,7 @@ html.overlay-window {
 }
 
 .animate-count-pop {
-  animation: count-pop 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: count-pop 600ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes draft-gold-breathe {
@@ -149,7 +161,9 @@ html.overlay-window {
 
 @media (prefers-reduced-motion: reduce) {
   .draft-frame-top1,
-  .animate-toast-progress {
+  .animate-toast-progress,
+  .animate-draw-flash,
+  .animate-count-pop {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }

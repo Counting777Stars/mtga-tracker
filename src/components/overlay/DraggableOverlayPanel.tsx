@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { GripHorizontal } from "lucide-react";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import type { PanelAnchor } from "@/types/tracker";
@@ -21,7 +20,6 @@ interface DraggableOverlayPanelProps {
 
 export function DraggableOverlayPanel({
   panelKey,
-  title,
   widthPx,
   zIndexClass = "z-10",
   compactFrame = false,
@@ -59,7 +57,16 @@ export function DraggableOverlayPanel({
   }, [clampedX, clampedY, widthPx, isEditMode]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isEditMode) {
+    if (!isEditMode || e.button !== 0) {
+      return;
+    }
+    const target = e.target as HTMLElement | null;
+    // 编辑态整面板可拖，但交互控件（筛选按钮/滚动条等）仍保持点击语义。
+    if (
+      target?.closest(
+        "button, a, input, select, textarea, [data-no-drag]"
+      )
+    ) {
       return;
     }
     e.preventDefault();
@@ -103,6 +110,11 @@ export function DraggableOverlayPanel({
 
   return (
     <section
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      onLostPointerCapture={handlePointerUp}
       style={{
         left: `${clampedX}px`,
         top: `${clampedY}px`,
@@ -110,7 +122,7 @@ export function DraggableOverlayPanel({
       }}
       className={`fixed ${zIndexClass} frosted-panel shadow-2xl transition-colors duration-180 ease-hdt-ease ${
         isEditMode
-          ? "pointer-events-auto rounded-xl border border-dashed border-edit-mode ring-1 ring-accent-trick/30"
+          ? "pointer-events-auto cursor-grab rounded-xl border border-dashed border-edit-mode ring-1 ring-accent-trick/30 select-none active:cursor-grabbing"
           : zeroPaddingWhenLocked
             ? "pointer-events-none rounded-full"
             : "pointer-events-none rounded-xl"
@@ -118,18 +130,6 @@ export function DraggableOverlayPanel({
         dragging ? "opacity-95" : "opacity-100"
       }`}
     >
-      {isEditMode && (
-        <div
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          className="mb-1 flex cursor-grab items-center justify-between rounded-lg border border-accent-trick/35 bg-accent-trick/10 px-2 py-1 text-[11px] font-medium text-accent-trick active:cursor-grabbing select-none"
-        >
-          <span className="truncate">{title}</span>
-          <GripHorizontal className="h-3.5 w-3.5 shrink-0" />
-        </div>
-      )}
       {children}
     </section>
   );

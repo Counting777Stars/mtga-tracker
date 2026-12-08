@@ -63,7 +63,7 @@ export function CardBar({
     if (!justChanged && !countChanged) {
       return;
     }
-    // F1：HDT / Firestone 风格——按变化方向决定柔光颜色，700ms 平滑衰减；
+    // Batch 1.5：HDT / Firestone 2.0s 三段节奏（亮起→稳态→淡出）；徽标弹跳 600ms。
     // 连抽同名牌时 remainingCount 连续变化会重置计时器并递增 changeSeq 重播。
     setChangeDirection(
       countChanged
@@ -77,7 +77,7 @@ export function CardBar({
     const timer = window.setTimeout(() => {
       setRecentlyChanged(false);
       setChangeDirection(null);
-    }, 700);
+    }, 2000);
     return () => window.clearTimeout(timer);
   }, [justChanged, hoverId, remainingCount]);
 
@@ -132,7 +132,11 @@ export function CardBar({
           : buildCardRadialGradient(card.colors, card.types),
       }}
       className={`group relative flex items-center overflow-hidden rounded border bg-card-bar select-none transition duration-300 ease-hdt-ease ${borderStyle} ${
-        ""
+        recentlyChanged
+          ? changeDirection === "up"
+            ? "bg-emerald-300/10"
+            : "bg-amber-200/10"
+          : ""
       } ${
         depleted ? "opacity-[0.38] grayscale-[40%]" : "opacity-100"
       }`}
@@ -158,15 +162,15 @@ export function CardBar({
         }}
       />
 
-      {/* F1：HDT / Firestone 式柔光——抽牌暖金、增加翡翠绿，700ms 衰减 */}
+      {/* Batch 1.5：2.0s 三段柔光——抽牌暖金、新增翡翠绿（reduced-motion 靠行静态底色兜底） */}
       {recentlyChanged && changeDirection && (
         <div
           key={`${hoverId}-${changeSeq}`}
           aria-hidden="true"
           className={`pointer-events-none absolute inset-0 z-20 animate-draw-flash ${
             changeDirection === "up"
-              ? "bg-gradient-to-r from-emerald-400/45 via-emerald-300/15 to-transparent"
-              : "bg-gradient-to-r from-amber-200/55 via-amber-100/20 to-transparent"
+              ? "bg-gradient-to-r from-emerald-400/45 via-emerald-300/15 to-transparent shadow-[inset_0_0_14px_rgba(52,211,153,0.42)]"
+              : "bg-gradient-to-r from-amber-200/55 via-amber-100/20 to-transparent shadow-[inset_0_0_14px_rgba(251,191,36,0.45)]"
           }`}
         />
       )}
@@ -191,7 +195,11 @@ export function CardBar({
           <div
             key={`count-${changeSeq}`}
             className={`flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/55 px-1.5 py-[2px] text-[10px] leading-[1.25] tabular-nums ${
-              recentlyChanged ? "animate-count-pop text-amber-200" : ""
+              recentlyChanged
+                ? `animate-count-pop ${
+                    changeDirection === "up" ? "text-emerald-300" : "text-amber-200"
+                  }`
+                : ""
             }`}
           >
             {(highlightTier === "S" || highlightTier === "A") && (
