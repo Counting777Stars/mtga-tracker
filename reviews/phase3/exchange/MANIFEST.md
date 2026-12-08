@@ -281,3 +281,14 @@
   Hide/Show 实际执行 info/warn。
 - 报告 `reviews/phase3/batch2c-implementation-report.md`；cargo 41 单测 / vitest 7 / build / check:all / 3e+3f 全绿。
 - 下一步：用户重启实机验证（右侧交互 + 自动隐藏 + 日志 HWND 尺寸），通过后实施 2D build marker。
+
+### 交换 23 去程（2026-12-09T01:1x+08:00，分支中继：2C 实机结果）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch2c-result.md` | `EA4382E4F9B9B2DE3BF72E44EAFB16F94CE7648AA8297256B298C4199F138883` |
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch2c-result-reply.md`（待回） | — |
+
+- 事实：2C 自动隐藏修复成功（用户确认 + auto-hide executed is_vis_after=false）；
+  父/子 HWND 均已 3840×2160（诊断日志），但拖动/筛选仍整体不可用；edit 态没有 EXSTYLE/bounds 日志。
+- 请求：RCA + 2C-2 修复确认单（≤4 文件），含是否切 Tauri 原生穿透路径的裁决与诊断日志方案。
