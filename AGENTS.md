@@ -74,6 +74,7 @@ python tools\arch_guard.py .
 
 ## 审查协作（与 Neon）
 
+- **分工（2026-12-09 起）**：问题根因分析与方案由 Neon 负责；Lead 不自行深挖根因，负责把用户反馈打包成 outbox、独立审阅 Neon 结论（可修正/反对）、按确认方案实施、跑门禁与实机配合验证。
 - 与架构方 Neon 是**双向独立审查**：Neon 的裁决/脚本是审查意见，Lead 需独立验证后决定采纳/修正/反对并留痕；Lead 的提交由 Neon 独立代码审查后阶段才放行，不单向执行。
 - 交换协议见 `reviews/phase3/exchange/README.md`；每份交换文件附用户原始 prompt。
 - **手动巡检（默认）**：需要时运行 `python tools/neon_watch.py check` 检测 `origin/neon/exchange` 新提交（状态存 `.git/neon_watch_state.json`），处理完用 `advance` 标记；**未配置定时任务**，由用户手动告知有推送。需要用户决策（许可证、产品取舍、破坏性变更、凭据/额度）时必须停下并报告，不擅自决定。

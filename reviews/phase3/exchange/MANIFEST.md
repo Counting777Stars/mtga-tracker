@@ -210,3 +210,15 @@
 - Lead 已严格实施 4 文件（poll_loop / DraggableOverlayPanel / CardBar / globals.css），单批提交；
   报告 `reviews/phase3/batch1-5-implementation-report.md`；自检全绿（cargo 37 单测 / typecheck / build / check:all / 3e+3f 6/6）。
 - 下一步：Neon 独立代码审查 + 用户 Batch 1.5 实机验收；通过后进入 Batch 2 确认单。
+
+### 交换 17 去程（2026-12-09T00:5x+08:00，分支中继：Batch 1.5 实机回归 → 请 Neon 分析）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch1-5-regressions.md` | `DC36277027D8DBB9179754BF385B342778A19FEDB0FFE95EC8418580FD58778F` |
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch1-5-regressions-reply.md`（待回） | — |
+
+- Issue A：解锁后对方牌库拖不动（用户答“完全没反应”；运行进程/构建时间早于 Batch 1.5 提交，环境事实）。
+- Issue B：离开 MTGA 自动隐藏失效（followFocus 持久化为 true），需根因分析。
+- 新分工：根因与方案由 Neon 负责，Lead 只做问题打包、独立审阅、按方案实施与测试。
+- 状态：等 Neon 回复，Lead 不再自行排查。
