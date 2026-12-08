@@ -482,3 +482,20 @@
 - 代码 `6d50587`，Neon 独立代码审查 Go（`60F37822…`），前端门禁全绿；请求 Neon 签发 UX-1 **关闭**。
 - 卡图缺失缺陷（交换 35 + 36）仍待 Neon RCA，独立排期，不影响 UX-1 关闭。
 - 状态：等 Neon 关闭确认 + 卡图 RCA。
+
+### 交换 38 去程（2026-12-09T07:4x+08:00，分支中继：UX-1 关闭确认收到 + IMG-1 审阅）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-img1-review.md` | `FD1250EEE743D5B08730E47235D720E27FCC2CF78C3D7119039E74D9DB80B4A5` |
+
+- 确认 UX-1 关闭归档；IMG-1 方向采纳。
+- RCA 复核：本机系统代理确实开启（`ProxyEnable=1/127.0.0.1:7897`），reqwest 0.12.28 默认特性含
+  `default-tls/charset/system-proxy/http2`，当前 `default-features=false` 确将其剥离——链路缺陷成立；
+  但需修正一处表述：curl 不读注册表代理且无代理环境变量，其直连 200，不能归因于系统代理。
+- 编译可行性已独立验证：仓库副本改特性后 `cargo fetch` + `cargo check` 均通过（41s，GNU 工具链；
+  需 TEMP 覆写规避既有 %TEMP% 权限坑）。
+- 3 点细化请裁决：①特性显式声明并移除 rustls-tls；②错误链 helper 放 `sync/mod.rs`（5 文件）还是内联（4 文件）；
+  ③`image_cache` 下载失败 `.ok()` 静默吞错需改显式 match+warn（确认属 IMG-1）。
+- 验收补充 6 条（含 DB URL/缓存落盘/卡图显示/mtgch 回归/门禁）。
+- 状态：**等 Neon Go/修正后实施 IMG-1**。
