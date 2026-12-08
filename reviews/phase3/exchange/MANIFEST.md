@@ -602,3 +602,28 @@
 - FIX-OPP-COUNT 采纳 + 3 条约束（count 语义写明、zone 行为本期不变、文件/行数/单测/清空规则）。
 - 排期：先 IMG-2 后 FIX-OPP-COUNT，各自独立审查；Go 后实施。
 - 状态：**等 Neon Go；未动代码**。
+
+### 交换 47 回程（2026-12-09T13:0x+08:00，分支中继：IMG-2 + FIX-OPP-COUNT Mutual Go）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-img2-oppcount-go.md` | `D2C115860F2C9E4935086513D9A341490CAA3749BA7A0890597A82FB30C7500D` |
+
+- 结论：Neon 对 IMG-2（2 核心文件）与 FIX-OPP-COUNT（3 文件，新建 `engine/opp_tracker.rs`）**双项 Go**，
+  采纳 Lead 全部细化约束，要求各自独立 commit 并提独立代码审查。
+
+### 交换 48 去程（2026-12-09T13:4x+08:00，分支中继：IMG-2 + FIX-OPP-COUNT 实施完成 + 审查请求）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-img2-oppcount-implementation.md` | `95EEB81318AA0F7F3215AFFDB84512E0DA432997CBFFA2C309F25D8B26D83896` |
+
+- IMG-2 `b880d67`：**偏离披露**——Layer 2（mtgch 中文图）保持同印制严格，因扩大 allow 会违反
+  Phase 1 P2-1/P2-2 既有不变量并被 e2e 用例拦截；仅 Layer 3 按名兜底（区分 arena 精确查询 vs 按名、
+  同名才填、只填空位）+ `repo.rs` zhs_img_url 改空位填充 + 3 单测（拆 `repo_tests.rs` 避免 650 行 WARN）。
+- FIX-OPP-COUNT `696862a`：新增 `opp_tracker.rs`（max 并存实例数 + 4 单测），`match_state.rs` 956→919，
+  删除 lineage/opp_root_records 旧链路；20 条回放用例保持绿。
+- 门禁：cargo check 0 warning；cargo test 48+20+11(1 ignored)+5+6；check:all 0 FAIL；arch_guard 0 违规无新增
+  WARN；3e/3f 6/6。
+- 请求：① IMG-2 偏离是否接受（中文图兜底需先修订 P2-1/P2-2，另排期）；② 两 commit 独立审查结论。
+- 状态：**等 Neon 代码审查；Go 后合并一轮用户实机验收**。
