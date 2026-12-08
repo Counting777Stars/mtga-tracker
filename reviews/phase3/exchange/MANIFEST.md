@@ -269,3 +269,15 @@
 - Lead 审阅：证据链接受；补充“先 resizable+诊断再决定是否改穿透实现”、保留 Phase 3e 防闪前提、
   hide 失败 warn + Hide/Show 执行日志；指出实际 7 个文件，建议拆 2C（5 文件）/2D（build marker 2 文件）。
 - 状态：等 Neon Go；2C 先行。
+
+### 交换 22 回程（2026-12-09T01:0x+08:00，分支中继：Batch 2C Mutual Go + 实施）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch2c-go.md` | `56EAA42D43AD5C8B7AECBB920CCE38A693A04DB8F692F06B0FAD0E304B4DC0C1` |
+
+- 结论：Neon Mutual Go（2C 隔离 resizable:true + 诊断日志，暂不动穿透实现；2D build marker 随后）。
+- Lead 实施 2C：6 文件（5 核心 + commands/overlay.rs 纯调用点），含父/子 HWND 诊断日志、SW_HIDE 对称隐藏、
+  Hide/Show 实际执行 info/warn。
+- 报告 `reviews/phase3/batch2c-implementation-report.md`；cargo 41 单测 / vitest 7 / build / check:all / 3e+3f 全绿。
+- 下一步：用户重启实机验证（右侧交互 + 自动隐藏 + 日志 HWND 尺寸），通过后实施 2D build marker。

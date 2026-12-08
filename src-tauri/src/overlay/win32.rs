@@ -1,3 +1,5 @@
+use tracing::info;
+
 use crate::error::AppError;
 use crate::models::{GameWindowMetrics, LogicalRect, PhysicalRect};
 use crate::traits::OverlayPlatform;
@@ -80,6 +82,78 @@ impl OverlayPlatform for WindowsOverlayPlatform {
             let _ = ShowWindow(hwnd, SW_SHOWNA);
         }
         true
+    }
+
+    fn hide_overlay_window(&self, overlay_hwnd: isize) -> bool {
+        use windows::Win32::Foundation::HWND;
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_HIDE};
+        if overlay_hwnd == 0 {
+            return false;
+        }
+        let hwnd = HWND(overlay_hwnd as *mut core::ffi::c_void);
+        unsafe {
+            let _ = ShowWindow(hwnd, SW_HIDE);
+        }
+        true
+    }
+
+    fn log_overlay_window_bounds(
+        &self,
+        overlay_hwnd: isize,
+        requested_width: u32,
+        requested_height: u32,
+        dpr: f64,
+    ) {
+        use windows::Win32::Foundation::{HWND, RECT};
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetWindow, GetWindowLongPtrW, GetWindowRect, GWL_EXSTYLE, GW_CHILD, GW_HWNDNEXT,
+            WS_EX_TRANSPARENT,
+        };
+        if overlay_hwnd == 0 {
+            return;
+        }
+        let hwnd = HWND(overlay_hwnd as *mut core::ffi::c_void);
+        let extent = |window: HWND| -> (i32, i32, u32, u32) {
+            let mut rect = RECT::default();
+            if unsafe { GetWindowRect(window, &mut rect) }.is_err() {
+                return (0, 0, 0, 0);
+            }
+            (
+                rect.left,
+                rect.top,
+                (rect.right - rect.left).max(0) as u32,
+                (rect.bottom - rect.top).max(0) as u32,
+            )
+        };
+        let (x, y, width, height) = extent(hwnd);
+        let style = unsafe { GetWindowLongPtrW(hwnd, GWL_EXSTYLE) };
+        let transparent = (style & WS_EX_TRANSPARENT.0 as isize) != 0;
+        info!(
+            overlay_hwnd,
+            x,
+            y,
+            width,
+            height,
+            requested_width,
+            requested_height,
+            dpr = format!("{dpr:.2}"),
+            transparent,
+            "overlay window bounds"
+        );
+        let mut child = match unsafe { GetWindow(hwnd, GW_CHILD) } {
+            Ok(window) => window,
+            Err(_) => return,
+        };
+        let mut index = 0;
+        while !child.0.is_null() && index < 4 {
+            let (cx, cy, cw, ch) = extent(child);
+            info!(index, cx, cy, cw, ch, "overlay child window bounds");
+            child = match unsafe { GetWindow(child, GW_HWNDNEXT) } {
+                Ok(window) => window,
+                Err(_) => break,
+            };
+            index += 1;
+        }
     }
 
     fn enable_dpi_awareness(&self) {

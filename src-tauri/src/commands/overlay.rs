@@ -35,7 +35,13 @@ pub async fn toggle_overlay_window(
         )?;
     } else {
         state.overlay_controller.set_user_manually_hidden(true);
-        hide_overlay_and_reset(&app, &window, &state.overlay_controller, false)?;
+        hide_overlay_and_reset(
+            &app,
+            &window,
+            &state.overlay_controller,
+            state.overlay_platform.as_ref(),
+            false,
+        )?;
     }
     Ok(next)
 }

@@ -186,12 +186,40 @@ pub fn spawn_overlay_polling_loop(
 
             match action {
                 FocusVisibilityAction::HideAndMarkAutoHidden => {
-                    debug!("overlay auto-hide after sustained unfocus");
-                    let _ = hide_overlay_and_reset(&app, &overlay, &controller, true);
+                    let result = hide_overlay_and_reset(
+                        &app,
+                        &overlay,
+                        &controller,
+                        platform.as_ref(),
+                        true,
+                    );
+                    let is_vis_after = overlay.is_visible().unwrap_or(true);
+                    match result {
+                        Ok(()) => info!(
+                            is_vis_after,
+                            mtga_state = ?mtga_state,
+                            edit = is_edit_mode,
+                            follow = follow_focus,
+                            "auto-hide executed"
+                        ),
+                        Err(err) => warn!(
+                            error = %err.message,
+                            is_vis_after,
+                            "auto-hide failed"
+                        ),
+                    }
                     continue;
                 }
                 FocusVisibilityAction::Show => {
                     let _ = show_and_align_overlay(&app, &overlay, &controller, platform.as_ref());
+                    let is_vis_after = overlay.is_visible().unwrap_or(false);
+                    info!(
+                        is_vis_after,
+                        mtga_state = ?mtga_state,
+                        edit = is_edit_mode,
+                        follow = follow_focus,
+                        "auto-show executed"
+                    );
                 }
                 FocusVisibilityAction::NoChange => {}
             }

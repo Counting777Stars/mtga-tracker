@@ -36,7 +36,7 @@
         "skipTaskbar": true,
         "shadow": false,
         "focus": false,
-        "resizable": false,
+        "resizable": true,
         "visible": false
       }
     ],

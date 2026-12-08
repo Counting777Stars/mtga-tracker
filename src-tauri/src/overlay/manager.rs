@@ -590,6 +590,21 @@ pub fn show_and_align_overlay(
         overlay.show().map_err(|e| AppError::io(e.to_string()))?;
     }
 
+    // Batch 2C：对齐后打印父/子 HWND 物理尺寸，确认 WebView2 输入区跟随窗口放大。
+    {
+        let (requested_w, requested_h) = match mtga_opt.as_ref() {
+            Some(mtga) if !mtga.minimized => {
+                (mtga.physical_rect.width, mtga.physical_rect.height)
+            }
+            _ => platform
+                .primary_work_area()
+                .map(|work| (work.width, work.height))
+                .unwrap_or((0, 0)),
+        };
+        let dpr = overlay.scale_factor().unwrap_or(1.0);
+        platform.log_overlay_window_bounds(overlay_hwnd, requested_w, requested_h, dpr);
+    }
+
     let is_edit = controller.is_edit_mode();
     let zones = controller.get_hotzones();
 
@@ -663,9 +678,20 @@ pub fn hide_overlay_and_reset(
     app: &AppHandle,
     overlay: &WebviewWindow,
     controller: &OverlayController,
+    platform: &dyn OverlayPlatform,
     mark_auto_hidden: bool,
 ) -> Result<(), AppError> {
-    overlay.hide().map_err(|e| AppError::io(e.to_string()))?;
+    // Batch 2C：raw `SW_SHOWNA` 显示会绕过 Tauri 的可见性状态，导致 `overlay.hide()`
+    // 可能 no-op；这里先走平台级 SW_HIDE，再调 Tauri hide（失败只告警，不中断状态清理）。
+    let overlay_hwnd = overlay_hwnd_as_isize(overlay);
+    let platform_hidden = overlay_hwnd != 0 && platform.hide_overlay_window(overlay_hwnd);
+    if let Err(err) = overlay.hide() {
+        warn!(
+            error = %err,
+            platform_hidden,
+            "overlay.hide failed after platform SW_HIDE"
+        );
+    }
     if let Ok(mut guard) = controller.state.lock() {
         guard.auto_hidden_by_focus = mark_auto_hidden;
         guard.last_applied_physical_rect = None;

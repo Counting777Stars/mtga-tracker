@@ -57,6 +57,23 @@ pub trait OverlayPlatform: Send + Sync {
         false
     }
 
+    /// Hides the overlay via platform `SW_HIDE` so it stays symmetric with
+    /// `show_overlay_no_activate`（否则 Tauri/tao 内部可见性缓存不一致，`overlay.hide()` 会 no-op）。
+    fn hide_overlay_window(&self, _overlay_hwnd: isize) -> bool {
+        false
+    }
+
+    /// One-line diagnostics after alignment: parent + child HWND physical bounds, DPI and
+    /// `WS_EX_TRANSPARENT` bit（用于确认 WebView2 输入区是否跟随窗口放大）。
+    fn log_overlay_window_bounds(
+        &self,
+        _overlay_hwnd: isize,
+        _requested_width: u32,
+        _requested_height: u32,
+        _dpr: f64,
+    ) {
+    }
+
     fn set_click_through(&self, overlay_hwnd: isize, ignore: bool) -> Result<(), AppError>;
 
     fn get_cursor_logical(&self, reference_hwnd: isize) -> Option<(f64, f64)>;
