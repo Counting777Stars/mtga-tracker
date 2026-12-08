@@ -76,7 +76,7 @@ python tools\arch_guard.py .
 
 - 与架构方 Neon 是**双向独立审查**：Neon 的裁决/脚本是审查意见，Lead 需独立验证后决定采纳/修正/反对并留痕；Lead 的提交由 Neon 独立代码审查后阶段才放行，不单向执行。
 - 交换协议见 `reviews/phase3/exchange/README.md`；每份交换文件附用户原始 prompt。
-- **自动巡检**：`python tools/neon_watch.py check` 检测 `origin/neon/exchange` 新提交（状态存 `.git/neon_watch_state.json`），处理完用 `advance` 标记；已配置每 10 分钟定时任务自动开展业务。需要用户决策（许可证、产品取舍、破坏性变更、凭据/额度）时必须停下并报告，不擅自决定。
+- **自动巡检**：`python tools/neon_watch.py check` 检测 `origin/neon/exchange` 新提交（状态存 `.git/neon_watch_state.json`），处理完用 `advance` 标记；已配置**每分钟**定时任务自动开展业务（调度器 rrule 最小粒度为 1 分钟，不支持 30s）。需要用户决策（许可证、产品取舍、破坏性变更、凭据/额度）时必须停下并报告，不擅自决定。
 
 ## 已知欠账
 
