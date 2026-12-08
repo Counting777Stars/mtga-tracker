@@ -11,7 +11,6 @@ import { ManaCost } from "./ManaCost";
 function CardPreviewFace({
   card,
   localPath,
-  fallbackArtPath,
   faceTitle,
   enSubtitle,
   oracleText,
@@ -20,7 +19,6 @@ function CardPreviewFace({
 }: {
   card: CardMeta;
   localPath: string | null;
-  fallbackArtPath?: string | null;
   faceTitle: string;
   enSubtitle?: string | null;
   oracleText: string;
@@ -34,7 +32,6 @@ function CardPreviewFace({
 
   const imgFailed = failedPath !== null && failedPath === localPath;
   const src = !imgFailed ? toAssetUrl(localPath) : null;
-  const artSrc = !imgFailed ? toAssetUrl(fallbackArtPath ?? null) : null;
   const stripe = resolveIdentityStripeColor(card);
 
   return (
@@ -42,11 +39,11 @@ function CardPreviewFace({
       style={{ width: `${widthPx}px` }}
       className="overflow-hidden rounded-[10px] border border-white/15 bg-card-bar shadow-2xl"
     >
-      {src || artSrc ? (
+      {src ? (
         <img
-          src={(src ?? artSrc)!}
+          src={src}
           alt={faceTitle}
-          onError={() => setFailedPath(localPath ?? fallbackArtPath ?? null)}
+          onError={() => setFailedPath(localPath)}
           className="aspect-[5/7] w-full object-cover"
         />
       ) : (
@@ -101,29 +98,26 @@ export function CardHoverPreview() {
 
   // Phase 3e R3：中英混排/补充条会让固定估值失效，改为实测整块预览高度并钳制。
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const [measured, setMeasured] = useState<{ key: string; height: number }>({
-    key: "",
-    height: 0,
-  });
+  const [measuredHeight, setMeasuredHeight] = useState(0);
+  const [paintReady, setPaintReady] = useState(false);
   const hoverKey = activeHover
     ? `${activeHover.payload.card.arenaId}:${activeHover.payload.card.isDfc ? "dfc" : "single"}`
     : "";
 
+  useEffect(() => {
+    // F3：切换新卡首帧先隐藏，等实测高度完成后再显示，避免位置跳动闪一下。
+    setPaintReady(false);
+  }, [hoverKey]);
+
   useLayoutEffect(() => {
     const el = contentRef.current;
-    if (!el || !hoverKey) {
+    if (!el) {
+      setMeasuredHeight(0);
       return;
     }
-    // H1：可见性由「当前卡是否已实测」派生，而不是先显示再清除——避免闪现一帧后消失。
-    const measure = () => {
-      const height = el.getBoundingClientRect().height;
-      setMeasured((prev) =>
-        prev.key === hoverKey && Math.abs(prev.height - height) < 0.5
-          ? prev
-          : { key: hoverKey, height }
-      );
-    };
+    const measure = () => setMeasuredHeight(el.getBoundingClientRect().height);
     measure();
+    setPaintReady(true);
     const observer =
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     observer?.observe(el);
@@ -142,8 +136,7 @@ export function CardHoverPreview() {
   const faceWidth = card.isDfc ? 210 : 240;
   const totalWidth = card.isDfc ? faceWidth * 2 + 8 : faceWidth;
   const fallbackHeight = card.isDfc ? 372 : 418;
-  const isMeasured = measured.key === hoverKey && measured.height > 0;
-  const estimatedHeight = isMeasured ? measured.height : fallbackHeight;
+  const estimatedHeight = measuredHeight > 0 ? measuredHeight : fallbackHeight;
 
   const safeX = (gameRect.safeViewport?.x ?? gameRect.x) - gameRect.x;
   const safeY = (gameRect.safeViewport?.y ?? gameRect.y) - gameRect.y;
@@ -181,7 +174,7 @@ export function CardHoverPreview() {
         width: `${totalWidth}px`,
         maxHeight: Math.max(160, safeH - 16),
         overflowY: "auto",
-        opacity: isMeasured ? 1 : 0,
+        opacity: paintReady ? 1 : 0,
       }}
       className="pointer-events-none fixed z-50 space-y-2 transition duration-180 ease-hdt-ease"
     >
@@ -189,7 +182,6 @@ export function CardHoverPreview() {
         <CardPreviewFace
           card={card}
           localPath={card.localFrontImgPath}
-          fallbackArtPath={card.localArtCropPath}
           faceTitle={frontTitle}
           enSubtitle={isCardZh ? card.nameEn.split(" // ")[0] : null}
           oracleText={frontText}
@@ -200,7 +192,6 @@ export function CardHoverPreview() {
           <CardPreviewFace
             card={card}
             localPath={card.localBackImgPath}
-            fallbackArtPath={null}
             faceTitle={backTitle}
             enSubtitle={isCardZh ? card.nameEn.split(" // ")[1] ?? null : null}
             oracleText={backText}

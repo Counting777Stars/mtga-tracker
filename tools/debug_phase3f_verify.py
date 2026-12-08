@@ -53,9 +53,13 @@ def check_f2_image_hydration(root: Path) -> CheckResult:
     has_and_fix = bool(
         re.search(r"front_img_path\.is_some\(\)\s*&&\s*images\.art_crop_path\.is_some\(\)", match_cmd)
     )
+    overlay_app = _read(root / "src" / "windows" / "OverlayApp.tsx")
+    collects_gy = "playerGraveyard" in overlay_app
     reasons = []
     if has_or_bug or not has_and_fix:
         reasons.append("match_cmd.rs 仍使用 front_img_path || art_crop_path（应改为 && 同时要求两张图齐全）")
+    if not collects_gy:
+        reasons.append("OverlayApp.tsx 的 ensureCards 未收集 playerGraveyard 卡牌 ID")
     if not reasons:
         return CheckResult("F2", "卡图水合 && 校验 + 坟场 ID 收集", True, "match_cmd.rs 已改为 && 且前端补全收集坟场卡牌")
     return CheckResult("F2", "卡图水合 && 校验 + 坟场 ID 收集", False, "；".join(reasons))

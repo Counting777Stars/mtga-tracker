@@ -19,7 +19,7 @@
 | **Phase 3e**：实机回归修复 + 自动化门禁（R1 抽牌提示 / R2 解锁消失 / R3 hover 越界 / R4 坟场热区与兄弟位移 / R5 穿透抖动） | ✅ **已完成**（2026-12-08），待实机复测 | Neon 裁决 D-R1~D-R7 + 两份零依赖脚本全部转绿；`check:all` 已含 vitest 单测 | `debug_phase3e_verify` **6/6**；`arch_guard` 违规 0；`test:unit` 3 passed；`cargo test` 73 项（72 passed/1 ignored）；`check:all` 0 FAIL；build 326.98 kB；详见 `reviews/phase3/phase3e-implementation-report.md` |
 | **Phase 3f**：实机精修（F1 HDT 抽牌动效 / F2 卡图水合与重试 / F3 外部 hover 门控 / F4 热区上限与对方牌库 / F5 取消等待栏） | ✅ **已完成**（2026-12-08），待实机复测 | Neon Phase 3f 精修指令 + `debug_phase3f_verify.py`（独立复核修正其 F3 负索引 bug） | 3f 脚本 **6/6**、3e 脚本 **6/6**；`cargo test` 75 项（74 passed/1 ignored）；`check:all` 0 FAIL；build 326.03 kB |
 
-| **Phase 3g**：热修（H1 悬浮卡图闪现 / H2 对方牌库漏法术瞬间 / H3 移除坟场放逐显示 / H4 按类型分类+固定排序） | ✅ **已完成**（2026-12-08），待实机复测 | Neon Phase 3g 热修指令（独立复核：H1 根因成立、H2 过滤条件实锤、H3 自检脚本随产品同步） | 3e/3f 自检 **6/6**；`cargo test` 76 项（新增对手坟场回归单测）；`check:all` 0 FAIL；build 325.70 kB；详见 `reviews/phase3/phase3g-implementation-report.md` |
+> **2026-12-08 回退记录**：Phase 3g/3h 改动引发回归（顶部类型筛选锁定态点不动、编辑态显示异常），代码已回退到 `25e3439`（Phase 3f 基线）。**后续每次动手前先把方案发 Neon 讨论**，达成一致再改。
 
 > **2026-12-07 横切变更**：① 界面语言与卡牌语言彻底隔离——`getDisplayFrontName` 参数收紧为 `"zh" | "en"`，`CardBar`/`BombAlertToast`/`DraftCardOverlays`/`OpponentPanel`/`CardHoverPreview`/查卡结果全部改读 `preferredArtLang`，`t(...)` 仍只服务 UI 标签；② 旧版 PySide6 展示层归档至 `legacy/pyside6-client/`，`client/` 仅保留 `data/ml/licensing/log` 引擎层（`server/` 仍依赖，勿再拆）。
 >

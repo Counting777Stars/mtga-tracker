@@ -126,13 +126,6 @@ pub fn spawn_overlay_polling_loop(
                 unfocused_ticks = 0;
             }
 
-            if matches!(action, FocusVisibilityAction::Show)
-                && controller.user_manually_hidden()
-            {
-                // 用户主动隐藏优先于任何自动恢复（否则托盘/Dashboard 隐藏会被焦点恢复打回）。
-                action = FocusVisibilityAction::NoChange;
-            }
-
             match action {
                 FocusVisibilityAction::HideAndMarkAutoHidden => {
                     debug!("overlay auto-hide after sustained unfocus");

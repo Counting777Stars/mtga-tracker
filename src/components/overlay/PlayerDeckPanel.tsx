@@ -1,54 +1,38 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CardBar } from "@/components/card/CardBar";
-import {
-  DECK_FILTER_OPTIONS,
-  deckCategory,
-  sortDeckEntries,
-  type DeckCategory,
-} from "@/lib/deckSort";
+import { Hotzone } from "./Hotzone";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
+import type { DeckSortKey } from "@/types/tracker";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
-import { Hotzone } from "./Hotzone";
+import { ZoneSection } from "./ZoneSection";
+
+const SORT_OPTIONS: { key: DeckSortKey; labelKey: string }[] = [
+  { key: "cmc", labelKey: "overlay.sortCmc" },
+  { key: "type", labelKey: "overlay.sortType" },
+  { key: "color", labelKey: "overlay.sortColor" },
+  { key: "name", labelKey: "overlay.sortName" },
+];
 
 export function PlayerDeckPanel() {
   const { t } = useTranslation();
   const match = useMatchStore((s) => s.matchState);
+  const deckView = useMatchStore((s) => s.deckView);
+  const setDeckSortKey = useMatchStore((s) => s.setDeckSortKey);
+  const toggleLandsLast = useMatchStore((s) => s.toggleLandsLast);
   const safeHeight = useLayoutStore((s) => s.gameRect.safeViewport.height);
 
-  const [category, setCategory] = useState<DeckCategory>("all");
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [overflowing, setOverflowing] = useState(false);
 
-  const listMaxHeight = Math.max(240, Math.round((safeHeight || 1080) - 220));
-
-  // H4：统一默认排序（CMC → 颜色 → 名称），「全部」视图地牌置底。
-  const sortedDeck = useMemo(
-    () => sortDeckEntries(match.playerDeck),
-    [match.playerDeck]
-  );
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<DeckCategory, number>([["all", 0]]);
-    for (const entry of sortedDeck) {
-      const key = deckCategory(entry.card);
-      counts.set(key, (counts.get(key) ?? 0) + entry.remainingCount);
-      counts.set("all", (counts.get("all") ?? 0) + entry.remainingCount);
-    }
-    return counts;
-  }, [sortedDeck]);
-  const visibleDeck = useMemo(
-    () =>
-      category === "all"
-        ? sortedDeck
-        : sortedDeck.filter((entry) => deckCategory(entry.card) === category),
-    [sortedDeck, category]
-  );
 
   const lib = Math.max(0, match.playerLibraryCount);
   const landPct = lib > 0 ? Math.round((match.playerLandsRemaining / lib) * 100) : 0;
   const spellPct = lib > 0 ? Math.max(0, 100 - landPct) : 0;
+  // 常规 40/60 张直接展开；只有内容真的溢出时才出现滚动条热区（ruling D3）。
+  const listMaxHeight = Math.max(240, Math.round((safeHeight || 1080) - 200));
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -66,12 +50,12 @@ export function PlayerDeckPanel() {
       window.cancelAnimationFrame(rafId);
       observer?.disconnect();
     };
-  }, [visibleDeck.length, listMaxHeight]);
+  }, [match.playerDeck.length, listMaxHeight]);
 
   useEffect(() => {
-    // H4：筛选项与列表行数变化会推移滚动条热区，主动重同步一次坐标。
+    // D-R4：牌库行数变化会把下方坟场/放逐热区整体推移，主动重同步坐标。
     requestHotzoneResync();
-  }, [visibleDeck.length, overflowing, category]);
+  }, [match.playerDeck.length, overflowing]);
 
   return (
     <DraggableOverlayPanel
@@ -82,9 +66,9 @@ export function PlayerDeckPanel() {
     >
       <div className="space-y-2">
         {/* Panel Header */}
-        <div className="space-y-1 border-b border-hairline px-1 pb-2">
+        <div className="space-y-1 border-b border-hairline pb-2 px-1">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-semibold text-text-primary">
+            <span className="text-xs font-semibold text-text-primary truncate">
               {t("overlay.playerDeckTitle")}
             </span>
             <div className="flex items-center gap-1 text-[10px] tabular-nums">
@@ -101,7 +85,7 @@ export function PlayerDeckPanel() {
 
           <div className="flex items-center justify-between text-[11px] text-text-secondary tabular-nums">
             <span className="truncate">{match.formatLabel}</span>
-            <span className="shrink-0 font-semibold text-text-primary">
+            <span className="font-semibold text-text-primary shrink-0">
               {t("overlay.libraryCount", { count: lib })}
             </span>
           </div>
@@ -116,28 +100,38 @@ export function PlayerDeckPanel() {
             <span>{t("overlay.spellRatio", { pct: spellPct })}</span>
           </div>
 
-          {/* H4：按卡牌类型分类查看（锁定态可直接点） */}
+          {/* Sort controls (ruling D3 + D-Q2：锁定态可直接点) */}
           <Hotzone
-            id="deck-type-filter"
-            className="flex flex-wrap items-center gap-0.5 rounded px-0.5 py-0.5 text-[10px]"
+            id="deck-sort-bar"
+            className="rounded px-0.5 py-0.5 text-[10px]"
           >
-            {DECK_FILTER_OPTIONS.map((option) => (
+            <div className="flex items-center gap-0.5">
+            {SORT_OPTIONS.map((option) => (
               <button
                 key={option.key}
                 type="button"
-                onClick={() => setCategory(option.key)}
+                onClick={() => setDeckSortKey(option.key)}
                 className={`rounded px-1 py-0.5 transition-colors ${
-                  category === option.key
+                  deckView.sortKey === option.key
                     ? "bg-accent-trick/20 text-accent-trick"
                     : "text-text-secondary hover:text-text-primary"
                 }`}
               >
                 {t(option.labelKey)}
-                <span className="ml-0.5 opacity-60">
-                  {categoryCounts.get(option.key) ?? 0}
-                </span>
               </button>
             ))}
+            <button
+              type="button"
+              onClick={toggleLandsLast}
+              className={`ml-auto rounded px-1 py-0.5 transition-colors ${
+                deckView.landsLast
+                  ? "bg-white/10 text-text-primary"
+                  : "text-text-secondary hover:text-text-primary"
+              }`}
+            >
+                {t("overlay.landsLast")}
+              </button>
+            </div>
           </Hotzone>
         </div>
 
@@ -148,28 +142,22 @@ export function PlayerDeckPanel() {
             className="overlay-scroll space-y-1 overflow-y-auto pr-0.5"
             style={{ maxHeight: listMaxHeight }}
           >
-            {visibleDeck.length === 0 ? (
-              <div className="rounded-lg border border-dashed border-hairline px-2 py-3 text-center text-[10px] text-text-secondary">
-                {t("overlay.deckFilterEmpty")}
-              </div>
-            ) : (
-              visibleDeck.map((entry) => {
-                const pctText = `${Math.round(entry.drawProbability * 100)}%`;
-                return (
-                  <CardBar
-                    key={`player-${entry.card.arenaId}`}
-                    hoverId={`player-${entry.card.arenaId}`}
-                    card={entry.card}
-                    context="match"
-                    rightText={`×${entry.remainingCount}`}
-                    rightSubtext={entry.remainingCount > 0 ? pctText : "0%"}
-                    remainingCount={entry.remainingCount}
-                    depleted={entry.remainingCount === 0}
-                    justChanged={entry.justChanged}
-                  />
-                );
-              })
-            )}
+            {match.playerDeck.map((entry) => {
+              const pctText = `${Math.round(entry.drawProbability * 100)}%`;
+              return (
+                <CardBar
+                  key={`player-${entry.card.arenaId}`}
+                  hoverId={`player-${entry.card.arenaId}`}
+                  card={entry.card}
+                  context="match"
+                  rightText={`×${entry.remainingCount}`}
+                  rightSubtext={entry.remainingCount > 0 ? pctText : "0%"}
+                  remainingCount={entry.remainingCount}
+                  depleted={entry.remainingCount === 0}
+                  justChanged={entry.justChanged}
+                />
+              );
+            })}
           </div>
           {overflowing && (
             <Hotzone
@@ -181,6 +169,17 @@ export function PlayerDeckPanel() {
             />
           )}
         </div>
+
+        <ZoneSection
+          title={t("overlay.myGraveyard")}
+          entries={match.playerGraveyard}
+          hotzoneId="zone-player-graveyard"
+        />
+        <ZoneSection
+          title={t("overlay.myExile")}
+          entries={match.playerExile}
+          hotzoneId="zone-player-exile"
+        />
       </div>
     </DraggableOverlayPanel>
   );

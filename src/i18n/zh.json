@@ -120,14 +120,7 @@
     "showOnStart": "启动显示悬浮窗",
     "openManaLabel": "开放费用 {{total}}",
     "opponentDeckTitle": "对方牌库",
-    "opponentDeckEmpty": "暂无已暴露的牌",
-    "deckFilterAll": "全部",
-    "deckFilterCreature": "生物",
-    "deckFilterSorcery": "法术",
-    "deckFilterInstant": "瞬间",
-    "deckFilterOther": "其他",
-    "deckFilterLand": "地",
-    "deckFilterEmpty": "该分类暂无牌"
+    "opponentDeckEmpty": "暂无已暴露的牌"
   },
   "health": {
     "title": "运行环境健康检查",

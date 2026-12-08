@@ -1,17 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { CardBar } from "@/components/card/CardBar";
-import {
-  DECK_FILTER_OPTIONS,
-  deckCategory,
-  sortDeckEntries,
-  type DeckCategory,
-} from "@/lib/deckSort";
 import { useMatchStore } from "@/stores/matchStore";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import type { CardMeta, ManaColor } from "@/types/tracker";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
-import { Hotzone } from "./Hotzone";
 
 const MANA_COLORS: { color: ManaColor; bg: string }[] = [
   { color: "W", bg: "bg-mana-W text-black" },
@@ -31,7 +24,6 @@ export function OpponentPanel() {
   const { t } = useTranslation();
   const match = useMatchStore((s) => s.matchState);
   const isLimited = match.formatCategory === "limited";
-  const [category, setCategory] = useState<DeckCategory>("all");
   const openMana = match.opponentOpenMana;
 
   // F4：对方不再按坟场/放逐/手牌/战场拆区，所有已暴露明牌按 arenaId 去重合并数量。
@@ -69,26 +61,7 @@ export function OpponentPanel() {
     return Array.from(byArenaId.values());
   }, [match.opponentPlayed, match.opponentHandSlots, match.opponentThreats]);
 
-  // H4：对方牌库与己方共用默认排序（CMC → 颜色 → 名称）。
-  const sortedCards = useMemo(() => sortDeckEntries(mergedCards), [mergedCards]);
-
-  const categoryCounts = useMemo(() => {
-    const counts = new Map<DeckCategory, number>([["all", sortedCards.length]]);
-    for (const entry of sortedCards) {
-      const key = deckCategory(entry.card);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return counts;
-  }, [sortedCards]);
-  const visibleCards = useMemo(
-    () =>
-      category === "all"
-        ? sortedCards
-        : sortedCards.filter((entry) => deckCategory(entry.card) === category),
-    [sortedCards, category]
-  );
-
-  const resyncKey = visibleCards.map((entry) => entry.card.arenaId).join(",");
+  const resyncKey = mergedCards.map((entry) => entry.card.arenaId).join(",");
   // 面板内容高度变化会把同面板热区推移，主动重同步一次。
   // 必须放 useEffect：渲染阶段调用副作用会违反 React 纯函数约束（Phase 3f P3-2）。
   useEffect(() => {
@@ -109,7 +82,7 @@ export function OpponentPanel() {
             {t("overlay.opponentDeckTitle")}
           </span>
           <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-text-secondary tabular-nums">
-            {t("overlay.cardCount", { count: visibleCards.length })}
+            {t("overlay.cardCount", { count: mergedCards.length })}
           </span>
         </div>
 
@@ -137,42 +110,18 @@ export function OpponentPanel() {
           </div>
         )}
 
-        {/* 对方牌库筛选（与己方一致，Phase 3g 后续） */}
-        <Hotzone
-          id="opp-deck-type-filter"
-          className="flex flex-wrap items-center gap-0.5 rounded px-0.5 py-0.5 text-[10px]"
-        >
-          {DECK_FILTER_OPTIONS.map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              onClick={() => setCategory(option.key)}
-              className={`rounded px-1 py-0.5 transition-colors ${
-                category === option.key
-                  ? "bg-accent-trick/20 text-accent-trick"
-                  : "text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              {t(option.labelKey)}
-              <span className="ml-0.5 opacity-60">
-                {categoryCounts.get(option.key) ?? 0}
-              </span>
-            </button>
-          ))}
-        </Hotzone>
-
         {/* 对方牌库：所有已暴露明牌统一列表 */}
         <div className="space-y-1 border-t border-hairline pt-2">
           <div className="px-0.5 text-[10px] font-medium text-text-secondary">
             {t("overlay.opponentDeckTitle")}
           </div>
-          {visibleCards.length === 0 ? (
+          {mergedCards.length === 0 ? (
             <div className="rounded-lg border border-dashed border-hairline px-2 py-3 text-center text-[10px] text-text-secondary">
               {t("overlay.opponentDeckEmpty")}
             </div>
           ) : (
             <div className="overlay-scroll max-h-[280px] space-y-1 overflow-y-auto pr-0.5">
-              {visibleCards.map((entry) => (
+              {mergedCards.map((entry) => (
                 <CardBar
                   key={`opp-merged-${entry.card.arenaId}`}
                   hoverId={`opp-merged-${entry.card.arenaId}`}
