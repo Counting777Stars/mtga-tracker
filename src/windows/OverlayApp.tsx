@@ -8,7 +8,6 @@ import { EditPlaceholderPanel } from "@/components/overlay/EditPlaceholderPanel"
 import { HotzoneDebugLayer } from "@/components/overlay/HotzoneDebugLayer";
 import { OpponentPanel } from "@/components/overlay/OpponentPanel";
 import { PlayerDeckPanel } from "@/components/overlay/PlayerDeckPanel";
-import { WaitingStatusBar } from "@/components/overlay/WaitingStatusBar";
 import {
   getLiveMatchSnapshot,
   isTauriRuntime,
@@ -153,6 +152,8 @@ export function OverlayApp() {
         store.applyMatchUpdate(snapshot);
         store.ensureCards([
           ...snapshot.playerDeck.map((count) => count.arenaId),
+          ...snapshot.playerGraveyard.map((entry) => entry.arenaId),
+          ...snapshot.playerExile.map((entry) => entry.arenaId),
           ...snapshot.opponentPlayed.map((count) => count.arenaId),
           ...snapshot.opponentRevealedHandGrpIds,
           ...snapshot.opponentOpenManaLandGrpIds,
@@ -216,6 +217,8 @@ export function OverlayApp() {
         store.applyMatchUpdate(snapshot);
         store.ensureCards([
           ...snapshot.playerDeck.map((count) => count.arenaId),
+          ...snapshot.playerGraveyard.map((entry) => entry.arenaId),
+          ...snapshot.playerExile.map((entry) => entry.arenaId),
           ...snapshot.opponentPlayed.map((count) => count.arenaId),
           ...snapshot.opponentRevealedHandGrpIds,
           ...snapshot.opponentOpenManaLandGrpIds,
@@ -309,8 +312,7 @@ export function OverlayApp() {
       {activeScene === "match" &&
         (isWaitingForMatch ? (
           <>
-            {/* Live 模式且无对局：可拖迷你状态条（D7/Q6） */}
-            <WaitingStatusBar />
+            {/* F5：无对局时不再显示等待悬浮栏，保持透明干净 */}
             {/* D-Q4④：编辑态且无对局时给出主面板占位骨架，方便提前拖位置 */}
             {isEditMode && (
               <>

@@ -81,6 +81,32 @@ html.overlay-window {
   animation: card-sweep 550ms var(--ease-hdt) forwards;
 }
 
+@keyframes draw-flash {
+  0% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-draw-flash {
+  animation: draw-flash 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes count-pop {
+  0% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-count-pop {
+  animation: count-pop 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @keyframes draft-gold-breathe {
   0%,
   100% {

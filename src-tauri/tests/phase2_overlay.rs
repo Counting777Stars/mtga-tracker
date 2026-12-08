@@ -43,7 +43,8 @@ fn test_click_through_four_state_matrix_and_hotzones() {
     assert!(is_in_any_hotzone(820.0, 488.0, &zones));
     assert!(!is_in_any_hotzone(100.0, 100.0, &zones));
 
-    // Oversized / NaN / excessive hotzones rejected
+    // Phase 3f：单条异常热区改为 warn + 跳过，不再整包拒收（避免一条坏热区
+    // 连坐吞掉滚动条/坟场表头）；只有超过总数上限仍整体拒绝。
     let oversized = sanitize_hotzones(vec![InteractiveHotzone {
         id: "hijack".to_string(),
         rect: LogicalRect {
@@ -53,7 +54,7 @@ fn test_click_through_four_state_matrix_and_hotzones() {
             height: 1080.0,
         },
     }]);
-    assert_eq!(oversized.unwrap_err().code, "INVALID_INPUT");
+    assert_eq!(oversized.unwrap().len(), 0);
 
     let nan_zone = sanitize_hotzones(vec![InteractiveHotzone {
         id: "nan".to_string(),
@@ -64,7 +65,7 @@ fn test_click_through_four_state_matrix_and_hotzones() {
             height: 30.0,
         },
     }]);
-    assert_eq!(nan_zone.unwrap_err().code, "INVALID_INPUT");
+    assert_eq!(nan_zone.unwrap().len(), 0);
 
     let too_many: Vec<InteractiveHotzone> = (0..17)
         .map(|i| InteractiveHotzone {

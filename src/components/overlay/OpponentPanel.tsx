@@ -1,12 +1,10 @@
-import { useEffect } from "react";
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { ShieldAlert } from "lucide-react";
 import { CardBar } from "@/components/card/CardBar";
 import { useMatchStore } from "@/stores/matchStore";
-import type { ManaColor } from "@/types/tracker";
-import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
-import { ZoneSection } from "./ZoneSection";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
+import type { CardMeta, ManaColor } from "@/types/tracker";
+import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 
 const MANA_COLORS: { color: ManaColor; bg: string }[] = [
   { color: "W", bg: "bg-mana-W text-black" },
@@ -16,32 +14,60 @@ const MANA_COLORS: { color: ManaColor; bg: string }[] = [
   { color: "G", bg: "bg-mana-G text-white" },
 ];
 
+interface MergedCard {
+  card: CardMeta;
+  count: number;
+  justChanged?: "drawn" | "added" | "played";
+}
+
 export function OpponentPanel() {
   const { t } = useTranslation();
   const match = useMatchStore((s) => s.matchState);
   const isLimited = match.formatCategory === "limited";
-
-  const revealedSlots = match.opponentHandSlots.filter(
-    (slot) => slot.revealedCard !== undefined
-  );
   const openMana = match.opponentOpenMana;
 
-  useEffect(() => {
-    // D-R4 扩展：对手情报内容（明牌/威胁/已出牌/坟场放逐）变化会改变面板高度，
-    // 把下方坟场/放逐热区整体推移；ResizeObserver 捕获不到，主动重同步一次。
+  // F4：对方不再按坟场/放逐/手牌/战场拆区，所有已暴露明牌按 arenaId 去重合并数量。
+  const mergedCards = useMemo<MergedCard[]>(() => {
+    const byArenaId = new Map<number, MergedCard>();
+    const add = (
+      card: CardMeta,
+      count: number,
+      justChanged?: MergedCard["justChanged"]
+    ) => {
+      const previous = byArenaId.get(card.arenaId);
+      if (previous) {
+        previous.count += count;
+        previous.justChanged = previous.justChanged ?? justChanged;
+        return;
+      }
+      byArenaId.set(card.arenaId, { card, count, justChanged });
+    };
+
+    for (const entry of match.opponentPlayed) {
+      add(entry.card, entry.remainingCount, entry.justChanged);
+    }
+    for (const slot of match.opponentHandSlots) {
+      if (slot.revealedCard) {
+        add(slot.revealedCard, 1);
+      }
+    }
+    for (const threat of match.opponentThreats) {
+      add(threat.card, 1);
+    }
+    return Array.from(byArenaId.values());
+  }, [match.opponentPlayed, match.opponentHandSlots, match.opponentThreats]);
+
+  const resyncKey = mergedCards.map((entry) => entry.card.arenaId).join(",");
+  // 面板内容高度变化会把同面板热区推移，主动重同步一次（F4 后续兜底）。
+  useMemo(() => {
     requestHotzoneResync();
-  }, [
-    match.opponentHandSlots.length,
-    match.opponentThreats.length,
-    match.opponentPlayed.length,
-    match.opponentGraveyard.length,
-    match.opponentExile.length,
-  ]);
+    return resyncKey;
+  }, [resyncKey]);
 
   return (
     <DraggableOverlayPanel
       panelKey="opponent"
-      title={t("overlay.opponentTitle")}
+      title={t("overlay.opponentDeckTitle")}
       widthPx={270}
       zIndexClass="z-10"
     >
@@ -49,14 +75,14 @@ export function OpponentPanel() {
         {/* Header */}
         <div className="flex items-center justify-between border-b border-hairline px-1 pb-1.5">
           <span className="text-xs font-semibold text-text-primary">
-            {t("overlay.opponentTitle")}
+            {t("overlay.opponentDeckTitle")}
           </span>
           <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-text-secondary tabular-nums">
-            {t("overlay.handCount", { count: match.opponentHandSlots.length })}
+            {t("overlay.cardCount", { count: mergedCards.length })}
           </span>
         </div>
 
-        {/* 3d-2 / D-Q3：限制赛的开放费用合并进对手情报；非限制赛完全不渲染。 */}
+        {/* 限制赛开放费用行；非限制赛完全不渲染 */}
         {isLimited && (
           <div className="flex items-center justify-between rounded-lg bg-black/35 px-2 py-1 text-[10px] text-text-secondary tabular-nums">
             <span className="truncate">
@@ -80,79 +106,31 @@ export function OpponentPanel() {
           </div>
         )}
 
-        {/* Revealed hand cards only (T0 slots removed in 3c-2 / ruling D5). */}
-        {revealedSlots.length > 0 && (
-          <div className="space-y-1 px-0.5">
-            <div className="text-[10px] font-medium text-text-secondary">
-              {t("overlay.revealedTitle")}
-            </div>
-            <div className="space-y-1">
-              {revealedSlots.map((slot) => (
-                <CardBar
-                  key={`revealed-${slot.instanceId}`}
-                  hoverId={`revealed-${slot.instanceId}`}
-                  card={slot.revealedCard!}
-                  context="match"
-                />
-              ))}
-            </div>
+        {/* 对方牌库：所有已暴露明牌统一列表 */}
+        <div className="space-y-1 border-t border-hairline pt-2">
+          <div className="px-0.5 text-[10px] font-medium text-text-secondary">
+            {t("overlay.opponentDeckTitle")}
           </div>
-        )}
-
-        {/* High Threat Monitor (S / A) — Phase 4 数据接入前通常为空 */}
-        {match.opponentThreats.length > 0 && (
-          <div className="space-y-1 border-t border-hairline pt-2">
-            <div className="flex items-center gap-1 px-0.5 text-[10px] font-semibold text-threat-A">
-              <ShieldAlert className="h-3 w-3 shrink-0" />
-              <span>{t("overlay.threatsTitle")}</span>
+          {mergedCards.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-hairline px-2 py-3 text-center text-[10px] text-text-secondary">
+              {t("overlay.opponentDeckEmpty")}
             </div>
-            <div className="space-y-1">
-              {match.opponentThreats.map((threat) => (
+          ) : (
+            <div className="overlay-scroll max-h-[280px] space-y-1 overflow-y-auto pr-0.5">
+              {mergedCards.map((entry) => (
                 <CardBar
-                  key={`threat-${threat.instanceId}`}
-                  hoverId={`threat-${threat.instanceId}`}
-                  card={threat.card}
-                  context="match"
-                  rightText={threat.ptText}
-                  threatItem={threat}
-                />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Played cards */}
-        {match.opponentPlayed.length > 0 && (
-          <div className="space-y-1 border-t border-hairline pt-2">
-            <div className="px-0.5 text-[10px] font-medium text-text-secondary">
-              {t("overlay.playedTitle")}
-            </div>
-            <div className="overlay-scroll max-h-[210px] space-y-1 overflow-y-auto pr-0.5">
-              {match.opponentPlayed.map((entry) => (
-                <CardBar
-                  key={`opp-played-${entry.card.arenaId}`}
-                  hoverId={`opp-played-${entry.card.arenaId}`}
+                  key={`opp-merged-${entry.card.arenaId}`}
+                  hoverId={`opp-merged-${entry.card.arenaId}`}
                   card={entry.card}
                   context="match"
-                  rightText={`×${entry.remainingCount}`}
+                  rightText={`×${entry.count}`}
+                  remainingCount={entry.count}
                   justChanged={entry.justChanged}
-                  remainingCount={entry.remainingCount}
                 />
               ))}
             </div>
-          </div>
-        )}
-
-        <ZoneSection
-          title={t("overlay.opponentGraveyard")}
-          entries={match.opponentGraveyard}
-          hotzoneId="zone-opponent-graveyard"
-        />
-        <ZoneSection
-          title={t("overlay.opponentExile")}
-          entries={match.opponentExile}
-          hotzoneId="zone-opponent-exile"
-        />
+          )}
+        </div>
       </div>
     </DraggableOverlayPanel>
   );

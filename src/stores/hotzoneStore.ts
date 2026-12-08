@@ -13,7 +13,14 @@ function flushToBackend() {
   const payload: InteractiveHotzone[] = Array.from(HOTZONES.entries()).map(
     ([id, rect]) => ({ id, rect })
   );
-  void setInteractiveHotzones(payload);
+  try {
+    void setInteractiveHotzones(payload).catch((error) => {
+      // F4：后端 sanitize 拒收时不再静默吞错，保留上一次成功列表并暴露日志。
+      console.warn("[hotzone] 同步热区失败（已保留上一次成功列表）", error);
+    });
+  } catch (error) {
+    console.warn("[hotzone] 同步热区异常（已保留上一次成功列表）", error);
+  }
 }
 
 function scheduleFlush() {

@@ -118,7 +118,9 @@
     "exitApp": "退出应用",
     "exitHint": "关闭窗口将最小化到系统托盘",
     "showOnStart": "启动显示悬浮窗",
-    "openManaLabel": "开放费用 {{total}}"
+    "openManaLabel": "开放费用 {{total}}",
+    "opponentDeckTitle": "对方牌库",
+    "opponentDeckEmpty": "暂无已暴露的牌"
   },
   "health": {
     "title": "运行环境健康检查",

@@ -47,7 +47,9 @@ export function CardBar({
   const [failedPath, setFailedPath] = useState<string | null>(null);
   // Phase 3e R1：状态驱动的抽牌/数量变化高亮（不依赖 animation，reduced-motion 下也可见）。
   const [recentlyChanged, setRecentlyChanged] = useState(false);
-  const [changeDelta, setChangeDelta] = useState<number | null>(null);
+  const [changeDirection, setChangeDirection] = useState<
+    "up" | "down" | null
+  >(null);
   const [changeSeq, setChangeSeq] = useState(0);
   const prevRemainingRef = useRef<number | null>(null);
 
@@ -61,17 +63,28 @@ export function CardBar({
     if (!justChanged && !countChanged) {
       return;
     }
-    // 连抽同名牌时 remainingCount 连续变化：每次都重置计时器并刷新动画 key。
-    const delta = countChanged ? remainingCount - previous : null;
-    setChangeDelta(delta);
+    // F1：HDT / Firestone 风格——按变化方向决定柔光颜色，700ms 平滑衰减；
+    // 连抽同名牌时 remainingCount 连续变化会重置计时器并递增 changeSeq 重播。
+    setChangeDirection(
+      countChanged
+        ? (remainingCount ?? 0) < (previous ?? 0)
+          ? "down"
+          : "up"
+        : null
+    );
     setRecentlyChanged(true);
     setChangeSeq((seq) => seq + 1);
     const timer = window.setTimeout(() => {
       setRecentlyChanged(false);
-      setChangeDelta(null);
-    }, 1200);
+      setChangeDirection(null);
+    }, 700);
     return () => window.clearTimeout(timer);
   }, [justChanged, hoverId, remainingCount]);
+
+  // F2：卡图路径更新后清掉失败记忆，让重新水合成功的图能再次加载。
+  useEffect(() => {
+    setFailedPath(null);
+  }, [card.localArtCropPath]);
 
   const imgError = failedPath !== null && failedPath === card.localArtCropPath;
   const assetUrl = !imgError ? toAssetUrl(card.localArtCropPath) : null;
@@ -119,7 +132,7 @@ export function CardBar({
           : buildCardRadialGradient(card.colors, card.types),
       }}
       className={`group relative flex items-center overflow-hidden rounded border bg-card-bar select-none transition duration-300 ease-hdt-ease ${borderStyle} ${
-        recentlyChanged ? "bg-accent-trick/15 ring-1 ring-inset ring-accent-trick/60" : ""
+        ""
       } ${
         depleted ? "opacity-[0.38] grayscale-[40%]" : "opacity-100"
       }`}
@@ -145,20 +158,16 @@ export function CardBar({
         }}
       />
 
-      {/* Draw / add shimmer（550ms，扫过整行） */}
-      {recentlyChanged && (
+      {/* F1：HDT / Firestone 式柔光——抽牌暖金、增加翡翠绿，700ms 衰减 */}
+      {recentlyChanged && changeDirection && (
         <div
           key={`${hoverId}-${changeSeq}`}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-full bg-gradient-to-r from-accent-trick/45 via-white/20 to-transparent animate-card-sweep"
-        />
-      )}
-
-      {/* 状态驱动的左侧高亮条（reduced-motion 下也可见） */}
-      {recentlyChanged && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 z-20 w-[3px] bg-accent-trick"
+          className={`pointer-events-none absolute inset-0 z-20 animate-draw-flash ${
+            changeDirection === "up"
+              ? "bg-gradient-to-r from-emerald-400/45 via-emerald-300/15 to-transparent"
+              : "bg-gradient-to-r from-amber-200/55 via-amber-100/20 to-transparent"
+          }`}
         />
       )}
 
@@ -179,7 +188,12 @@ export function CardBar({
         <ManaCost manaCost={card.manaCost} />
 
         {(rightText || rightSubtext || highlightTier === "S" || highlightTier === "A") && (
-          <div className="flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/55 px-1.5 py-[2px] text-[10px] leading-[1.25] tabular-nums">
+          <div
+            key={`count-${changeSeq}`}
+            className={`flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/55 px-1.5 py-[2px] text-[10px] leading-[1.25] tabular-nums ${
+              recentlyChanged ? "animate-count-pop text-amber-200" : ""
+            }`}
+          >
             {(highlightTier === "S" || highlightTier === "A") && (
               <span
                 className={`font-bold ${
@@ -187,15 +201,6 @@ export function CardBar({
                 }`}
               >
                 {highlightTier}
-              </span>
-            )}
-            {changeDelta !== null && changeDelta !== 0 && (
-              <span
-                className={`font-bold ${
-                  changeDelta < 0 ? "text-threat-A" : "text-accent-picked"
-                }`}
-              >
-                {changeDelta > 0 ? `+${changeDelta}` : `${changeDelta}`}
               </span>
             )}
             {rightText && (

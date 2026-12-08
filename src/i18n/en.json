@@ -118,7 +118,9 @@
     "exitApp": "Quit",
     "exitHint": "Closing the window minimizes it to the tray",
     "showOnStart": "Show overlay on start",
-    "openManaLabel": "Open mana {{total}}"
+    "openManaLabel": "Open mana {{total}}",
+    "opponentDeckTitle": "Opponent Deck",
+    "opponentDeckEmpty": "No revealed cards yet"
   },
   "health": {
     "title": "Environment Health Check",

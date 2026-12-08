@@ -113,9 +113,13 @@ pub async fn lookup_cards_batch(
                         sync_service
                             .image_cache()
                             .get_cached_only(*id, &lang_for_query, row.is_dfc);
+                    // F2：两张图都齐全（DFC 还要求背面）才算水合完成，否则单张命中会
+                    // 让另一张图永远不进入后台下载队列。
                     has_front.insert(
                         *id,
-                        images.front_img_path.is_some() || images.art_crop_path.is_some(),
+                        images.front_img_path.is_some()
+                            && images.art_crop_path.is_some()
+                            && (!row.is_dfc || images.back_img_path.is_some()),
                     );
                     items.push(CardLookupItem {
                         arena_id: *id,
@@ -139,6 +143,7 @@ pub async fn lookup_cards_batch(
         let sync_service = Arc::clone(&state.sync_service);
         let lang_for_task = lang.clone();
         tauri::async_runtime::spawn(async move {
+            let mut retry_ids: Vec<i64> = Vec::new();
             for chunk in hydration_ids.chunks(HYDRATE_CHUNK) {
                 let mut set = tokio::task::JoinSet::new();
                 for &id in chunk {
@@ -153,16 +158,41 @@ pub async fn lookup_cards_batch(
                             arena_id: id,
                             card: Some(card),
                         }),
-                        Ok((id, Err(err))) => warn!(
-                            arena_id = id,
-                            error = %err.message,
-                            "background card hydration failed"
-                        ),
+                        Ok((id, Err(err))) => {
+                            warn!(
+                                arena_id = id,
+                                error = %err.message,
+                                "background card hydration failed"
+                            );
+                            retry_ids.push(id);
+                        }
                         Err(err) => warn!(error = %err, "hydration task join failed"),
                     }
                 }
                 if !hydrated.is_empty() {
                     let _ = app_handle.emit("cards:images_hydrated", hydrated);
+                }
+            }
+            // F2：失败项 3 秒后做一次退避重试（网络抖动/半截缓存恢复）。
+            if !retry_ids.is_empty() {
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                let retry_service = Arc::clone(&sync_service);
+                let mut retried = Vec::new();
+                for id in retry_ids {
+                    match retry_service.resolve_card(id, &lang_for_task, true).await {
+                        Ok(card) => retried.push(CardLookupItem {
+                            arena_id: id,
+                            card: Some(card),
+                        }),
+                        Err(err) => warn!(
+                            arena_id = id,
+                            error = %err.message,
+                            "background card hydration retry failed"
+                        ),
+                    }
+                }
+                if !retried.is_empty() {
+                    let _ = app_handle.emit("cards:images_hydrated", retried);
                 }
             }
         });

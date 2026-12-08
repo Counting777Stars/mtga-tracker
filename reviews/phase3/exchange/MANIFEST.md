@@ -110,3 +110,17 @@
 - 脚本 v2 采纳了两条 Lead 反馈（R1 先剥离 CSS 块注释、R2/R5 先过滤 Rust 行注释）；Lead 已独立验证剥离函数并重跑 6/6。
 - 残余非阻断项：R5 滞回判定仍是关键字启发式（注释/无关常量也可能满足），R1 的 CardBar 检查未剥离 TS 注释，OVL-001 插件为文件级启发式；后续由单测 + 实机矩阵兜底。
 - 注意：审查 baseline `480a92a` 未包含之后的 `37760ee`（对手面板热区重同步 + 协作协议文档），下一轮审查请用最新 HEAD。
+
+### 交换 9 回程（2026-12-08T22:1x+08:00，网页中继：Phase 3f 精修指令 + 自检脚本）
+
+| 方向 | 文件（安装后路径） | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-phase3f-directive.md` | `2F142FE81105BE9FAD036368C1493B9357F6846BEB99C05238AD5E42D8217893` |
+| neon → lead | `tools/debug_phase3f_verify.py` | `7CBBC0B7EDF5F4A51725E8D93D708E5BF6BA5E6E8C27B442284B8B55C97FC418` |
+
+- 内容：用户实机 5 条反馈的精修指令（F1 HDT 动效 / F2 卡图永久未加载 / F3 外部悬浮闪卡图 /
+  F4 己方坟场点不出 + 对方牌库 / F5 取消等待栏）+ 配套 6 项自检脚本。
+- 独立复核修正：F3 检查的负索引切片 bug（首个 CursorPosEvent 出现在前 220 字符时取到文件末尾，
+  正确代码也判红）→ 已改为 `max(0, index - 220)`；另更正 F2「写盘改 .tmp+rename」——
+  该机制已存在于 `sync/image_cache.rs`，本轮补的是失败重试与前端失败记忆清除。
+- 结果：3f 脚本 6/6；3e 脚本 6/6；check:all 0 FAIL。

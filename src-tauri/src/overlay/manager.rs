@@ -18,7 +18,10 @@ pub const SETTINGS_KEY_OVERLAY_LAYOUT: &str = "overlay_layout_config";
 pub const SETTINGS_KEY_APP_PREFERENCES: &str = "app_preferences";
 pub const MAX_HOTZONES: usize = 16;
 pub const MAX_HOTZONE_WIDTH: f64 = 420.0;
-pub const MAX_HOTZONE_HEIGHT: f64 = 96.0;
+pub const MAX_HOTZONE_HEIGHT: f64 = 120.0;
+/// 窄垂直滚动条热区（牌库右侧 16px）高度可到整块列表高度。
+pub const MAX_HOTZONE_SCROLL_WIDTH: f64 = 32.0;
+pub const MAX_HOTZONE_SCROLL_HEIGHT: f64 = 1400.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MtgaFocusState {
@@ -206,30 +209,41 @@ pub fn sanitize_hotzones(
             "too many hotzones (max {MAX_HOTZONES})"
         )));
     }
-    for z in &zones {
-        if z.id.trim().is_empty() {
-            return Err(AppError::invalid_input("hotzone id must not be empty"));
+    let mut accepted = Vec::with_capacity(zones.len());
+    for zone in zones {
+        if zone.id.trim().is_empty() {
+            warn!("hotzone with empty id skipped");
+            continue;
         }
-        let r = &z.rect;
+        let r = &zone.rect;
         if !r.x.is_finite() || !r.y.is_finite() || !r.width.is_finite() || !r.height.is_finite() {
-            return Err(AppError::invalid_input("hotzone coordinates must be finite"));
+            warn!(id = %zone.id, "hotzone with non-finite coordinates skipped");
+            continue;
         }
         if r.width < 0.0 || r.height < 0.0 {
-            return Err(AppError::invalid_input(
-                "hotzone dimensions must be non-negative",
-            ));
+            warn!(id = %zone.id, "hotzone with negative dimensions skipped");
+            continue;
         }
-        if r.width > MAX_HOTZONE_WIDTH || r.height > MAX_HOTZONE_HEIGHT {
-            return Err(AppError::invalid_input(format!(
-                "hotzone {} exceeds maximum allowed bounds ({MAX_HOTZONE_WIDTH}x{MAX_HOTZONE_HEIGHT})",
-                z.id
-            )));
+        if r.width <= 0.0 || r.height <= 0.0 {
+            continue;
         }
+        // F4：常规按钮用 420×120 上限；窄垂直滚动条（<=32px 宽）允许到 1400px 高。
+        // 以前固定 96px 会整包拒收「滚动条 + 坟场表头」，导致己方坟场永远点不出来。
+        let regular = r.width <= MAX_HOTZONE_WIDTH && r.height <= MAX_HOTZONE_HEIGHT;
+        let narrow_scroll =
+            r.width <= MAX_HOTZONE_SCROLL_WIDTH && r.height <= MAX_HOTZONE_SCROLL_HEIGHT;
+        if !(regular || narrow_scroll) {
+            warn!(
+                id = %zone.id,
+                width = r.width,
+                height = r.height,
+                "hotzone exceeds maximum bounds; skipped without rejecting the batch"
+            );
+            continue;
+        }
+        accepted.push(zone);
     }
-    Ok(zones
-        .into_iter()
-        .filter(|z| z.rect.width > 0.0 && z.rect.height > 0.0)
-        .collect())
+    Ok(accepted)
 }
 
 /// Converts a screen-space logical cursor coordinate `(x, y)` into overlay-local logical pixels.
@@ -722,4 +736,40 @@ pub(crate) fn game_rect_differs(prev: &Option<GameRectEvent>, next: &GameRectEve
         || (p.height - next.height).abs() > 0.5
         || (p.scale_factor - next.scale_factor).abs() > 0.01
         || p.focused != next.focused
+}
+
+#[cfg(test)]
+mod hotzone_sanitize_tests {
+    use super::*;
+
+    fn zone(id: &str, width: f64, height: f64) -> InteractiveHotzone {
+        InteractiveHotzone {
+            id: id.to_string(),
+            rect: LogicalRect {
+                x: 20.0,
+                y: 100.0,
+                width,
+                height,
+            },
+        }
+    }
+
+    #[test]
+    fn narrow_scroll_strip_and_zone_headers_share_one_batch() {
+        let zones = vec![
+            zone("match-deck-scroll", 16.0, 720.0),
+            zone("deck-sort-bar", 250.0, 24.0),
+            zone("zone-player-graveyard", 250.0, 22.0),
+        ];
+        let sanitized = sanitize_hotzones(zones).expect("batch must be accepted");
+        assert_eq!(sanitized.len(), 3);
+    }
+
+    #[test]
+    fn oversized_regular_zone_is_skipped_without_rejecting_batch() {
+        let zones = vec![zone("too-wide", 900.0, 30.0), zone("deck-sort-bar", 250.0, 24.0)];
+        let sanitized = sanitize_hotzones(zones).expect("batch must not be rejected");
+        assert_eq!(sanitized.len(), 1);
+        assert_eq!(sanitized[0].id, "deck-sort-bar");
+    }
 }

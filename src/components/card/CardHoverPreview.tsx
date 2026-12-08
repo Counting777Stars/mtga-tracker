@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toAssetUrl } from "@/lib/tauri";
 import { useHoverStore } from "@/stores/hoverStore";
@@ -26,6 +26,10 @@ function CardPreviewFace({
   widthPx: number;
 }) {
   const [failedPath, setFailedPath] = useState<string | null>(null);
+  useEffect(() => {
+    setFailedPath(null);
+  }, [localPath]);
+
   const imgFailed = failedPath !== null && failedPath === localPath;
   const src = !imgFailed ? toAssetUrl(localPath) : null;
   const stripe = resolveIdentityStripeColor(card);
@@ -95,9 +99,15 @@ export function CardHoverPreview() {
   // Phase 3e R3：中英混排/补充条会让固定估值失效，改为实测整块预览高度并钳制。
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [measuredHeight, setMeasuredHeight] = useState(0);
+  const [paintReady, setPaintReady] = useState(false);
   const hoverKey = activeHover
     ? `${activeHover.payload.card.arenaId}:${activeHover.payload.card.isDfc ? "dfc" : "single"}`
     : "";
+
+  useEffect(() => {
+    // F3：切换新卡首帧先隐藏，等实测高度完成后再显示，避免位置跳动闪一下。
+    setPaintReady(false);
+  }, [hoverKey]);
 
   useLayoutEffect(() => {
     const el = contentRef.current;
@@ -107,6 +117,7 @@ export function CardHoverPreview() {
     }
     const measure = () => setMeasuredHeight(el.getBoundingClientRect().height);
     measure();
+    setPaintReady(true);
     const observer =
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     observer?.observe(el);
@@ -163,6 +174,7 @@ export function CardHoverPreview() {
         width: `${totalWidth}px`,
         maxHeight: Math.max(160, safeH - 16),
         overflowY: "auto",
+        opacity: paintReady ? 1 : 0,
       }}
       className="pointer-events-none fixed z-50 space-y-2 transition duration-180 ease-hdt-ease"
     >

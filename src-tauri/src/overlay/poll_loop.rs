@@ -273,10 +273,14 @@ pub fn spawn_overlay_polling_loop(
                     apply_click_through_to_window(&overlay, platform.as_ref(), should_ignore);
                 }
 
+                // F3：MTGA 不在前台（且非编辑态）时禁止向上层推送 hover 光标，
+                // 否则玩家在浏览器/桌面经过牌库坐标也会弹出大卡图（外部闪烁）。
+                let hover_visible =
+                    visible && (is_edit_mode || matches!(mtga_state, MtgaFocusState::VisibleFocused));
                 let cursor_ev = CursorPosEvent {
                     x: rel_x,
                     y: rel_y,
-                    visible,
+                    visible: hover_visible,
                 };
                 let emit_cursor = controller
                     .state
