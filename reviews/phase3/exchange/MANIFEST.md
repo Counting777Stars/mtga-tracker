@@ -245,3 +245,14 @@
   2B 分类筛选 + 移除己方坟场/放逐（4 核心 + 配套，本批提交）。
 - 报告 `reviews/phase3/batch2a-2b-implementation-report.md`；自检全绿（cargo 41 单测 / vitest 7 / build / check:all / 3e+3f 6/6）。
 - 下一步：Neon 独立代码审查 + 用户实机验收（自动隐藏 / 拖拽 / 分类筛选 / 排序）。
+
+### 交换 20 去程（2026-12-09T00:5x+08:00，分支中继：Batch 2 实机回归第二轮 → 请 Neon RCA）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch2-live-regressions-round2.md` | `38ECD52A02A5C8698AE2800655B1264792C7B259EBC62A772E8A184590AE1615` |
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch2-regressions-reply.md`（待回） | — |
+
+- 事实：2A 焦点日志已在运行日志中出现；用户仍报“对方牌库拖动/筛选穿透（解锁也一样）”与“自动隐藏未生效”。
+- 附日志摘录（follow=true / visible=true / mtga_focused=false 持续，无 hide 执行记录）与进程/exe 构建时间线。
+- 请求：两条 RCA + Batch 2C 方案；并询问是否加 build marker 排除旧进程干扰。
