@@ -73,7 +73,7 @@ python tools\arch_guard.py .
 
 与 `layout.json` 的 `debt` 保持同步。
 
-- Phase 3b/3c 已完成（3b 两轮代码审查 Go；3c-1..3c-4 全量交付）。**Phase 3d 进行中**：3d-1（焦点乒乓闪烁修复 / 编辑态强制显示 / MTGA 聚焦自动现身 / showOverlayOnStart / 编辑态占位骨架）已完成；3d-2（微交互热区 + 对手信息合并）与 3d-3（外观自定义 + 客户端重构）待做。关窗语义为「× = 最小化到托盘，托盘/顶栏按钮才退出」。文件交换通道见 `reviews/phase3/exchange/`。
+- Phase 3b/3c 已完成（3b 两轮代码审查 Go；3c-1..3c-4 全量交付）。**Phase 3d 进行中**：3d-1（焦点乒乓闪烁修复 / 编辑态强制显示 / MTGA 聚焦自动现身 / showOverlayOnStart / 编辑态占位骨架）与 3d-2（`useInteractiveHotzone` + 开放费用并入对手情报、删除独立胶囊/诡计浮窗）已完成；3d-3（`OverlayAppearance` 外观自定义 + Dashboard 四导航 + 开发者模式收纳）待做。关窗语义为「× = 最小化到托盘，托盘/顶栏按钮才退出」。文件交换通道见 `reviews/phase3/exchange/`。
 - Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行（见 `reviews/phase3/review-round-1.md`）。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - `arch_guard` 现存 0 FAIL；3 条 `SIZE-002`（Rust 大文件）在 `baseline_caps` 封顶内，只降不增。
