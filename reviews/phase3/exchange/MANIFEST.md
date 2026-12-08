@@ -65,3 +65,14 @@
 - 裁决要点：3d-1 H0+H1+日志 / 编辑态强制显示+MTGA自动唤起+showOverlayOnStart+占位骨架；
   3d-2 useInteractiveHotzone+pointer-events-auto、删 ManaCapsule/LimitedTricksWidget、非限制赛零显示、限制赛并入对手情报；
   3d-3 OverlayAppearance + Dashboard 四导航 + 开发者模式收纳。
+
+### 交换 5 去程（2026-12-08T21:2x+08:00，网页中继）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-08-lead-3d-round2.md` | `F63C572D5FD9708295A841EE099B0D359CD5F1B028F44E061949A0B0D97766EB` |
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-3d-round2-reply.md`（待回） | — |
+
+- 内容：实机第二轮 5 条反馈（抽牌动效 / 解锁后消失 / 中英混排 hover 越界 / 坟场锁定态点不了 /
+  排序行 hover 闪烁）+ 根因定位 + 系统性防复发三项 + D-R1~D-R7 待裁决；含用户原始 prompt。
+- 状态：**未改代码**，等待 Neon 裁决后按 Phase 3e（回归修复）实施。
