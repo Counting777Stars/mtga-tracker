@@ -70,9 +70,10 @@
 
 | 方向 | 文件 | SHA-256 |
 |---|---|---|
-| lead → neon | `reviews/phase3/exchange/outbox/2026-12-08-lead-3d-round2.md` | `F63C572D5FD9708295A841EE099B0D359CD5F1B028F44E061949A0B0D97766EB` |
-| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-3d-round2-reply.md`（待回） | — |
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-08-lead-runtime-regressions.md` | `D872262615CC83A9FA7D2B5FCF9881F91C385573B082525933C32AD446B0965E` |
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-runtime-regressions-reply.md`（待回） | — |
 
 - 内容：实机第二轮 5 条反馈（抽牌动效 / 解锁后消失 / 中英混排 hover 越界 / 坟场锁定态点不了 /
   排序行 hover 闪烁）+ 根因定位 + 系统性防复发三项 + D-R1~D-R7 待裁决；含用户原始 prompt。
 - 状态：**未改代码**，等待 Neon 裁决后按 Phase 3e（回归修复）实施。
+

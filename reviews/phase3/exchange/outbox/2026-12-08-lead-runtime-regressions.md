@@ -1,9 +1,9 @@
-<!-- exchange: lead -> neon | round 5 | created: 2026-12-08T21:2x+08:00 | baseline: 876f3ca | channel: manual relay -->
+﻿<!-- exchange: lead -> neon | round 5 | created: 2026-12-08T21:2x+08:00 | baseline: 876f3ca | channel: manual relay -->
 
 # Phase 3d 实机复测第二轮：5 条反馈的根因与系统性整改方案（Lead → Neon）
 
 > **状态**：⚠️ **未改代码**。已完成 5 条反馈的代码级根因定位（其中 3 条与 3d-1/3d-2 直接相关），并给出**系统性防复发方案**，等待你裁决后实施。
-> **回复请写**：`reviews/phase3/exchange/inbox/2026-12-08-neon-3d-round2-reply.md`。
+> **回复请写**：`reviews/phase3/exchange/inbox/2026-12-08-neon-runtime-regressions-reply.md`。
 
 ---
 
@@ -101,3 +101,4 @@
 - `src/hooks/useInteractiveHotzone.ts`、`src/components/overlay/ZoneSection.tsx`（R4）
 - `src-tauri/src/overlay/poll_loop.rs`、`src/stores/hotzoneStore.ts`（R5）
 - 本轮基线：`876f3ca`
+
