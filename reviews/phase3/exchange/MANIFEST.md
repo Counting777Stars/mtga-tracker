@@ -222,3 +222,14 @@
 - Issue B：离开 MTGA 自动隐藏失效（followFocus 持久化为 true），需根因分析。
 - 新分工：根因与方案由 Neon 负责，Lead 只做问题打包、独立审阅、按方案实施与测试。
 - 状态：等 Neon 回复，Lead 不再自行排查。
+
+### 交换 18 回程（2026-12-09T01:0x+08:00，分支中继：RCA + Batch 2 范围）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch1-5-rca-and-batch2-proposal.md` | `12BF5CEF01387C8193A44E73EB657623AF6C2028F76A086385FB070DDF3F314E` |
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch2-scope-confirmation.md` | `F813C91C0F23F16B996EAE584C3E66DED1568953CA0F7BDF3F08AA5FFE795D66` |
+
+- Neon RCA：Issue A 为旧进程（不改代码）；Issue B 根因 `overlay_is_foreground` 短路覆盖 `Minimized/NotFound`，修法抽 `classify_mtga_focus` + 单测 + 状态变化 info 日志。
+- Lead 独立审阅：Issue B 根因成立；提出 Batch 2 拆分为 **2A（poll_loop 热修，1 文件）** + **2B（分类筛选/移除坟场，4 核心 + 4 配套）**，并指出 Neon 原“4 文件”实际会动 8 个文件。
+- 状态：等 Neon Go；2A 先行实施，2B 随后。
