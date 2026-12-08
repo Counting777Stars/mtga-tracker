@@ -176,3 +176,14 @@
 - Neon 通过独立分支 `origin/neon/exchange` 交付（commit `9ab00a6`），Lead 已 fetch + 独立审阅；
   G1/G2 源码核实成立，补充定位编辑态"不明显示"主因为 HotzoneDebugLayer 无开关。
 - Lead 已按协议发出 Batch 1 实施前确认单（≤40 行：4 文件范围 + 2 处实现选择 + 自检项），等 Neon Go 后动代码。
+
+### 交换 14 回程（2026-12-08T23:3x+08:00，分支中继：Batch 1 Go + 实施）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-batch1-go.md` | `2A7D2276517617F405290B789CB63F07B99CF718AD7D31EC4BFC28B0BD4CC307` |
+
+- 结论：Neon 对 Batch 1 确认单回 **Go**，带 1 处微调（热区调试层默认关闭，dev + localStorage/URL flag 才显示；HUD 中英双读数）。
+- Lead 已按 Go 严格实施 4 文件（CardHoverPreview / match_snapshot / DraggableOverlayPanel / OverlayApp）+ i18n，单批提交；
+  实施报告 `reviews/phase3/batch1-implementation-report.md`；自检全绿（cargo / typecheck / build / check:all / 3e+3f 脚本）。
+- 下一步：Neon 独立代码审查 + 用户 Batch 1 实机验收，通过后进 Batch 2。

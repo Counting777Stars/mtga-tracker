@@ -98,26 +98,30 @@ export function CardHoverPreview() {
 
   // Phase 3e R3：中英混排/补充条会让固定估值失效，改为实测整块预览高度并钳制。
   const contentRef = useRef<HTMLDivElement | null>(null);
-  const [measuredHeight, setMeasuredHeight] = useState(0);
-  const [paintReady, setPaintReady] = useState(false);
+  const [measured, setMeasured] = useState<{ key: string; height: number }>({
+    key: "",
+    height: 0,
+  });
   const hoverKey = activeHover
     ? `${activeHover.payload.card.arenaId}:${activeHover.payload.card.isDfc ? "dfc" : "single"}`
     : "";
 
-  useEffect(() => {
-    // F3：切换新卡首帧先隐藏，等实测高度完成后再显示，避免位置跳动闪一下。
-    setPaintReady(false);
-  }, [hoverKey]);
-
   useLayoutEffect(() => {
     const el = contentRef.current;
-    if (!el) {
-      setMeasuredHeight(0);
+    if (!el || !hoverKey) {
       return;
     }
-    const measure = () => setMeasuredHeight(el.getBoundingClientRect().height);
+    // Batch 1：可见性由「当前卡是否已实测」派生，而不是先显示再清除——
+    // useLayoutEffect 先于 useEffect 执行，旧写法会先画一帧再被清成 opacity:0。
+    const measure = () => {
+      const height = el.getBoundingClientRect().height;
+      setMeasured((prev) =>
+        prev.key === hoverKey && Math.abs(prev.height - height) < 0.5
+          ? prev
+          : { key: hoverKey, height }
+      );
+    };
     measure();
-    setPaintReady(true);
     const observer =
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     observer?.observe(el);
@@ -136,7 +140,8 @@ export function CardHoverPreview() {
   const faceWidth = card.isDfc ? 210 : 240;
   const totalWidth = card.isDfc ? faceWidth * 2 + 8 : faceWidth;
   const fallbackHeight = card.isDfc ? 372 : 418;
-  const estimatedHeight = measuredHeight > 0 ? measuredHeight : fallbackHeight;
+  const isMeasured = measured.key === hoverKey && measured.height > 0;
+  const estimatedHeight = isMeasured ? measured.height : fallbackHeight;
 
   const safeX = (gameRect.safeViewport?.x ?? gameRect.x) - gameRect.x;
   const safeY = (gameRect.safeViewport?.y ?? gameRect.y) - gameRect.y;
@@ -174,7 +179,7 @@ export function CardHoverPreview() {
         width: `${totalWidth}px`,
         maxHeight: Math.max(160, safeH - 16),
         overflowY: "auto",
-        opacity: paintReady ? 1 : 0,
+        opacity: isMeasured ? 1 : 0,
       }}
       className="pointer-events-none fixed z-50 space-y-2 transition duration-180 ease-hdt-ease"
     >

@@ -54,7 +54,7 @@
     "frameTop3": "框选 Top 3",
     "frameTop1": "仅框选 #1",
     "frameOff": "关闭外框",
-    "editMode": "编辑 / 校准态 (Alt+L)",
+    "editMode": "编辑模式 (Alt+L)",
     "lockedMode": "锁定穿透态 (Alt+L)",
     "toggleBackdrop": "模拟游戏卡背/战场背景",
     "simulateDraw": "模拟抓牌扫光",
@@ -120,7 +120,8 @@
     "showOnStart": "启动显示悬浮窗",
     "openManaLabel": "开放费用 {{total}}",
     "opponentDeckTitle": "对方牌库",
-    "opponentDeckEmpty": "暂无已暴露的牌"
+    "opponentDeckEmpty": "暂无已暴露的牌",
+    "editHud": "物理 {{pw}}×{{ph}} @ {{dpr}}% · 逻辑 {{lw}}×{{lh}}"
   },
   "health": {
     "title": "运行环境健康检查",

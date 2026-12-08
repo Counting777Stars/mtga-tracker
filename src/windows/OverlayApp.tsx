@@ -6,6 +6,24 @@ import { DraftBriefPanel } from "@/components/overlay/DraftBriefPanel";
 import { DraftCardOverlays } from "@/components/overlay/DraftCardOverlays";
 import { EditPlaceholderPanel } from "@/components/overlay/EditPlaceholderPanel";
 import { HotzoneDebugLayer } from "@/components/overlay/HotzoneDebugLayer";
+
+// Batch 1：热区调试层默认关闭；dev 构建下执行
+// `localStorage.setItem("mtga.debugHotzones", "1")` 或加 ?debugHotzones=1 才显示。
+const DEV_BUILD =
+  (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV === true;
+const DEBUG_HOTZONES_ENABLED = (() => {
+  if (typeof window === "undefined") {
+    return false;
+  }
+  try {
+    if (window.localStorage.getItem("mtga.debugHotzones") === "1") {
+      return true;
+    }
+  } catch {
+    // ignore storage access failures
+  }
+  return new URLSearchParams(window.location.search).has("debugHotzones");
+})();
 import { OpponentPanel } from "@/components/overlay/OpponentPanel";
 import { PlayerDeckPanel } from "@/components/overlay/PlayerDeckPanel";
 import {
@@ -280,31 +298,41 @@ export function OverlayApp() {
             aria-hidden="true"
             className="pointer-events-none fixed inset-1 z-40 rounded-xl border-2 border-dashed border-edit-mode"
           />
-          {calibration && !calibration.mtgaDetected && (
+          {/* Batch 1：去掉全屏网格，改为轻暗幕 + 16:9 安全区虚线框，避免"不明显示"。 */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-0 bg-black/15"
+          />
+          {calibration && (
             <div
               aria-hidden="true"
-              className="pointer-events-none fixed inset-0 z-0 opacity-[0.16]"
+              className="pointer-events-none fixed z-0 rounded-sm border border-dashed border-edit-mode/50"
               style={{
-                backgroundImage:
-                  "linear-gradient(to right, rgba(255,255,255,0.35) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.35) 1px, transparent 1px)",
-                backgroundSize: "24px 24px",
+                left:
+                  calibration.safeViewport.x - calibration.logical.x,
+                top:
+                  calibration.safeViewport.y - calibration.logical.y,
+                width: calibration.safeViewport.width,
+                height: calibration.safeViewport.height,
               }}
             />
           )}
           <div className="pointer-events-none fixed bottom-3 left-1/2 z-40 -translate-x-1/2 rounded-full frosted-panel border border-edit-mode/60 px-3 py-1 text-[11px] font-medium text-accent-trick shadow-lg tabular-nums">
             {t("overlay.editMode")} ·{" "}
             {calibration
-              ? t("overlay.calibrationTarget", {
-                  w: Math.round(calibration.targetRect.width),
-                  h: Math.round(calibration.targetRect.height),
+              ? t("overlay.editHud", {
+                  pw: Math.round(calibration.physical.width),
+                  ph: Math.round(calibration.physical.height),
                   dpr: Math.round(calibration.dpr * 100),
+                  lw: Math.round(calibration.logical.width),
+                  lh: Math.round(calibration.logical.height),
                 })
               : `${Math.round(gameRect.width)}×${Math.round(gameRect.height)} @ ${Math.round(gameRect.scaleFactor * 100)}%`}
             {calibration && !calibration.mtgaDetected
               ? ` · ${t("overlay.calibrationNoMtga")}`
               : ""}
           </div>
-          <HotzoneDebugLayer />
+          {DEBUG_HOTZONES_ENABLED && DEV_BUILD && <HotzoneDebugLayer />}
         </>
       )}
 

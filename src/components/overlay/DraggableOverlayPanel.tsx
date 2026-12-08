@@ -1,5 +1,6 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { GripHorizontal } from "lucide-react";
+import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import type { PanelAnchor } from "@/types/tracker";
 
@@ -49,6 +50,13 @@ export function DraggableOverlayPanel({
     8,
     Math.min((gameRect.height || 720) - 44, anchor.y)
   );
+
+  // Batch 1：面板用 CSS left/top 定位，位置变化不会触发子 <Hotzone> 的 ResizeObserver；
+  // 这里统一在下一帧请求全量坐标重同步，避免拖拽/布局水合后 Rust 热区停在旧位置。
+  useEffect(() => {
+    const rafId = window.requestAnimationFrame(() => requestHotzoneResync());
+    return () => window.cancelAnimationFrame(rafId);
+  }, [clampedX, clampedY, widthPx, isEditMode]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!isEditMode) {
