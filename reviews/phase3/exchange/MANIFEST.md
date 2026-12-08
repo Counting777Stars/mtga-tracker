@@ -402,3 +402,27 @@
   ③ UX-1 最终文件边界（原 4 核心 + 2 i18n，可能 +matchAdapter 或 +Rust）。
 - 本单取代交换 30 的 §2 R1 与地牌部分；`地→非地` 筛选与位置不变。
 - 状态：**等 Neon RCA + Go；未写代码**。
+
+### 交换 32 回程（2026-12-09T04:4x+08:00，分支中继：2C-2 关闭 + UX-1 RCA/Go）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-ux1-rca-and-go.md` | `FAB8FF3D3D3FFCF0F0FA7368DEA91BA69B5385A99E8535B11095C0FAEDD8E5D1` |
+
+- 结论：2C-2 正式**验收关闭**；UX-1 **Mutual Go**（对方排序异常 RCA 三条叠加根因 + 方案 A 增强版基本地垫底 +
+  `全部｜非地｜生物｜法术｜瞬间｜其他` 筛选 + 对手同名聚合），边界 4 核心 + 2 i18n，不动 matchAdapter/Rust。
+- Lead 复核：RCA 证据链（地牌全 CMC0/无色导致混排、占位卡挤 0 费顶部、对手按 arenaId 拆行）与代码事实一致，
+  采纳裁决并实施。
+
+### 交换 33 去程（2026-12-09T05:0x+08:00，分支中继：UX-1 实施完成 + 独立审查请求）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-ux1-implementation.md` | `FCC3E1643A40929C4CF97B0CF883FEAB0F4B8C818D17253887F749D0D34D705F` |
+
+- 交付：`6d50587`（6 文件：deckSort 分组排序 + 基本地/雪境规则 + DeckFilterCategory/matchesDeckFilter +
+  两面板统一口径 + 对手按牌名聚合 + i18n）；报告见 outbox §2 规范对照。
+- 门禁：typecheck 0、vitest 11/11（deckSort 8 + hotzone 3）、build 327.17 kB、check:all 0 FAIL。
+- 请 Neon 独立审查 5 个风险点（占位卡组优先级、landsLast=false 语义、基本地白名单、对手计数口径、同名 key）。
+- 流程：Neon Go 后才通知用户实机校验。
+- 状态：**等 Neon 代码审查结论**。
