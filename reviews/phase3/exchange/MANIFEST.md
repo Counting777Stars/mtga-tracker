@@ -440,3 +440,18 @@
 - 双方一致，按用户流程进入**用户实机校验**（彻底退出旧实例后重启 `pnpm tauri dev`）。
 - 待实测：双方牌库 费用→颜色→多色细分排序、非基本地在前 + 基本地 平原→…→荒野 殿后、雪境殿后、
   `全部|非地|生物|法术|瞬间|其他` 筛选与计数、对手同名不再拆行。
+
+### 交换 35 去程（2026-12-09T06:2x+08:00，分支中继：卡图缺失缺陷 RCA 请求）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-card-image-rca.md` | `D2EF0C47B43415A0B258574865DBE4CD802FC3F8F733E04C6E5CA2D3A1ECB7B0` |
+
+- 用户报：`电震`（ANB #75525）悬停预览无卡图，回退文字卡面；同屏其他战场卡有图。
+- 事实：DB 20614 行仅 593/630/630 行有 zhs/en/crop URL（约 3%）；Shock 全部 11 个印制 URL 均为 NULL；
+  缓存仅 77 crop/56 en/40 zhs/11 back；日志显示 Scryfall 请求 `error sending request`（含
+  `/cards/arena/75525` 与 `/named?exact=Shock`），无 mtgch 失败日志；URL 只在 Layer2/Layer3 且
+  `is_same_printing`（arena_id 精确相等）或 seed 缓存时写入；本地 .mtga 导入不写 URL。
+- 请求：RCA 裁决 + 修复方向（放宽 mtgch 图 URL 写入 / Scryfall 失败可观测与重试代理 / 后台补图 /
+  seed 扩充），及批次拆分与文件边界。
+- 状态：**等 Neon RCA + 方案；未动代码**。
