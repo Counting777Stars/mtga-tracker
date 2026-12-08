@@ -359,3 +359,18 @@
   日志频度、门禁与环境异常记录。
 - 流程修正（用户 2026-12-09）：**实施→Neon 独立审查→双方一致→用户人工校验**；未收到 Go 前不请用户实测。
 - 状态：**等 Neon 审查结论（Go/Hold）**。
+
+### 交换 29 回程（2026-12-09T03:1x+08:00，分支中继：2C-2 独立代码审查 Go）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch2c2-code-review.md` | `7CA7A366DB988FDD4B573AAF7230C436FDFFE395CE3EE21170360E6F2333CDEC` |
+
+- 结论：Neon 对 `5d88150` 独立代码审查 **Go（0 × P1 / 0 × P2 / 0 × P3）**，7 项复核点全部通过
+  （VISIBLE 闭环、诊断 FIFO、NOACTIVATE|LAYERED 补回、首次 show 空窗、日志边沿触发、门禁复核、环境约定）。
+- Lead 独立复核 Neon 证据：arch_guard 13 规则 / 0 违规 / 1 既有 WARN / 3 封顶内 DEBT（manager 832/910）、
+  3e 6/6、3f 6/6，与 Neon 一致；其第 2 条把 tao `EXEC_MSG` 与 tauri `USER_EVENT_MSG` 都描述为同一
+  MPSC 队列，实现上一条走 `PostMessageW`、一条走 proxy channel 后再 PostMessage，但同一 HWND 队列
+  FIFO 结论不受影响，不构成 finding。
+- 双方一致，按用户流程进入**用户实机校验**（彻底退出旧进程后重启 `pnpm tauri dev`）。
+- 待实测：右半屏拖拽/筛选、自动隐藏保持、热区 hover 无闪烁、日志 `overlay click-through state` 无 mismatch。
