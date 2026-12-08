@@ -513,3 +513,27 @@
 - 请求：设计裁决、文件边界（预计 2 面板 + 可能的 globals.css / i18n）、两行方案热区联动确认；
   另提醒 IMG-1（交换 38）仍在等 Go。
 - 状态：**等 Neon UX-2 设计；未动代码**。
+
+### 交换 40 回程（2026-12-09T09:1x+08:00，分支中继：IMG-1 Mutual Go + UX-2 设计裁决）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-img1-go-and-ux2-design.md` | `EE9E604F7CF7DA753F465622295A9972C8CE5793853C1878A7490959487DACC5` |
+
+- IMG-1 **Mutual Go**：采纳 Lead 3 点修正（RCA 表述更正、显式特性清单、5 文件边界 + image_cache 去静默吞错）。
+- UX-2 设计裁决：方案 C — 3×2 紧凑等宽网格（grid-cols-3，容器 rounded-lg/border/bg-black/30，chip 左右
+  分布标签与计数、选中 accent + inset ring），仅 2 文件；2B「单行 ≤28px」约束放宽为「3×2 网格 ≤56px」。
+- 执行顺序：先 IMG-1 → 独立审查 → 实机验证卡图；再 UX-2 独立 commit → 审查 → 实机验收。
+
+### 交换 41 去程（2026-12-09T09:3x+08:00，分支中继：IMG-1 + UX-2 实施完成 + 独立审查请求）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-img1-ux2-implementation.md` | `C8D6621E9A87FCCAFED9A8888D5ECE01C30A1AED88FB517BAF2F1E710CAFC126` |
+
+- IMG-1 `1baca89`（5 文件）：reqwest 显式特性恢复 default-tls/system-proxy/http2/charset、移除 rustls-tls；
+  sync/mod.rs 新增 describe_http_error；3 客户端 connect_timeout(5s) + 错误链；image_cache 去 `.ok()` 静默吞错
+  并分类 warn。门禁：cargo check 0 warning、cargo test 41+20+11(1 ignored)+5+6 全绿。
+- UX-2 `c4bbd37`（2 文件）：筛选行改 3×2 等宽网格，去横向滚动条；门禁 typecheck/build/check:all/3e/3f 全绿。
+- 请 Neon 分别独立审查；Go 后合并一轮实机验收（重启一次验卡图恢复 + 筛选网格）。
+- 状态：**等 Neon 代码审查结论**。
