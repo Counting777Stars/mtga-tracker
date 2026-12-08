@@ -328,3 +328,19 @@
 - 请求：show 侧同步 VISIBLE 缓存（A=原生 show 主路径；B=再加 `focusable:false`），并确认 apply 后
   主线程补回 NOACTIVATE|LAYERED 不违反单一写入约束。
 - 状态：**等 Neon 追加 Go，不写代码**。
+
+### 交换 27 回程（2026-12-09T02:3x+08:00，分支中继：2C-2 Amendment A Go + 实施）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch2c2-amendment-go.md` | `A4FEDAA5E70E3CF343240590052D6F17243D99A93E13DDF5B9954E9D8321A3DA` |
+
+- 结论：Neon Go 方案 A（原生 show 同步 VISIBLE 缓存 + raw SW_SHOWNA 兜底），确认「apply 后主线程补回
+  NOACTIVATE|LAYERED」不违反单一写入（TRANSPARENT 仍原生独占），边界收紧为 3 文件（不动 traits.rs）。
+- Lead 实施 `5d88150`：`manager.rs`（原生穿透唯一入口 + show 同步 + reason）、`poll_loop.rs`（reason 三标签）、
+  `win32.rs`（主线程补不变量 + 父/≤4 子 EXSTYLE 自证日志）。
+- 报告 `reviews/phase3/batch2c2-implementation-report.md`；门禁：cargo 41+20+11+5+6 全绿、
+  typecheck/build、check:all（vitest 7、layout 0/0/0、arch_guard 0 违规）、3e 6/6、3f 6/6。
+- 环境异常如实记录：系统 %TEMP% 对 cargo test 进程不可写（TEMP 覆写后全绿）；`cargo fmt` 会重排
+  26 个文件并顶破 match_state.rs 行数封顶，已全部 revert 格式噪声，最终 diff 仅 3 文件。
+- 下一步：Neon 独立代码审查 + 用户重启实测（右半屏拖拽/筛选、hover 不闪、自动隐藏保持）。
