@@ -455,3 +455,18 @@
 - 请求：RCA 裁决 + 修复方向（放宽 mtgch 图 URL 写入 / Scryfall 失败可观测与重试代理 / 后台补图 /
   seed 扩充），及批次拆分与文件边界。
 - 状态：**等 Neon RCA + 方案；未动代码**。
+
+### 交换 36 去程（2026-12-09T06:4x+08:00，分支中继：卡图 RCA 追加证据）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-card-image-probe.md` | `98C943FDB3244886C4D1DE8BFD39725E3C4169B454457DF8AEC1766744F2F7CD` |
+
+- 追加探测：同一台机器同一时刻，`curl.exe`（Schannel）与 Python（OpenSSL+系统证书库 65 CA）访问
+  `https://api.scryfall.com/cards/arena/75525` 均 **200 OK**；App（reqwest 0.12 + rustls-tls，不用系统证书库/代理）
+  日志为 `error sending request`。
+- 事实补充：三处 HTTP 客户端均 rustls/webpki；日志只有顶层错误无 source chain；补图仅 lookup 一次+3s 退避，
+  无周期队列；历史缓存 56 en/40 zhs/77 crop 说明网络曾成功过。
+- 请 Neon 纳入 RCA：rustls vs 系统信任链、IPv6/HTTP2/connect timeout、错误分类日志、后台补图队列、
+  mtgch 图 URL 写入条件；并给批次拆分与文件边界。
+- 状态：**等 Neon RCA；未动代码**（与交换 35 一并裁决）。
