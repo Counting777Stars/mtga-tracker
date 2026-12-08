@@ -6,7 +6,8 @@
 //! Invariants this module must preserve:
 //! * `ConnectResp` may arrive **before** `matchGameRoomStateChangedEvent` (AIBotMatch ordering); the
 //!   deck message must survive the room event instead of being wiped.
-//! * `AnnotationType_ObjectIdChanged` lineage is folded so a bounced and replayed card counts once.
+//! * 对手已揭示卡牌的张数取「全对局已证实同时存在张数（信息论下界）」而非累计出现次数，
+//!   避免隐藏区往返（手牌 ↔ 坟场）导致的重复计数（FIX-OPP-COUNT，见 `engine/opp_tracker.rs`）。
 //! * Only the diff stream is applied: objects are merged and `diffDeletedInstanceIds` removed, exactly like
 //!   the game client does.
 
@@ -15,10 +16,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::Serialize;
 
 use crate::log_parser::events::{
-    GameObject, GameState, GreBatch, LogEvent, MatchResultEntry, ObjectIdChange, RoomEvent, Zone,
+    GameObject, GameState, GreBatch, LogEvent, MatchResultEntry, RoomEvent, Zone,
 };
 
 use super::format::{classify_event_format, extract_set_code};
+use super::opp_tracker::OpponentCardTracker;
 
 pub use super::completed::CompletedMatch;
 
@@ -133,8 +135,7 @@ pub struct MatchEngine {
     seat_to_name: BTreeMap<i32, String>,
     seat_to_team: BTreeMap<i32, i32>,
     seat_locked: bool,
-    lineage: BTreeMap<i32, i32>,
-    opp_root_records: BTreeMap<i32, (i32, String)>,
+    opp_tracker: OpponentCardTracker,
     pending_connect_deck: bool,
     room_initialized: bool,
     current_match_id: Option<String>,
@@ -160,8 +161,7 @@ impl MatchEngine {
             seat_to_name: BTreeMap::new(),
             seat_to_team: BTreeMap::new(),
             seat_locked: false,
-            lineage: BTreeMap::new(),
-            opp_root_records: BTreeMap::new(),
+            opp_tracker: OpponentCardTracker::new(),
             pending_connect_deck: false,
             room_initialized: false,
             current_match_id: None,
@@ -440,7 +440,6 @@ impl MatchEngine {
                 }
             }
 
-            self.consume_annotations(&game_state.object_id_changes);
             self.absorb_game_state(game_state);
         }
 
@@ -480,8 +479,7 @@ impl MatchEngine {
     fn begin_new_game(&mut self, reset_room: bool) {
         self.zones.clear();
         self.objects.clear();
-        self.lineage.clear();
-        self.opp_root_records.clear();
+        self.opp_tracker.clear();
         if reset_room {
             self.clear_match_identity();
             self.seat_locked = false;
@@ -508,14 +506,6 @@ impl MatchEngine {
         self.state.my_zones.clear();
     }
 
-    fn consume_annotations(&mut self, changes: &[ObjectIdChange]) {
-        for change in changes {
-            if change.orig_id > 0 && change.new_id > 0 && change.orig_id != change.new_id {
-                self.lineage.insert(change.new_id, change.orig_id);
-            }
-        }
-    }
-
     fn absorb_game_state(&mut self, game_state: &GameState) {
         for zone in &game_state.zones {
             if zone.zone_id > 0 {
@@ -530,26 +520,6 @@ impl MatchEngine {
         for deleted in &game_state.deleted_instance_ids {
             self.objects.remove(deleted);
         }
-    }
-
-    fn root_iid(&self, iid: i32) -> i32 {
-        let mut current = iid;
-        let mut seen = BTreeSet::new();
-        while let Some(&parent) = self.lineage.get(&current) {
-            if !seen.insert(current) {
-                break;
-            }
-            current = parent;
-        }
-        current
-    }
-
-    fn record_opp_physical_card(&mut self, iid: i32, grp_id: i32, zone: &str) {
-        if grp_id <= 0 || iid <= 0 {
-            return;
-        }
-        let root = self.root_iid(iid);
-        self.opp_root_records.insert(root, (grp_id, zone.to_string()));
     }
 
     fn extract_match_result(&self, results: &[MatchResultEntry]) -> String {
@@ -882,26 +852,19 @@ impl MatchEngine {
             }
         }
 
-        for (iid, grp_id, zone) in physical_records {
-            self.record_opp_physical_card(iid, grp_id, &zone);
-        }
-
-        let mut grouped: BTreeMap<i32, OpponentPlayed> = BTreeMap::new();
-        for (grp_id, zone) in self.opp_root_records.values() {
-            let entry = grouped.entry(*grp_id).or_insert_with(|| OpponentPlayed {
-                grp_id: *grp_id,
-                count: 0,
-                zone: zone.clone(),
-            });
-            entry.count += 1;
-            entry.zone = zone.clone();
-        }
+        // FIX-OPP-COUNT：本帧每个存活实例的 (grp_id, zone) 交给 max-并存跟踪器；
+        // 同一 grp_id 的多个实例 = 同时可见张数，只有创新高才提升，避免区域往返重复累加。
+        self.opp_tracker.update_frame(
+            physical_records
+                .into_iter()
+                .map(|(_iid, grp_id, zone)| (grp_id, zone)),
+        );
 
         self.state.opponent_cards = opp_cards;
         self.state.opponent_hand_total = hand_total;
         self.state.opponent_graveyard_count = graveyard_total;
         self.state.opponent_library_count = opp_library_count;
-        self.state.opponent_played_cards = grouped.into_values().collect();
+        self.state.opponent_played_cards = self.opp_tracker.to_played_list();
         self.state.opponent_open_mana_total = open_mana_total;
         self.state.opponent_open_mana_grp_ids = open_mana_lands;
         self.state.my_library_count = my_library_count;
