@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toAssetUrl } from "@/lib/tauri";
 import { useHoverStore } from "@/stores/hoverStore";
@@ -92,6 +92,27 @@ export function CardHoverPreview() {
   const gameRect = useLayoutStore((s) => s.gameRect);
   const preferredArtLang = useSettingsStore((s) => s.preferredArtLang);
 
+  // Phase 3e R3：中英混排/补充条会让固定估值失效，改为实测整块预览高度并钳制。
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [measuredHeight, setMeasuredHeight] = useState(0);
+  const hoverKey = activeHover
+    ? `${activeHover.payload.card.arenaId}:${activeHover.payload.card.isDfc ? "dfc" : "single"}`
+    : "";
+
+  useLayoutEffect(() => {
+    const el = contentRef.current;
+    if (!el) {
+      setMeasuredHeight(0);
+      return;
+    }
+    const measure = () => setMeasuredHeight(el.getBoundingClientRect().height);
+    measure();
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    observer?.observe(el);
+    return () => observer?.disconnect();
+  }, [hoverKey, preferredArtLang]);
+
   if (!activeHover) {
     return null;
   }
@@ -103,7 +124,8 @@ export function CardHoverPreview() {
 
   const faceWidth = card.isDfc ? 210 : 240;
   const totalWidth = card.isDfc ? faceWidth * 2 + 8 : faceWidth;
-  const estimatedHeight = card.isDfc ? 372 : 418;
+  const fallbackHeight = card.isDfc ? 372 : 418;
+  const estimatedHeight = measuredHeight > 0 ? measuredHeight : fallbackHeight;
 
   const safeX = (gameRect.safeViewport?.x ?? gameRect.x) - gameRect.x;
   const safeY = (gameRect.safeViewport?.y ?? gameRect.y) - gameRect.y;
@@ -134,7 +156,14 @@ export function CardHoverPreview() {
 
   return (
     <div
-      style={{ left: `${left}px`, top: `${top}px`, width: `${totalWidth}px` }}
+      ref={contentRef}
+      style={{
+        left: `${left}px`,
+        top: `${top}px`,
+        width: `${totalWidth}px`,
+        maxHeight: Math.max(160, safeH - 16),
+        overflowY: "auto",
+      }}
       className="pointer-events-none fixed z-50 space-y-2 transition duration-180 ease-hdt-ease"
     >
       <div className="flex items-start gap-2">

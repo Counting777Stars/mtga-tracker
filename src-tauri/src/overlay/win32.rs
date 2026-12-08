@@ -193,8 +193,7 @@ impl OverlayPlatform for WindowsOverlayPlatform {
     fn set_click_through(&self, overlay_hwnd: isize, ignore: bool) -> Result<(), AppError> {
         use windows::Win32::Foundation::HWND;
         use windows::Win32::UI::WindowsAndMessaging::{
-            GetWindowLongW, SetWindowLongW, SetWindowPos, GWL_EXSTYLE, SWP_FRAMECHANGED,
-            SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+            GetWindowLongW, SetWindowLongW, GWL_EXSTYLE, WS_EX_LAYERED, WS_EX_NOACTIVATE,
             WS_EX_TRANSPARENT,
         };
 
@@ -203,29 +202,25 @@ impl OverlayPlatform for WindowsOverlayPlatform {
             return Err(AppError::invalid_input("invalid overlay HWND"));
         }
 
-        let mut ex_style = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) };
-        let layered = WS_EX_LAYERED.0 as i32;
-        let noactivate = WS_EX_NOACTIVATE.0 as i32;
+        let layer = WS_EX_LAYERED.0 as i32;
+        let no_activate = WS_EX_NOACTIVATE.0 as i32;
         let transparent = WS_EX_TRANSPARENT.0 as i32;
 
-        ex_style |= layered | noactivate;
+        let current = unsafe { GetWindowLongW(hwnd, GWL_EXSTYLE) };
+        let mut desired = current | layer | no_activate;
         if ignore {
-            ex_style |= transparent;
+            desired |= transparent;
         } else {
-            ex_style &= !transparent;
+            desired &= !transparent;
         }
-
+        if desired == current {
+            // 样式未变化时短路：避免每 33ms tick 都触碰窗口造成透明窗重绘抖动（R5）。
+            return Ok(());
+        }
         unsafe {
-            SetWindowLongW(hwnd, GWL_EXSTYLE, ex_style);
-            let _ = SetWindowPos(
-                hwnd,
-                HWND::default(),
-                0,
-                0,
-                0,
-                0,
-                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
-            );
+            // 只改扩展样式；不要再触发 frame-changed 重算，否则会走 WM_NCCALCSIZE，
+            // 在鼠标进出热区时让 WebView2 透明窗闪烁（Phase 3e R5/OVL-002）。
+            SetWindowLongW(hwnd, GWL_EXSTYLE, desired);
         }
         Ok(())
     }

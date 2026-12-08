@@ -702,22 +702,6 @@ pub fn apply_edit_mode_and_notify(
     if applied && is_edit_mode {
         let _ = super::calibration::enter_edit_mode(app, controller, platform);
     }
-    if !is_edit_mode
-        && app
-            .get_webview_window("overlay")
-            .and_then(|window| window.is_visible().ok())
-            .unwrap_or(false)
-    {
-        // 退出编辑态回到待机：没有 MTGA 且未要求启动常显时自动隐藏。
-        let mtga_detected = platform
-            .find_mtga_window_metrics()
-            .is_some_and(|mtga| !mtga.minimized);
-        if !mtga_detected && !controller.show_overlay_on_start() {
-            if let Some(overlay) = app.get_webview_window("overlay") {
-                let _ = overlay.hide();
-            }
-        }
-    }
 }
 
 pub(crate) fn game_rect_differs(prev: &Option<GameRectEvent>, next: &GameRectEvent) -> bool {

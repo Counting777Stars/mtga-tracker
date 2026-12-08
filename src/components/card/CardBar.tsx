@@ -42,6 +42,17 @@ export function CardBar({
   const preferredArtLang = useSettingsStore((s) => s.preferredArtLang);
   const barRef = useRef<HTMLDivElement | null>(null);
   const [failedPath, setFailedPath] = useState<string | null>(null);
+  // Phase 3e R1：状态驱动的抽牌高亮（不依赖 animation，reduced-motion 下也可见）。
+  const [recentlyChanged, setRecentlyChanged] = useState(false);
+
+  useEffect(() => {
+    if (!justChanged) {
+      return;
+    }
+    setRecentlyChanged(true);
+    const timer = window.setTimeout(() => setRecentlyChanged(false), 1200);
+    return () => window.clearTimeout(timer);
+  }, [justChanged, hoverId]);
 
   const imgError = failedPath !== null && failedPath === card.localArtCropPath;
   const assetUrl = !imgError ? toAssetUrl(card.localArtCropPath) : null;
@@ -88,7 +99,9 @@ export function CardBar({
           ? undefined
           : buildCardRadialGradient(card.colors, card.types),
       }}
-      className={`group relative flex items-center overflow-hidden rounded border bg-card-bar select-none transition duration-180 ease-hdt-ease ${borderStyle} ${
+      className={`group relative flex items-center overflow-hidden rounded border bg-card-bar select-none transition duration-300 ease-hdt-ease ${borderStyle} ${
+        recentlyChanged ? "bg-accent-trick/15 ring-1 ring-inset ring-accent-trick/60" : ""
+      } ${
         depleted ? "opacity-[0.38] grayscale-[40%]" : "opacity-100"
       }`}
     >

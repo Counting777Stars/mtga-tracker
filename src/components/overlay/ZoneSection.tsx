@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { CardBar } from "@/components/card/CardBar";
-import { useInteractiveHotzone } from "@/hooks/useInteractiveHotzone";
+import { Hotzone } from "./Hotzone";
 import type { DeckCardEntry } from "@/types/tracker";
 
 interface ZoneSectionProps {
@@ -20,8 +20,6 @@ export function ZoneSection({
   defaultOpen = false,
 }: ZoneSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
-  // D-Q2：热区注册 + pointer-events-auto 双绑定，否则 DOM 继承 pointer-events:none 会吞点击。
-  const headerRef = useInteractiveHotzone<HTMLButtonElement>(hotzoneId);
 
   if (entries.length === 0) {
     return null;
@@ -29,12 +27,12 @@ export function ZoneSection({
 
   return (
     <div className="border-t border-hairline pt-1">
-      <button
-        ref={headerRef}
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        className="pointer-events-auto flex w-full items-center justify-between gap-1 rounded px-1 py-0.5 text-[10px] text-text-secondary transition-colors hover:bg-white/5 hover:text-text-primary"
-      >
+      <Hotzone id={hotzoneId} className="rounded">
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          className="flex w-full items-center justify-between gap-1 px-1 py-0.5 text-[10px] text-text-secondary transition-colors hover:text-text-primary"
+        >
         <span className="flex items-center gap-1 truncate">
           {open ? (
             <ChevronDown className="h-3 w-3 shrink-0" />
@@ -43,10 +41,11 @@ export function ZoneSection({
           )}
           <span className="truncate">{title}</span>
         </span>
-        <span className="shrink-0 rounded-full bg-white/10 px-1.5 tabular-nums">
-          {entries.reduce((sum, entry) => sum + entry.initialCount, 0)}
-        </span>
-      </button>
+          <span className="shrink-0 rounded-full bg-white/10 px-1.5 tabular-nums">
+            {entries.reduce((sum, entry) => sum + entry.initialCount, 0)}
+          </span>
+        </button>
+      </Hotzone>
       {open && (
         <div className="overlay-scroll max-h-[180px] space-y-1 overflow-y-auto pr-0.5">
           {entries.map((entry) => (

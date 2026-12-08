@@ -77,3 +77,13 @@
   排序行 hover 闪烁）+ 根因定位 + 系统性防复发三项 + D-R1~D-R7 待裁决；含用户原始 prompt。
 - 状态：**未改代码**，等待 Neon 裁决后按 Phase 3e（回归修复）实施。
 
+### 交换 6 回程（2026-12-08T21:3x+08:00，网页中继：Neon 提供自动化脚本）
+
+| 方向 | 文件（安装后路径） | SHA-256 |
+|---|---|---|
+| neon → lead | `tools/rules/overlay_interaction_guard.py` | `A56AD8095B174C95D27822C3A48D0A2D88F6929A27A08730D27705FD13B7D9C8` |
+| neon → lead | `tools/debug_phase3e_verify.py` | `C0E4FAA970B3D9F79C3E880E1B4953DC4CE89FC7C394F64598AA919FA7B2DB19` |
+
+- 基线实测（未修复）：arch_guard 5 违规（OVL-001×2 / OVL-002×2 / OVL-003×1）；debug 脚本 0/6。
+- 修复后：arch_guard 违规 0；debug 脚本 6/6 PASSED。
+- 建议 Neon 下轮加固：R5 的 rust 函数体提取需跳过注释；R1 的 CSS 正则需先剥离块注释（详见 `phase3e-implementation-report.md` §3）。

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CardBar } from "@/components/card/CardBar";
-import { useInteractiveHotzone } from "@/hooks/useInteractiveHotzone";
+import { Hotzone } from "./Hotzone";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
 import type { DeckSortKey } from "@/types/tracker";
@@ -26,14 +26,6 @@ export function PlayerDeckPanel() {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [overflowing, setOverflowing] = useState(false);
 
-  // D-Q2：锁定态可点的三处微控件之一——排序条。
-  const sortHotzoneRef =
-    useInteractiveHotzone<HTMLDivElement>("deck-sort-bar");
-  // 仅当内容真的溢出时才注册右侧 16px 滚动条热区（避免挡住游戏点击）。
-  const scrollHotzoneRef = useInteractiveHotzone<HTMLDivElement>(
-    "match-deck-scroll",
-    overflowing
-  );
 
   const lib = Math.max(0, match.playerLibraryCount);
   const landPct = lib > 0 ? Math.round((match.playerLandsRemaining / lib) * 100) : 0;
@@ -103,10 +95,11 @@ export function PlayerDeckPanel() {
           </div>
 
           {/* Sort controls (ruling D3 + D-Q2：锁定态可直接点) */}
-          <div
-            ref={sortHotzoneRef}
-            className="pointer-events-auto flex items-center gap-0.5 rounded px-0.5 py-0.5 text-[10px] transition-colors hover:bg-white/5"
+          <Hotzone
+            id="deck-sort-bar"
+            className="rounded px-0.5 py-0.5 text-[10px]"
           >
+            <div className="flex items-center gap-0.5">
             {SORT_OPTIONS.map((option) => (
               <button
                 key={option.key}
@@ -130,9 +123,10 @@ export function PlayerDeckPanel() {
                   : "text-text-secondary hover:text-text-primary"
               }`}
             >
-              {t("overlay.landsLast")}
-            </button>
-          </div>
+                {t("overlay.landsLast")}
+              </button>
+            </div>
+          </Hotzone>
         </div>
 
         {/* Deck Card Bars + 溢出时的滚动条热区（16px） */}
@@ -159,10 +153,9 @@ export function PlayerDeckPanel() {
             })}
           </div>
           {overflowing && (
-            <div
-              ref={scrollHotzoneRef}
-              aria-hidden="true"
-              className="pointer-events-auto absolute right-0 top-0 h-full w-4"
+            <Hotzone
+              id="match-deck-scroll"
+              className="absolute right-0 top-0 h-full w-4"
               onWheel={(event) => {
                 scrollRef.current?.scrollBy({ top: event.deltaY });
               }}

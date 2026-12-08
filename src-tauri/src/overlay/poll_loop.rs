@@ -10,18 +10,36 @@ use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tracing::{debug, warn};
 
-use crate::models::{CursorPosEvent, GameRectEvent, LogicalRect};
+use crate::models::{CursorPosEvent, GameRectEvent, InteractiveHotzone, LogicalRect};
 use crate::traits::OverlayPlatform;
 
 use super::manager::{
     align_overlay_physical, apply_click_through_to_window, compute_effective_click_through,
     compute_overlay_relative_cursor, decide_focus_visibility, game_rect_differs,
-    hide_overlay_and_reset, is_in_any_hotzone, overlay_hwnd_as_isize, show_and_align_overlay,
+    hide_overlay_and_reset, overlay_hwnd_as_isize, show_and_align_overlay,
     snapshot_window_game_rect, FocusVisibilityAction, MtgaFocusState, OverlayController,
 };
 
 /// 连续 8 个 33ms tick（≈250ms）失焦才自动隐藏，避免焦点乒乓导致闪烁（Phase 3d H0）。
 const UNFOCUS_HIDE_TICKS: u8 = 8;
+/// Hotzone exit hysteresis（滞回）边距：进入热区后，光标要再移出 4px 才恢复穿透，
+/// 避免 WS_EX_TRANSPARENT 在热区边界反复切换造成的闪烁（Phase 3e R5）。
+const HOTZONE_EXIT_MARGIN: f64 = 4.0;
+
+fn in_hotzone_with_margin(
+    x: f64,
+    y: f64,
+    zones: &[InteractiveHotzone],
+    margin: f64,
+) -> bool {
+    zones.iter().any(|zone| {
+        let rect = &zone.rect;
+        x >= rect.x - margin
+            && x <= rect.x + rect.width + margin
+            && y >= rect.y - margin
+            && y <= rect.y + rect.height + margin
+    })
+}
 
 pub fn spawn_overlay_polling_loop(
     app: AppHandle,
@@ -203,7 +221,16 @@ pub fn spawn_overlay_polling_loop(
                 let (rel_x, rel_y, visible) =
                     compute_overlay_relative_cursor(cursor_screen, screen_rect);
                 let zones = controller.get_hotzones();
-                let in_hotzone = visible && is_in_any_hotzone(rel_x, rel_y, &zones);
+                // 已经处于可交互状态时扩大判定边界（hysteresis），否则用精确边界进入。
+                let was_interactive = controller
+                    .state
+                    .lock()
+                    .ok()
+                    .and_then(|state| state.last_ignore_cursor)
+                    .is_some_and(|ignored| !ignored);
+                let margin = if was_interactive { HOTZONE_EXIT_MARGIN } else { 0.0 };
+                let in_hotzone =
+                    visible && in_hotzone_with_margin(rel_x, rel_y, &zones, margin);
                 let should_ignore = compute_effective_click_through(is_edit_mode, in_hotzone);
 
                 let ignore_changed = controller
