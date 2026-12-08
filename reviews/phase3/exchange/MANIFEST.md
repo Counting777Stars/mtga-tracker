@@ -387,3 +387,18 @@
 - 拟落地：`deckCategory` 与筛选类型拆分 + `matchesDeckFilter`；4 核心文件 + 2 i18n（deckSort.ts / deckSort.test.ts /
   PlayerDeckPanel.tsx / OpponentPanel.tsx / zh.json / en.json），门禁 typecheck+build+check:all。
 - 状态：**等 Neon Go；未写代码**。
+
+### 交换 31 去程（2026-12-09T04:2x+08:00，分支中继：UX-1 修订 — 对方排序 RCA + 地牌规则）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-ux1-opponent-sort.md` | `7B355A4E2E80437422865CB8225097169F826AD68AD9A4EFFCE1D2B6D92FA83C` |
+
+- 用户实机反馈：对方牌库明显没按「费用→颜色」规则排序；地牌也需明确排序规则（例：基本地置底）。
+- 事实（不含结论）：面板最终顺序由 `OpponentPanel.tsx:73` / `PlayerDeckPanel.tsx:27` 的 `sortDeckEntries` 决定；
+  上游 `matchAdapter.buildOpponentPlayed` 另有一套颜色序（多色取最便宜色、无色 9），与 deckSort 不一致；
+  对手数据只有 arenaId+计数，cache 未命中会生成 `cmc=0/colors=[]` 占位卡；对手按 arenaId 去重而己方按名聚合。
+- 请求：① 对方排序异常 RCA；② 地牌排序规则裁决（A 名称白名单 / B typeLineZh / C 后端 supertypes）；
+  ③ UX-1 最终文件边界（原 4 核心 + 2 i18n，可能 +matchAdapter 或 +Rust）。
+- 本单取代交换 30 的 §2 R1 与地牌部分；`地→非地` 筛选与位置不变。
+- 状态：**等 Neon RCA + Go；未写代码**。
