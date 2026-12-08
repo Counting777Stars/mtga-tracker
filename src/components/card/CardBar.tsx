@@ -17,6 +17,8 @@ interface CardBarProps {
   context: HoverTargetPayload["context"];
   rightText?: string;
   rightSubtext?: string;
+  /** 当前余量（用于检测数量变化并显示 −N/+N 标记）。 */
+  remainingCount?: number;
   depleted?: boolean;
   justChanged?: "drawn" | "added" | "played";
   highlightTier?: ThreatTier | "top1" | "top3" | null;
@@ -31,6 +33,7 @@ export function CardBar({
   context,
   rightText,
   rightSubtext,
+  remainingCount,
   depleted = false,
   justChanged,
   highlightTier = null,
@@ -42,17 +45,33 @@ export function CardBar({
   const preferredArtLang = useSettingsStore((s) => s.preferredArtLang);
   const barRef = useRef<HTMLDivElement | null>(null);
   const [failedPath, setFailedPath] = useState<string | null>(null);
-  // Phase 3e R1：状态驱动的抽牌高亮（不依赖 animation，reduced-motion 下也可见）。
+  // Phase 3e R1：状态驱动的抽牌/数量变化高亮（不依赖 animation，reduced-motion 下也可见）。
   const [recentlyChanged, setRecentlyChanged] = useState(false);
+  const [changeDelta, setChangeDelta] = useState<number | null>(null);
+  const [changeSeq, setChangeSeq] = useState(0);
+  const prevRemainingRef = useRef<number | null>(null);
 
   useEffect(() => {
-    if (!justChanged) {
+    const previous = prevRemainingRef.current;
+    prevRemainingRef.current = remainingCount ?? null;
+    const countChanged =
+      typeof remainingCount === "number" &&
+      previous !== null &&
+      previous !== remainingCount;
+    if (!justChanged && !countChanged) {
       return;
     }
+    // 连抽同名牌时 remainingCount 连续变化：每次都重置计时器并刷新动画 key。
+    const delta = countChanged ? remainingCount - previous : null;
+    setChangeDelta(delta);
     setRecentlyChanged(true);
-    const timer = window.setTimeout(() => setRecentlyChanged(false), 1200);
+    setChangeSeq((seq) => seq + 1);
+    const timer = window.setTimeout(() => {
+      setRecentlyChanged(false);
+      setChangeDelta(null);
+    }, 1200);
     return () => window.clearTimeout(timer);
-  }, [justChanged, hoverId]);
+  }, [justChanged, hoverId, remainingCount]);
 
   const imgError = failedPath !== null && failedPath === card.localArtCropPath;
   const assetUrl = !imgError ? toAssetUrl(card.localArtCropPath) : null;
@@ -126,12 +145,20 @@ export function CardBar({
         }}
       />
 
-      {/* Draw / add 250ms shimmer */}
-      {justChanged && (
+      {/* Draw / add shimmer（550ms，扫过整行） */}
+      {recentlyChanged && (
         <div
-          key={`${hoverId}-${justChanged}`}
+          key={`${hoverId}-${changeSeq}`}
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-accent-trick/35 via-white/15 to-transparent animate-card-sweep"
+          className="pointer-events-none absolute inset-y-0 left-0 w-full bg-gradient-to-r from-accent-trick/45 via-white/20 to-transparent animate-card-sweep"
+        />
+      )}
+
+      {/* 状态驱动的左侧高亮条（reduced-motion 下也可见） */}
+      {recentlyChanged && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-20 w-[3px] bg-accent-trick"
         />
       )}
 
@@ -160,6 +187,15 @@ export function CardBar({
                 }`}
               >
                 {highlightTier}
+              </span>
+            )}
+            {changeDelta !== null && changeDelta !== 0 && (
+              <span
+                className={`font-bold ${
+                  changeDelta < 0 ? "text-threat-A" : "text-accent-picked"
+                }`}
+              >
+                {changeDelta > 0 ? `+${changeDelta}` : `${changeDelta}`}
               </span>
             )}
             {rightText && (

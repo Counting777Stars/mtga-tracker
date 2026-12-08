@@ -1,5 +1,11 @@
 import { useCallback, useRef, type ReactNode } from "react";
-import { removeHotzoneRect, upsertHotzoneRect } from "@/stores/hotzoneStore";
+import { createHotzoneTracker } from "@/lib/hotzoneLifecycle";
+import {
+  removeHotzoneRect,
+  requestHotzoneResync,
+  subscribeHotzoneResync,
+  upsertHotzoneRect,
+} from "@/stores/hotzoneStore";
 
 interface HotzoneProps {
   id: string;
@@ -13,13 +19,14 @@ interface HotzoneProps {
 }
 
 /**
- * 统一微交互热区（Phase 3e / D-Q2 / R4）。
+ * 统一微交互热区（Phase 3e / D-R4 / D-R6）。
  *
  * 锁定态 overlay 由 Rust 做 Win32 穿透：只有注册过的 hotzone 矩形才恢复鼠标事件；
  * 而 DOM 层的 `pointer-events-none` 会向下继承，所以热区元素必须同时声明
  * `pointer-events-auto`。本组件用 **callback ref** 管理挂载生命周期：
- * - 元素晚挂载（例如坟场区先空后有牌）时也能注册/注销热区；
- * - ResizeObserver + window resize 重同步坐标；
+ * - 元素晚挂载（例如坟场区先空后有牌）时也能注册/注销；
+ * - ResizeObserver + window resize + `requestHotzoneResync()` 重同步坐标
+ *   （兄弟折叠区展开导致的位置漂移不会被 ResizeObserver 捕获）；
  * - 卸载时清理，避免 Rust 侧遗留僵尸热区。
  */
 export function Hotzone({
@@ -31,42 +38,50 @@ export function Hotzone({
   onWheel,
 }: HotzoneProps) {
   const cleanupRef = useRef<(() => void) | null>(null);
+  const trackerRef = useRef<ReturnType<typeof createHotzoneTracker> | null>(null);
 
   const attachRef = useCallback(
     (el: HTMLDivElement | null) => {
       cleanupRef.current?.();
       cleanupRef.current = null;
       if (!el || !enabled) {
+        trackerRef.current?.detach();
+        trackerRef.current = null;
         removeHotzoneRect(id);
         return;
       }
 
-      const sync = () => {
-        const rect = el.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) {
-          removeHotzoneRect(id);
-          return;
-        }
-        upsertHotzoneRect(id, {
-          x: rect.left,
-          y: rect.top,
-          width: rect.width,
-          height: rect.height,
-        });
-      };
+      const tracker = createHotzoneTracker({
+        upsert: (rect) =>
+          upsertHotzoneRect(id, {
+            x: rect.left,
+            y: rect.top,
+            width: rect.width,
+            height: rect.height,
+          }),
+        remove: () => removeHotzoneRect(id),
+      });
+      trackerRef.current = tracker;
+      tracker.attach(el);
 
-      sync();
-      const rafId = window.requestAnimationFrame(sync);
+      const unsubscribe = subscribeHotzoneResync(() => tracker.resync());
       const observer =
-        typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+        typeof ResizeObserver !== "undefined"
+          ? new ResizeObserver(() => tracker.resync())
+          : null;
       observer?.observe(el);
-      window.addEventListener("resize", sync);
+      const onWindowResize = () => tracker.resync();
+      window.addEventListener("resize", onWindowResize);
+      const rafId = window.requestAnimationFrame(() => tracker.resync());
+      requestHotzoneResync();
 
       cleanupRef.current = () => {
-        window.cancelAnimationFrame(rafId);
-        window.removeEventListener("resize", sync);
+        unsubscribe();
         observer?.disconnect();
-        removeHotzoneRect(id);
+        window.removeEventListener("resize", onWindowResize);
+        window.cancelAnimationFrame(rafId);
+        tracker.detach();
+        trackerRef.current = null;
       };
     },
     [id, enabled]

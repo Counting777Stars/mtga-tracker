@@ -122,6 +122,7 @@ export function OpponentPanel() {
                   context="match"
                   rightText={`×${entry.remainingCount}`}
                   justChanged={entry.justChanged}
+                  remainingCount={entry.remainingCount}
                 />
               ))}
             </div>

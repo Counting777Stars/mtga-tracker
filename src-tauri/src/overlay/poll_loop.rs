@@ -14,7 +14,7 @@ use crate::models::{CursorPosEvent, GameRectEvent, InteractiveHotzone, LogicalRe
 use crate::traits::OverlayPlatform;
 
 use super::manager::{
-    align_overlay_physical, apply_click_through_to_window, compute_effective_click_through,
+    align_overlay_physical, apply_click_through_to_window,
     compute_overlay_relative_cursor, decide_focus_visibility, game_rect_differs,
     hide_overlay_and_reset, overlay_hwnd_as_isize, show_and_align_overlay,
     snapshot_window_game_rect, FocusVisibilityAction, MtgaFocusState, OverlayController,
@@ -25,6 +25,8 @@ const UNFOCUS_HIDE_TICKS: u8 = 8;
 /// Hotzone exit hysteresis（滞回）边距：进入热区后，光标要再移出 4px 才恢复穿透，
 /// 避免 WS_EX_TRANSPARENT 在热区边界反复切换造成的闪烁（Phase 3e R5）。
 const HOTZONE_EXIT_MARGIN: f64 = 4.0;
+/// 退出热区后再等 5 个 33ms tick（≈150ms）才恢复穿透，彻底消除边缘 1px 抖动。
+const HOTZONE_EXIT_DEBOUNCE_TICKS: u8 = 5;
 
 fn in_hotzone_with_margin(
     x: f64,
@@ -50,6 +52,7 @@ pub fn spawn_overlay_polling_loop(
     tauri::async_runtime::spawn(async move {
         let mut ticker = tokio::time::interval(Duration::from_millis(33));
         let mut unfocused_ticks: u8 = 0;
+        let mut hotzone_exit_ticks: u8 = 0;
         while !shutdown.load(Ordering::Acquire) {
             ticker.tick().await;
             let Some(overlay) = app.get_webview_window("overlay") else {
@@ -231,7 +234,22 @@ pub fn spawn_overlay_polling_loop(
                 let margin = if was_interactive { HOTZONE_EXIT_MARGIN } else { 0.0 };
                 let in_hotzone =
                     visible && in_hotzone_with_margin(rel_x, rel_y, &zones, margin);
-                let should_ignore = compute_effective_click_through(is_edit_mode, in_hotzone);
+                if in_hotzone {
+                    hotzone_exit_ticks = 0;
+                } else if was_interactive {
+                    hotzone_exit_ticks = hotzone_exit_ticks.saturating_add(1);
+                } else {
+                    hotzone_exit_ticks = 0;
+                }
+                let should_ignore = if is_edit_mode || !visible {
+                    true
+                } else if in_hotzone {
+                    false
+                } else if was_interactive && hotzone_exit_ticks < HOTZONE_EXIT_DEBOUNCE_TICKS {
+                    false
+                } else {
+                    true
+                };
 
                 let ignore_changed = controller
                     .state

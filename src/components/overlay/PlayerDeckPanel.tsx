@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { CardBar } from "@/components/card/CardBar";
 import { Hotzone } from "./Hotzone";
+import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
 import type { DeckSortKey } from "@/types/tracker";
@@ -50,6 +51,11 @@ export function PlayerDeckPanel() {
       observer?.disconnect();
     };
   }, [match.playerDeck.length, listMaxHeight]);
+
+  useEffect(() => {
+    // D-R4：牌库行数变化会把下方坟场/放逐热区整体推移，主动重同步坐标。
+    requestHotzoneResync();
+  }, [match.playerDeck.length, overflowing]);
 
   return (
     <DraggableOverlayPanel
@@ -146,6 +152,7 @@ export function PlayerDeckPanel() {
                   context="match"
                   rightText={`×${entry.remainingCount}`}
                   rightSubtext={entry.remainingCount > 0 ? pctText : "0%"}
+                  remainingCount={entry.remainingCount}
                   depleted={entry.remainingCount === 0}
                   justChanged={entry.justChanged}
                 />

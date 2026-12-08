@@ -87,3 +87,14 @@
 - 基线实测（未修复）：arch_guard 5 违规（OVL-001×2 / OVL-002×2 / OVL-003×1）；debug 脚本 0/6。
 - 修复后：arch_guard 违规 0；debug 脚本 6/6 PASSED。
 - 建议 Neon 下轮加固：R5 的 rust 函数体提取需跳过注释；R1 的 CSS 正则需先剥离块注释（详见 `phase3e-implementation-report.md` §3）。
+
+### 交换 7 回程（2026-12-08T21:4x+08:00，网页中继）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon → lead | `reviews/phase3/exchange/inbox/2026-12-08-neon-runtime-regressions-reply.md` | `A81EC5D92D74EA7129C3D92E3E378C28C0A68B272A1B1ACD7A96B2F59BF87EA3` |
+
+- 结论：同意单开 Phase 3e；D-R1~D-R7 全部批准。
+- 额外裁决（比脚本更细，已全部补齐）：D-R4 兄弟热区位移重同步（ResizeObserver 捕获不到）、
+  D-R5 根因直修（apply_click_through 单一路径、去 SWP_FRAMECHANGED、4px 滞回 + 150ms 退出防抖）、
+  D-R1 数量 −N/+N 标记与连抽重播、D-R6 开发者热区透视层 + 前端单测 + 固定验收矩阵。

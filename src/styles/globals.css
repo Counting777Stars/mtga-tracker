@@ -78,7 +78,7 @@ html.overlay-window {
 }
 
 .animate-card-sweep {
-  animation: card-sweep 250ms var(--ease-hdt) forwards;
+  animation: card-sweep 550ms var(--ease-hdt) forwards;
 }
 
 @keyframes draft-gold-breathe {

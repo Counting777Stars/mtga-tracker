@@ -5,6 +5,7 @@ import { BombAlertToast } from "@/components/overlay/BombAlertToast";
 import { DraftBriefPanel } from "@/components/overlay/DraftBriefPanel";
 import { DraftCardOverlays } from "@/components/overlay/DraftCardOverlays";
 import { EditPlaceholderPanel } from "@/components/overlay/EditPlaceholderPanel";
+import { HotzoneDebugLayer } from "@/components/overlay/HotzoneDebugLayer";
 import { OpponentPanel } from "@/components/overlay/OpponentPanel";
 import { PlayerDeckPanel } from "@/components/overlay/PlayerDeckPanel";
 import { WaitingStatusBar } from "@/components/overlay/WaitingStatusBar";
@@ -300,6 +301,7 @@ export function OverlayApp() {
               ? ` · ${t("overlay.calibrationNoMtga")}`
               : ""}
           </div>
+          <HotzoneDebugLayer />
         </>
       )}
 

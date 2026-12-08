@@ -484,13 +484,21 @@ pub fn apply_click_through_to_window(
     platform: &dyn OverlayPlatform,
     ignore_cursor: bool,
 ) {
-    if let Err(err) = window.set_ignore_cursor_events(ignore_cursor) {
-        debug!(error = %err, "set_ignore_cursor_events skipped");
+    // D-R5：Windows 上只走平台单一路径（修改 GWL_EXSTYLE），不再与 Tauri 的
+    // `set_ignore_cursor_events` 双写——一次热区进出连续改写两次扩展样式会闪帧。
+    #[cfg(windows)]
+    {
+        let hwnd = overlay_hwnd_as_isize(window);
+        if hwnd != 0 {
+            if let Err(err) = platform.set_click_through(hwnd, ignore_cursor) {
+                debug!(error = %err.message, "platform.set_click_through skipped");
+            }
+        }
     }
-    let hwnd = overlay_hwnd_as_isize(window);
-    if hwnd != 0 {
-        if let Err(err) = platform.set_click_through(hwnd, ignore_cursor) {
-            debug!(error = %err.message, "platform.set_click_through skipped");
+    #[cfg(not(windows))]
+    {
+        if let Err(err) = window.set_ignore_cursor_events(ignore_cursor) {
+            debug!(error = %err, "set_ignore_cursor_events skipped");
         }
     }
 }

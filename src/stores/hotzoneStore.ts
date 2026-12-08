@@ -4,6 +4,10 @@ import type { InteractiveHotzone, LogicalRect } from "@/types/tracker";
 const HOTZONES = new Map<string, LogicalRect>();
 let flushTimer: number | null = null;
 
+type ResyncListener = () => void;
+const resyncListeners = new Set<ResyncListener>();
+let resyncScheduled = false;
+
 function flushToBackend() {
   flushTimer = null;
   const payload: InteractiveHotzone[] = Array.from(HOTZONES.entries()).map(
@@ -20,6 +24,31 @@ function scheduleFlush() {
     window.clearTimeout(flushTimer);
   }
   flushTimer = window.setTimeout(flushToBackend, 16);
+}
+
+/**
+ * D-R4：折叠区展开/收起、面板内容变化会推移同面板内的兄弟热区，
+ * 而它们自身宽高不变（ResizeObserver 不触发）。这里提供全局坐标重同步：
+ * 下一帧把所有已挂载的 <Hotzone> 重新测一次 getBoundingClientRect。
+ */
+export function requestHotzoneResync() {
+  if (typeof window === "undefined" || resyncScheduled) {
+    return;
+  }
+  resyncScheduled = true;
+  window.requestAnimationFrame(() => {
+    resyncScheduled = false;
+    for (const listener of resyncListeners) {
+      listener();
+    }
+  });
+}
+
+export function subscribeHotzoneResync(listener: ResyncListener): () => void {
+  resyncListeners.add(listener);
+  return () => {
+    resyncListeners.delete(listener);
+  };
 }
 
 export function upsertHotzoneRect(id: string, rect: LogicalRect) {

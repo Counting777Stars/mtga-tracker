@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { CardBar } from "@/components/card/CardBar";
 import { Hotzone } from "./Hotzone";
+import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import type { DeckCardEntry } from "@/types/tracker";
 
 interface ZoneSectionProps {
@@ -20,6 +21,12 @@ export function ZoneSection({
   defaultOpen = false,
 }: ZoneSectionProps) {
   const [open, setOpen] = useState(defaultOpen);
+
+  useEffect(() => {
+    // D-R4：展开/收起会把同面板内下方兄弟热区整体推移（自身宽高不变，
+    // ResizeObserver 不触发），这里主动请求一次全局坐标重同步。
+    requestHotzoneResync();
+  }, [open, entries.length]);
 
   if (entries.length === 0) {
     return null;

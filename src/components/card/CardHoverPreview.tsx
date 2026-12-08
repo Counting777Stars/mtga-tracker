@@ -191,7 +191,7 @@ export function CardHoverPreview() {
 
       {/* Compact ZH Oracle strip when EN image is rendered in ZH mode */}
       {needsZhSupplemental && (
-        <div className="rounded-lg frosted-panel px-3 py-2 text-[11px] leading-relaxed text-text-primary shadow-xl">
+        <div className="max-h-[38vh] overflow-y-auto rounded-lg frosted-panel px-3 py-2 text-[10px] leading-relaxed text-text-primary shadow-xl">
           <div className="mb-0.5 text-[10px] font-semibold text-accent-trick">
             {t("overlay.zhOracleToggle")} · {frontTitle}
           </div>
