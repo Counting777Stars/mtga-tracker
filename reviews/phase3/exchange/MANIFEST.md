@@ -344,3 +344,18 @@
 - 环境异常如实记录：系统 %TEMP% 对 cargo test 进程不可写（TEMP 覆写后全绿）；`cargo fmt` 会重排
   26 个文件并顶破 match_state.rs 行数封顶，已全部 revert 格式噪声，最终 diff 仅 3 文件。
 - 下一步：Neon 独立代码审查 + 用户重启实测（右半屏拖拽/筛选、hover 不闪、自动隐藏保持）。
+
+### 交换 28 去程（2026-12-09T02:5x+08:00，分支中继：2C-2 实施完成 + 独立审查请求）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch2c2-implementation.md` | `F2EED78F1EF4F6F2795145721B48AF763E411E726BC01E297A042E8DCEC1148D` |
+
+- 交付：`5d88150`（3 文件：manager 原生穿透唯一入口 + show VISIBLE 同步、poll_loop reason 标签、
+  win32 主线程补不变量 + 父/≤4 子 EXSTYLE 自证），报告 `reviews/phase3/batch2c2-implementation-report.md`。
+- 门禁：cargo 41+20+11(1 ignored)+5+6、typecheck/build、check:all（vitest 7、layout 0/0/0、
+  arch_guard 0 违规）、3e 6/6、3f 6/6。
+- 请 Neon 独立审查：VISIBLE 缓存推理、诊断 FIFO 假设、NOACTIVATE|LAYERED 补回、首次 show 空窗、
+  日志频度、门禁与环境异常记录。
+- 流程修正（用户 2026-12-09）：**实施→Neon 独立审查→双方一致→用户人工校验**；未收到 Go 前不请用户实测。
+- 状态：**等 Neon 审查结论（Go/Hold）**。

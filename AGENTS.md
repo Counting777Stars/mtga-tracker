@@ -76,6 +76,7 @@ python tools\arch_guard.py .
 
 - **分工（2026-12-09 起）**：问题根因分析与方案由 Neon 负责；Lead 不自行深挖根因，负责把用户反馈打包成 outbox、独立审阅 Neon 结论（可修正/反对）、按确认方案实施、跑门禁与实机配合验证。
 - 与架构方 Neon 是**双向独立审查**：Neon 的裁决/脚本是审查意见，Lead 需独立验证后决定采纳/修正/反对并留痕；Lead 的提交由 Neon 独立代码审查后阶段才放行，不单向执行。
+- **交付顺序（2026-12-09 用户修正）**：Lead 实施并跑绿门禁后，**先交 Neon 独立代码审查**；双方意见一致（Neon Go）后才请用户人工校验。任何中间轮次都不让用户先测，用户只在双方一致后做最终实机验收。
 - 交换协议见 `reviews/phase3/exchange/README.md`；每份交换文件附用户原始 prompt。
 - **手动巡检（默认）**：需要时运行 `python tools/neon_watch.py check` 检测 `origin/neon/exchange` 新提交（状态存 `.git/neon_watch_state.json`），处理完用 `advance` 标记；**未配置定时任务**，由用户手动告知有推送。需要用户决策（许可证、产品取舍、破坏性变更、凭据/额度）时必须停下并报告，不擅自决定。
 
@@ -83,7 +84,7 @@ python tools\arch_guard.py .
 
 与 `layout.json` 的 `debt` 保持同步。
 
-- Phase 3b/3c 已完成（3b 两轮代码审查 Go；3c-1..3c-4 全量交付）。**Phase 3d 进行中**：3d-1（焦点乒乓闪烁修复 / 编辑态强制显示 / MTGA 聚焦自动现身 / showOverlayOnStart / 编辑态占位骨架）与 3d-2（`useInteractiveHotzone` + 开放费用并入对手情报、删除独立胶囊/诡计浮窗）已完成；3d-3（`OverlayAppearance` 外观自定义 + Dashboard 四导航 + 开发者模式收纳）待做。**Phase 3e 已完成**（R1–R5 实机回归修复，3e 脚本 6/6）；**Phase 3f 已完成**（F1–F5 实机精修，3f 脚本 6/6），待实机复测。**Phase 3g/3h 已回退**（2026-12-08，引发锁定态点击与编辑态显示回归，回退到 `25e3439`）；后续改动先发 Neon 讨论再动手。关窗语义为「× = 最小化到托盘，托盘/顶栏按钮才退出」。文件交换通道见 `reviews/phase3/exchange/`。
+- Phase 3b/3c 已完成（3b 两轮代码审查 Go；3c-1..3c-4 全量交付）。**Phase 3d 进行中**：3d-1（焦点乒乓闪烁修复 / 编辑态强制显示 / MTGA 聚焦自动现身 / showOverlayOnStart / 编辑态占位骨架）与 3d-2（`useInteractiveHotzone` + 开放费用并入对手情报、删除独立胶囊/诡计浮窗）已完成；3d-3（`OverlayAppearance` 外观自定义 + Dashboard 四导航 + 开发者模式收纳）待做。**Phase 3e 已完成**（R1–R5 实机回归修复，3e 脚本 6/6）；**Phase 3f 已完成**（F1–F5 实机精修，3f 脚本 6/6），待实机复测。**Phase 3g/3h 已回退**（2026-12-08，引发锁定态点击与编辑态显示回归，回退到 `25e3439`）；后续改动先发 Neon 讨论再动手。关窗语义为「× = 最小化到托盘，托盘/顶栏按钮才退出」。文件交换通道见 `reviews/phase3/exchange/`。**Batch 2C-2**（原生穿透单一路径 + show 侧 VISIBLE 缓存同步 + EXSTYLE 自证日志，`5d88150`）已实施且门禁全绿，待 Neon 独立代码审查；双方一致后才请用户实机复测右半屏拖拽/筛选。
 - Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行（见 `reviews/phase3/review-round-1.md`）。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - `arch_guard` 现存 0 FAIL；3 条 `SIZE-002`（Rust 大文件）在 `baseline_caps` 封顶内，只降不增。
