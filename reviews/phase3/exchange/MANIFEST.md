@@ -374,3 +374,16 @@
   FIFO 结论不受影响，不构成 finding。
 - 双方一致，按用户流程进入**用户实机校验**（彻底退出旧进程后重启 `pnpm tauri dev`）。
 - 待实测：右半屏拖拽/筛选、自动隐藏保持、热区 hover 无闪烁、日志 `overlay click-through state` 无 mismatch。
+
+### 交换 30 去程（2026-12-09T03:5x+08:00，分支中继：2C-2 实机验收通过 + UX-1 确认单）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch2c2-accept-ux1-scope.md` | `7D7CB58B740677A20C8D65236B9481CE6A77A5AE87A63F037DDBF2F4B2EBC5C5` |
+
+- 2C-2：用户实机验收通过（原话「没有观察到明显问题，非常好」），请求 Neon 归档关闭。
+- UX-1 需求（用户原话）：双方牌库 CMC 升序、同费按颜色序；`地` 筛选改为 `非地` 并放到 `全部` 之后。
+- 现状核查：排序已是 CMC→颜色序→名称，仅「全部」视图地牌置底；建议保留置底（Arena 习惯，且「非地」筛选印证地单独关注）。
+- 拟落地：`deckCategory` 与筛选类型拆分 + `matchesDeckFilter`；4 核心文件 + 2 i18n（deckSort.ts / deckSort.test.ts /
+  PlayerDeckPanel.tsx / OpponentPanel.tsx / zh.json / en.json），门禁 typecheck+build+check:all。
+- 状态：**等 Neon Go；未写代码**。
