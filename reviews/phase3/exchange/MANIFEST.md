@@ -250,9 +250,10 @@
 
 | 方向 | 文件 | SHA-256 |
 |---|---|---|
-| lead → neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch2-live-regressions-round2.md` | `38ECD52A02A5C8698AE2800655B1264792C7B259EBC62A772E8A184590AE1615` |
+| lead → neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-batch2-regression-report.md` | `38ECD52A02A5C8698AE2800655B1264792C7B259EBC62A772E8A184590AE1615` |
 | neon → lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-batch2-regressions-reply.md`（待回） | — |
 
 - 事实：2A 焦点日志已在运行日志中出现；用户仍报“对方牌库拖动/筛选穿透（解锁也一样）”与“自动隐藏未生效”。
 - 附日志摘录（follow=true / visible=true / mtga_focused=false 持续，无 hide 执行记录）与进程/exe 构建时间线。
 - 请求：两条 RCA + Batch 2C 方案；并询问是否加 build marker 排除旧进程干扰。
+
