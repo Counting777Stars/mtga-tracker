@@ -285,7 +285,8 @@
       "stateTitle": "Raw State JSON (copyable)",
       "copy": "Copy",
       "copied": "Copied",
-      "backToLive": "Back to Live"
+      "backToLive": "Back to Live",
+      "hideOverlay": "Hide Overlay"
     }
   }
 }

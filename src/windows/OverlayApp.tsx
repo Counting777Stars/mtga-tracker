@@ -213,6 +213,14 @@ export function OverlayApp() {
       onMockControl((ev) => {
         if (ev.action === "set_scene" && ev.scene) {
           setActiveScene(ev.scene);
+          // Mock 对局场景：Overlay 自身也要切到 mock 模式并水合 Mock 卡牌，
+          // 否则无真实对局时仍停留在 live 等待态、面板不渲染（PR #27 P1）。
+          if (ev.scene === "match") {
+            useMatchStore.getState().setDataMode("mock");
+            void useMatchStore
+              .getState()
+              .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
+          }
         } else if (ev.action === "set_layout_mode" && ev.layoutMode) {
           applyDraftCalibrationFromEvent({
             ...useLayoutStore.getState().draftCalibration,

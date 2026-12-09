@@ -19,7 +19,7 @@ interface SettingsPageProps {
   onErrorStateChange: (error: AppError | null) => void;
   overlayOpen: boolean;
   onToggleOverlay: () => void | Promise<void>;
-  onEnsureOverlayOpen: () => void;
+  onEnsureOverlayOpen: () => void | Promise<void>;
 }
 
 function ToggleRow({
@@ -198,7 +198,11 @@ export function SettingsPage({
           <h3 className="text-sm font-semibold text-accent-pro">
             {t("settings.devTools")}
           </h3>
-          <MatchDebuggerPanel onEnsureOverlayOpen={onEnsureOverlayOpen} />
+          <MatchDebuggerPanel
+            overlayOpen={overlayOpen}
+            onToggleOverlay={onToggleOverlay}
+            onEnsureOverlayOpen={onEnsureOverlayOpen}
+          />
           <MockConsolePanel
             overlayOpen={overlayOpen}
             onToggleOverlay={onToggleOverlay}
