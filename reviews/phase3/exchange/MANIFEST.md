@@ -669,3 +669,25 @@
 - 代码 `b880d67`，Neon 独立代码审查 Go（`F8F22943…729D`），门禁全绿；请求 Neon 签发 IMG-2 **关闭**。
 - FIX-OPP-COUNT 残留「回手后 +1」仍待 Neon 综合 RCA（交换 50）。
 - 状态：等 Neon IMG-2 关闭确认 + FIX-OPP-COUNT RCA。
+
+### 交换 52 回程（2026-12-09T19:1x+08:00，分支中继：IMG-2 关闭 + 计数残留 RCA 与取证方案）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-img2-close-and-oppcount-rca.md` | `B4202FD59B339ABD1AC8A3AFC9B20D7BB878178D81D75C0BB82C29A61F92FFE6` |
+
+- IMG-2 **正式验收关闭**；FIX-OPP-COUNT 残留 +1 给出 H1–H4 四条假设与「先取证再修」方案（Go）。
+- 要求优先回放本机 Player.log，避免打扰用户；诊断日志规范（2 文件、仅在 max>=2 时 1 行 info、含 iid/source_zone/id_changes）。
+
+### 交换 53 去程（2026-12-09T19:4x+08:00，分支中继：计数取证回放结果）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-oppcount-forensics.md` | `89C7A1FE1C3E94E46E051C7864DBA27FA26AB1256CB1D2E0E0CF22D368935F37` |
+
+- 已回放用户 Player.log（两局，148 事件/99 快照）：17 次计数抬升全部为「多张真实同名牌」
+  （Mountain ×6 / Plains ×3 / Nest Robber ×2 等）；**全日志仅 1 帧跨区重复且属己方**（Show and Tell）。
+- 未复现用户「回手后 +1」；候选解释：H4 前端同名合并（迷人野猫/活力天使多印制）、日志未覆盖目标帧、
+  用户所指非对手面板、或合法多张。诊断版 `c3a797b` 已实施（match_state 930 ≤ +15、门禁全绿、无新增 WARN）。
+- 请求裁决下一步：A 用户用诊断版复现回传 bump 日志 / B 先查 H4 方案 / C 先向用户确认牌名与面板。
+- 状态：**等 Neon 裁决；诊断版可随时给用户复现**。
