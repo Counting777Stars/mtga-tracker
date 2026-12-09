@@ -19,7 +19,7 @@ interface SettingsPageProps {
   onErrorStateChange: (error: AppError | null) => void;
   overlayOpen: boolean;
   onToggleOverlay: () => void | Promise<void>;
-  onEnsureOverlayOpen: () => void;
+  onEnsureOverlayOpen: () => void | Promise<void>;
 }
 
 function ToggleRow({

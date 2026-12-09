@@ -12,7 +12,7 @@ import type { DeckCardEntry } from "@/types/tracker";
 interface MatchDebuggerPanelProps {
   overlayOpen: boolean;
   onToggleOverlay: () => void | Promise<void>;
-  onEnsureOverlayOpen: () => void;
+  onEnsureOverlayOpen: () => void | Promise<void>;
 }
 
 function cardName(
@@ -115,23 +115,16 @@ export function MatchDebuggerPanel({
       .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
   };
 
-  const ensureOverlayVisible = async () => {
-    onEnsureOverlayOpen();
-    if (!overlayOpen) {
-      await onToggleOverlay();
-    }
-  };
-
   const handleMockScene = async () => {
     setActiveScene("match");
-    await ensureOverlayVisible();
+    await onEnsureOverlayOpen();
     void dispatchOverlayMockControl({ action: "set_scene", scene: "match" });
     syncLocalMockMode();
   };
 
   const handleSimulateDraw = async () => {
     setActiveScene("match");
-    await ensureOverlayVisible();
+    await onEnsureOverlayOpen();
     void dispatchOverlayMockControl({ action: "simulate_draw" });
     useMatchStore.getState().simulateDraw();
   };
