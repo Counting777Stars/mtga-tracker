@@ -284,7 +284,8 @@
       "empty": "No data",
       "stateTitle": "Raw State JSON (copyable)",
       "copy": "Copy",
-      "copied": "Copied"
+      "copied": "Copied",
+      "backToLive": "Back to Live"
     }
   }
 }

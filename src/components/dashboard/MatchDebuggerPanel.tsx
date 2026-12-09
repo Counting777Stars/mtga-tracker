@@ -2,18 +2,15 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Bug, Clipboard, Eye, RotateCcw, Sparkles } from "lucide-react";
 import { sortDeckEntries } from "@/lib/deckSort";
-import { mergeOpponentCards } from "@/lib/opponentCards";
+import { mergeOpponentCards, opponentCardKey } from "@/lib/opponentCards";
 import { dispatchOverlayMockControl } from "@/lib/tauri";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import type { DeckCardEntry } from "@/types/tracker";
 
 interface MatchDebuggerPanelProps {
   onEnsureOverlayOpen: () => void;
-}
-
-function normalizeKey(name: string): string {
-  return name.trim().toLowerCase();
 }
 
 function cardName(
@@ -60,7 +57,8 @@ export function MatchDebuggerPanel({ onEnsureOverlayOpen }: MatchDebuggerPanelPr
   const rawByName = useMemo(() => {
     const map = new Map<string, number>();
     for (const entry of rawOpponent) {
-      const key = normalizeKey(cardName(cardCache, entry.arenaId));
+      const card = cardCache[entry.arenaId];
+      const key = card ? opponentCardKey(card) : `arena:${entry.arenaId}`;
       map.set(key, (map.get(key) ?? 0) + entry.initialCount);
     }
     return map;
@@ -104,21 +102,38 @@ export function MatchDebuggerPanel({ onEnsureOverlayOpen }: MatchDebuggerPanelPr
     ]
   );
 
+  const syncLocalMockMode = () => {
+    useMatchStore.getState().setDataMode("mock");
+    void useMatchStore
+      .getState()
+      .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
+  };
+
   const handleMockScene = () => {
     setActiveScene("match");
     onEnsureOverlayOpen();
     void dispatchOverlayMockControl({ action: "set_scene", scene: "match" });
+    syncLocalMockMode();
   };
 
   const handleSimulateDraw = () => {
     setActiveScene("match");
     onEnsureOverlayOpen();
     void dispatchOverlayMockControl({ action: "simulate_draw" });
+    useMatchStore.getState().simulateDraw();
   };
 
   const handleResetMock = () => {
     setActiveScene("match");
     void dispatchOverlayMockControl({ action: "reset_mock" });
+    useMatchStore.getState().resetMockMatch();
+    void useMatchStore
+      .getState()
+      .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
+  };
+
+  const handleBackToLive = () => {
+    useMatchStore.getState().setDataMode("live");
   };
 
   const handleEnsureOverlay = () => {
@@ -197,6 +212,15 @@ export function MatchDebuggerPanel({ onEnsureOverlayOpen }: MatchDebuggerPanelPr
           <Eye className="h-3 w-3 text-accent-trick" />
           {t("settings.matchDebugger.showOverlay")}
         </button>
+        {dataMode === "mock" && (
+          <button
+            type="button"
+            onClick={handleBackToLive}
+            className="inline-flex items-center gap-1 rounded-lg border border-accent-trick/40 bg-accent-trick/10 px-2.5 py-1 text-[11px] text-accent-trick hover:bg-accent-trick/15"
+          >
+            {t("settings.matchDebugger.backToLive")}
+          </button>
+        )}
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
@@ -232,7 +256,7 @@ export function MatchDebuggerPanel({ onEnsureOverlayOpen }: MatchDebuggerPanelPr
           </div>
           <ul className="max-h-56 space-y-0.5 overflow-y-auto rounded-lg border border-hairline bg-card-bar/70 p-1.5 text-[11px]">
             {mergedOpponent.map((entry) => {
-              const key = normalizeKey(entry.card.nameZh || entry.card.nameEn);
+              const key = opponentCardKey(entry.card);
               const raw = rawByName.get(key);
               const mismatch = raw !== undefined && raw !== entry.count;
               return (
