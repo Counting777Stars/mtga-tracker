@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { LayoutDashboard, Lock, RotateCcw, Sparkles } from "lucide-react";
+import { LayoutDashboard, Lock, Palette, RotateCcw, Sparkles } from "lucide-react";
 import {
   buildCardRadialGradient,
   getDisplayFrontName,
@@ -308,6 +308,14 @@ export function DraftCardOverlays() {
               >
                 <RotateCcw className="h-3 w-3" />
                 <span>{t("overlay.resetDefaults")}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => void showDashboardWindow("settings")}
+                className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-card-bar px-2.5 py-1 text-text-secondary hover:text-text-primary"
+              >
+                <Palette className="h-3 w-3" />
+                <span>{t("overlay.openAppearance")}</span>
               </button>
               <button
                 type="button"

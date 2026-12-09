@@ -10,7 +10,7 @@ export function DashboardFooter() {
           {t("attribution.prefix")} {t("attribution.seventeenLands")} ·{" "}
           {t("attribution.mtgch")}
         </span>
-        <span className="tabular-nums">v0.1.0 · Phase 2</span>
+        <span className="tabular-nums">v0.3.0 · Phase 3</span>
       </div>
     </footer>
   );

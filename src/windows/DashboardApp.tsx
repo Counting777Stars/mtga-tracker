@@ -6,6 +6,7 @@ import {
   getDbStats,
   getLiveMatchSnapshot,
   normalizeAppError,
+  onAppNavigate,
   onAppPreferencesChanged,
   onCardsImagesHydrated,
   onDraftCalibrationSaved,
@@ -16,10 +17,12 @@ import {
   runHealthCheck,
   toggleOverlayWindow,
 } from "@/lib/tauri";
-import { CardLookupPanel } from "@/pages/CardLookupPanel";
-import { HealthCheckPanel } from "@/pages/HealthCheckPanel";
-import { MockConsolePanel } from "@/pages/MockConsolePanel";
-import { SyncPanel } from "@/pages/SyncPanel";
+import { DashboardSidebar } from "@/components/dashboard/DashboardSidebar";
+import { DEFAULT_DASHBOARD_PAGE, isDashboardPage, type DashboardPage } from "@/lib/dashboardNav";
+import { HomePage } from "@/pages/HomePage";
+import { LimitedPage } from "@/pages/LimitedPage";
+import { MatchesPage } from "@/pages/MatchesPage";
+import { SettingsPage } from "@/pages/SettingsPage";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { exitApp } from "@/lib/tauri";
@@ -44,6 +47,7 @@ export function DashboardApp() {
   const [dbStats, setDbStats] = useState<DbStats | null>(null);
   const [errorState, setErrorState] = useState<AppError | null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
+  const [activePage, setActivePage] = useState<DashboardPage>(DEFAULT_DASHBOARD_PAGE);
 
   const setEditMode = useLayoutStore((s) => s.setEditMode);
   const hydrateLayoutFromBackend = useLayoutStore(
@@ -76,6 +80,11 @@ export function DashboardApp() {
       onLayoutSaved((layout) => applyOverlayLayoutFromEvent(layout)),
       onVisibilityChanged((ev) => setOverlayOpen(ev.visible)),
       onAppPreferencesChanged((prefs) => applyPreferencesFromEvent(prefs)),
+      onAppNavigate((page) => {
+        if (isDashboardPage(page)) {
+          setActivePage(page);
+        }
+      }),
       onMatchUpdate((snapshot) => {
         const store = useMatchStore.getState();
         store.applyMatchUpdate(snapshot);
@@ -168,32 +177,40 @@ export function DashboardApp() {
         onExit={handleExit}
       />
 
-      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 p-6">
-        {errorState && <ErrorBanner error={errorState} />}
+      <div className="mx-auto flex w-full max-w-6xl flex-1 items-start gap-6 p-6">
+        <DashboardSidebar page={activePage} onNavigate={setActivePage} />
 
-        {/* Phase 2 Offline Mock Overlay Visual Inspection Console */}
-        <MockConsolePanel
-          overlayOpen={overlayOpen}
-          onToggleOverlay={handleToggleOverlay}
-          onEnsureOverlayOpen={handleEnsureOverlayOpen}
-        />
+        <main className="min-w-0 flex-1 space-y-6">
+          {errorState && <ErrorBanner error={errorState} />}
 
-        {/* Diagnostics Grid */}
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <HealthCheckPanel health={health} onRefresh={refreshDiagnostics} />
-          <SyncPanel
-            dbStats={dbStats}
-            onDbStatsChange={setDbStats}
-            onErrorStateChange={setErrorState}
-          />
-        </div>
-
-        {/* Arena ID Lookup Inspector */}
-        <CardLookupPanel
-          onDbStatsChange={setDbStats}
-          onErrorStateChange={setErrorState}
-        />
-      </main>
+          {activePage === "home" && (
+            <HomePage
+              health={health}
+              dbStats={dbStats}
+              onRefresh={refreshDiagnostics}
+              onDbStatsChange={setDbStats}
+              onErrorStateChange={setErrorState}
+              overlayOpen={overlayOpen}
+              onToggleOverlay={handleToggleOverlay}
+              onEnsureOverlayOpen={handleEnsureOverlayOpen}
+            />
+          )}
+          {activePage === "matches" && <MatchesPage />}
+          {activePage === "limited" && <LimitedPage />}
+          {activePage === "settings" && (
+            <SettingsPage
+              health={health}
+              dbStats={dbStats}
+              onRefresh={refreshDiagnostics}
+              onDbStatsChange={setDbStats}
+              onErrorStateChange={setErrorState}
+              overlayOpen={overlayOpen}
+              onToggleOverlay={handleToggleOverlay}
+              onEnsureOverlayOpen={handleEnsureOverlayOpen}
+            />
+          )}
+        </main>
+      </div>
 
       <DashboardFooter />
     </div>

@@ -163,7 +163,10 @@ pub async fn dispatch_overlay_mock_control(
 }
 
 #[tauri::command]
-pub async fn show_dashboard_window(app: AppHandle) -> Result<(), AppError> {
+pub async fn show_dashboard_window(
+    app: AppHandle,
+    page: Option<String>,
+) -> Result<(), AppError> {
     let window = app
         .get_webview_window("dashboard")
         .ok_or_else(|| AppError::not_found("dashboard window not registered"))?;
@@ -171,5 +174,9 @@ pub async fn show_dashboard_window(app: AppHandle) -> Result<(), AppError> {
     window
         .set_focus()
         .map_err(|e| AppError::io(e.to_string()))?;
+    if let Some(page) = page {
+        // Phase 3d-3：overlay 编辑态「打开外观设置」→ Dashboard 切到指定导航页。
+        let _ = app.emit("app:navigate", page);
+    }
     Ok(())
 }
