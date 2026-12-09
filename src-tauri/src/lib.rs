@@ -50,6 +50,21 @@ use crate::state::AppState;
 use crate::sync::CardSyncService;
 use crate::traits::{InferenceProvider, LocalHeuristicInferenceProvider, OverlayPlatform};
 
+#[cfg(debug_assertions)]
+fn dev_seed_dir() -> Option<PathBuf> {
+    Some(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("resources")
+            .join("seed"),
+    )
+}
+
+/// 发行版不允许把构建机绝对路径编入二进制（Issue #14-B6）：release 下无源码树回退。
+#[cfg(not(debug_assertions))]
+fn dev_seed_dir() -> Option<PathBuf> {
+    None
+}
+
 fn resolve_seed_dir(app: &tauri::App) -> PathBuf {
     if let Ok(res_dir) = app.path().resource_dir() {
         let candidate = res_dir.join("resources").join("seed");
@@ -61,9 +76,13 @@ fn resolve_seed_dir(app: &tauri::App) -> PathBuf {
             return direct;
         }
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("resources")
-        .join("seed")
+    match dev_seed_dir() {
+        Some(path) => path,
+        None => {
+            tracing::warn!("seed dir not found in release resources; skip bundled seed import");
+            PathBuf::new()
+        }
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]

@@ -526,6 +526,7 @@ fn test_ipc_camel_case_serialization_and_on_disk_log_redaction() {
         let line = concat!(
             r#"INFO auth: {"code":"ECL","accessToken":"tok_camel_999","access_token":"tok_snake_123","refresh_token":"ref_abc","password":123456,"otp":654321,"accountId":998877,"playerId":"PLAYER_XYZ","displayName":"Hero Json"} "#,
             r#"Bearer abc.def.ghi screenName=SecretUser#12345 displayName="John Doe" display_name='Jane Roe' password="correct horse" otp_code="112233" verification_code: '445566' otpCode=654321 password=battery staple set=ECL nickname=张三 丰 "#,
+            r#"userId":"U-12345" playerName=Alice_Player sessionId="sess_abc" matchId=888777 transactionId: 777555 Cookie: sessionid=cookie_secret_1; Authorization: Basic dXNlcjpwYXNz "#,
             "-----BEGIN PRIVATE KEY-----MIIEvQIBADANBg-----END PRIVATE KEY-----\n"
         );
         handle.write_all(line.as_bytes()).expect("write log");
@@ -562,6 +563,13 @@ fn test_ipc_camel_case_serialization_and_on_disk_log_redaction() {
         "张三",
         "丰",
         "MIIEvQIBADANBg",
+        "U-12345",
+        "Alice_Player",
+        "sess_abc",
+        "888777",
+        "777555",
+        "cookie_secret_1",
+        "dXNlcjpwYXNz",
     ] {
         assert!(
             !rotated_content.contains(leaked),

@@ -176,6 +176,8 @@ pub fn redact_sensitive(input: &str) -> String {
     static RE_KV_ARENA_SQUOTED: OnceLock<Regex> = OnceLock::new();
     static RE_KV_ARENA_KEY: OnceLock<Regex> = OnceLock::new();
     static RE_BEARER: OnceLock<Regex> = OnceLock::new();
+    static RE_HEADER_SECRET: OnceLock<Regex> = OnceLock::new();
+    static RE_BASIC_AUTH: OnceLock<Regex> = OnceLock::new();
     static RE_PEM: OnceLock<Regex> = OnceLock::new();
 
     let json_secret_str = RE_JSON_SECRET_STR.get_or_init(|| {
@@ -192,13 +194,13 @@ pub fn redact_sensitive(input: &str) -> String {
     });
     let json_arena_str = RE_JSON_ARENA_ID_STR.get_or_init(|| {
         Regex::new(
-            r#"(?i)("(?:accountId|account_id|playerId|player_id|screenName|screen_name|displayName|display_name|nickname)"\s*:\s*")((?:[^"\\]|\\.)*)(")"#,
+            r#"(?i)("(?:accountId|account_id|playerId|player_id|screenName|screen_name|displayName|display_name|nickname|userId|user_id|playerName|player_name|sessionId|session_id|matchId|match_id|transactionId|transaction_id)"\s*:\s*")((?:[^"\\]|\\.)*)(")"#,
         )
         .expect("valid regex")
     });
     let json_arena_num = RE_JSON_ARENA_ID_NUM.get_or_init(|| {
         Regex::new(
-            r#"(?i)("(?:accountId|account_id|playerId|player_id|screenName|screen_name|displayName|display_name|nickname)"\s*:\s*)(-?\d+)\b"#,
+            r#"(?i)("(?:accountId|account_id|playerId|player_id|screenName|screen_name|displayName|display_name|nickname|userId|user_id|playerName|player_name|sessionId|session_id|matchId|match_id|transactionId|transaction_id)"\s*:\s*)(-?\d+)\b"#,
         )
         .expect("valid regex")
     });
@@ -222,24 +224,32 @@ pub fn redact_sensitive(input: &str) -> String {
     });
     let kv_arena_dquoted = RE_KV_ARENA_DQUOTED.get_or_init(|| {
         Regex::new(
-            r#"(?i)\b(accountId|account_id|playerId|player_id|screenName|screen_name|displayName|display_name|nickname)\s*[=:]\s*"(?:[^"\\]|\\.)*""#,
+            r#"(?i)\b(accountId|account_id|playerId|player_id|screenName|screen_name|displayName|display_name|nickname|userId|user_id|playerName|player_name|sessionId|session_id|matchId|match_id|transactionId|transaction_id)\s*[=:]\s*"(?:[^"\\]|\\.)*""#,
         )
         .expect("valid regex")
     });
     let kv_arena_squoted = RE_KV_ARENA_SQUOTED.get_or_init(|| {
         Regex::new(
-            r#"(?i)\b(accountId|account_id|playerId|player_id|screenName|screen_name|displayName|display_name|nickname)\s*[=:]\s*'(?:[^'\\]|\\.)*'"#,
+            r#"(?i)\b(accountId|account_id|playerId|player_id|screenName|screen_name|displayName|display_name|nickname|userId|user_id|playerName|player_name|sessionId|session_id|matchId|match_id|transactionId|transaction_id)\s*[=:]\s*'(?:[^'\\]|\\.)*'"#,
         )
         .expect("valid regex")
     });
     let kv_arena_key = RE_KV_ARENA_KEY.get_or_init(|| {
         Regex::new(
-            r"(?i)\b(accountId|account_id|playerId|player_id|screenName|screen_name|displayName|display_name|nickname)\s*[=:]\s*",
+            r"(?i)\b(accountId|account_id|playerId|player_id|screenName|screen_name|displayName|display_name|nickname|userId|user_id|playerName|player_name|sessionId|session_id|matchId|match_id|transactionId|transaction_id)\s*[=:]\s*",
         )
         .expect("valid regex")
     });
     let bearer = RE_BEARER
         .get_or_init(|| Regex::new(r"(?i)(Bearer\s+)[A-Za-z0-9\-._~+/]+=*").expect("valid regex"));
+    let header_secret = RE_HEADER_SECRET.get_or_init(|| {
+        Regex::new(
+            r"(?im)^((?:cookie|set-cookie|authorization|proxy-authorization|x-api-key)\s*:\s*).*$",
+        )
+        .expect("valid regex")
+    });
+    let basic_auth = RE_BASIC_AUTH
+        .get_or_init(|| Regex::new(r"(?i)\b(Basic\s+)[A-Za-z0-9+/=]{8,}").expect("valid regex"));
     let pem = RE_PEM.get_or_init(|| {
         Regex::new(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----")
             .expect("valid regex")
@@ -255,6 +265,8 @@ pub fn redact_sensitive(input: &str) -> String {
     let s = kv_arena_dquoted.replace_all(&s, "${1}=[REDACTED_PLAYER]");
     let s = kv_arena_squoted.replace_all(&s, "${1}=[REDACTED_PLAYER]");
     let s = bearer.replace_all(&s, "${1}[REDACTED]");
+    let s = basic_auth.replace_all(&s, "${1}[REDACTED]");
+    let s = header_secret.replace_all(&s, "${1}[REDACTED]");
     let s = redact_unquoted_kv(&s, kv_secret_key, "[REDACTED]");
     redact_unquoted_kv(&s, kv_arena_key, "[REDACTED_PLAYER]")
 }
