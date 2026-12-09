@@ -10,12 +10,14 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— **Tauri 
 
 | 阶段 | 状态 |
 |---|---|
-| Phase 1 三层混合建库（seed / .mtga / mtgch / Scryfall） | ✅ 放行 |
-| Phase 2 悬浮窗 UI + Win32 高 DPI 穿透 | ✅ 放行（2026-12-07 实机终验） |
-| Phase 3 实时对局（`Player.log` 尾追 + GRE 状态机 + 悬浮窗信息） | 🚧 主链路可用；外观/客户端重构（3d-3）待做；近期一组交互改动（3g/3h）因实机回归已回退 |
-| Phase 4–6 17Lands 评分 / 威胁评估 / 账号与打包 | ⏳ 待施工 |
+| Phase 1 三层混合建库（seed / .mtga / mtgch / Scryfall） | ✅ 已验收 |
+| Phase 2 悬浮窗 UI + Win32 高 DPI 穿透 | ✅ 已验收 |
+| Phase 3 实时对局（`Player.log` 尾追 + GRE 状态机 + 悬浮窗）与 Dashboard/调试台/导出 | ✅ 已验收（发布标签见 [Tags](https://github.com/Counting777Stars/mtga-tracker/tags)） |
+| Phase 4 限制赛战术引擎（17Lands 评分 / 威胁评估） | ⏳ 待施工 |
+| Phase 5 [Pro] 账号中心 / 轮抓选牌 / 三栏组牌 | ⏳ 待施工 |
+| Phase 6 轮抓复盘 / 战绩 / 双语打包 | ⏳ 待施工 |
 
-> 这是个人项目，仍在快速迭代；实机行为以最新提交为准。问题与设计讨论记录在 `reviews/`。
+> 个人项目快速迭代中；实机行为以 `develop` 最新提交为准。需求、缺陷与审查记录统一走 GitHub Issues/PR；长期架构决策见 [docs/adr/](docs/adr/)。
 
 ## 开发
 
@@ -42,10 +44,12 @@ cargo test -- --nocapture       # Rust 全量测试
 
 ## 文档
 
-- [HANDOFF.md](HANDOFF.md) —— 进度、模块索引、施工记录与下一步
-- [docs/mtga_tracker_spec.md](docs/mtga_tracker_spec.md) —— 完整施工蓝图
-- [AGENTS.md](AGENTS.md) —— 工程契约与红线
-- [reviews/](reviews/) —— 阶段审查单与交换记录
+- [HANDOFF.md](HANDOFF.md) —— 唯一工程交接快照（架构、模块职责、接口分类、命令）
+- [AGENTS.md](AGENTS.md) —— 工程契约、红线、目录约定与**文档权威表（SSOT）**
+- [docs/mtga_tracker_spec.md](docs/mtga_tracker_spec.md) —— 长期产品与架构蓝图
+- [docs/adr/](docs/adr/) —— 长期架构决策记录（ADR）
+- GitHub Issues/PR —— 需求、缺陷、独立审查与发布记录
+- [reviews/](reviews/) —— Phase 3 历史审查记录（**只读冻结**，不再新增）
 
 ## 许可证
 
