@@ -28,7 +28,7 @@
 | 层 | 数据源 | 匹配规则 |
 |---|---|---|
 | Layer 1 | Arena `mtga_db` | arena_id 权威主键；只补基础字段 |
-| Layer 2 | mtgch / magic-cards-zhs | **严格同印制**（arena_id / set+number），**禁止按名兜底**写中文图/中文文本 |
+| Layer 2 | mtgch / magic-cards-zhs | 按名匹配（跨系列/异画）**只允许补中文牌名与中文文本**（`name_zh`/`zh_text`）；**中文图 URL（`zhs_img_url`/`back_zhs_url`）与 `zhs_available` 负缓存必须严格同印制**（arena_id / set+number） |
 | Layer 3 | Scryfall | 英文图/裁切图：`same`（同印制）或 `same_name`（同名）均可；返回值用 `from_arena` 标记来源 |
 
 - Layer 3 的宽化只适用于 `en_img_url` / `art_crop_url`；中文图永远走 Layer 2 严格路径。
@@ -46,8 +46,10 @@
 
 ### D3. DB 图列写入语义
 
-- 图 URL 列（`en_img_url`/`art_crop_url`/`zhs_img_url`/`back_zhs_url`）统一**只填空位**：
+- 图 URL 列（`en_img_url`/`art_crop_url`/`zhs_img_url`/`back_en_url`）统一**只填空位**：
   `COALESCE(NULLIF(col,''), NULLIF(?,''), col)`；已有值不被覆盖（`zhs_img_url` 曾因覆盖语义险出问题）。
+  例外：`back_zhs_url` 目前仍是「有新值即覆盖」语义（`COALESCE(NULLIF(?8,''), back_zhs_url)`），因只在
+  `same == true` 时写入故当前无风险；**将来若放宽中文图兜底，必须先把它改为填空白优先**。
 - `zhs_available` 与 WHERE 判定用同一解析表达式，避免「有 URL 但标记不可用」的不一致。
 - `mark=false` 时**不写负缓存**（否则一次失败永久屏蔽该卡图）。
 - 上述语义由 `db/repo_tests.rs` 的 3 条 IMG-2 单测与 `phase1_pipeline` e2e 保护。

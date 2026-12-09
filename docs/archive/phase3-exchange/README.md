@@ -7,7 +7,7 @@
 > - 新的协作方式：GitHub Issues / PR（见 Issue #15 Mutual Go 与 `AGENTS.md` v2），架构结论沉淀在
 >   [`docs/adr/`](../../adr/README.md)。
 > - 历史指针：`neon/exchange` 分支末提交 `16a5f06`（迁移完成后该分支删除）。
-> - 文内出现的 `docs/archive/phase3-exchange/...` 均为**当时路径**，对应本归档目录下的同名相对路径。
+> - 文内出现的 `reviews/phase3/exchange/...` 均为**当时路径**，对应本归档目录下的同名相对路径。
 
 ---
 
