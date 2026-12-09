@@ -9,10 +9,9 @@ import {
   EyeOff,
   Layers,
   Lock,
-  Moon,
   Sparkles,
-  Unlock,
   Swords,
+  Unlock,
 } from "lucide-react";
 import { LimitedDebuggerPanel } from "@/components/dashboard/LimitedDebuggerPanel";
 import { MatchDebuggerPanel } from "@/components/dashboard/MatchDebuggerPanel";
@@ -22,6 +21,7 @@ import { SyncPanel } from "@/pages/SyncPanel";
 import { dispatchOverlayMockControl } from "@/lib/tauri";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 import type { AppError, DbStats, HealthCheckStatus } from "@/types/tracker";
 
 type DevToolsTab = "match" | "limited" | "telemetry" | "diagnostics";
@@ -75,6 +75,16 @@ const TAB_META: {
   },
 ];
 
+function sceneForTab(tab: DevToolsTab): "match" | "draft" | null {
+  if (tab === "match") {
+    return "match";
+  }
+  if (tab === "limited") {
+    return "draft";
+  }
+  return null;
+}
+
 export function DevToolsPage({
   health,
   dbStats,
@@ -87,10 +97,10 @@ export function DevToolsPage({
 }: DevToolsPageProps) {
   const { t } = useTranslation();
   const isEditMode = useLayoutStore((s) => s.isEditMode);
-  const previewBackdrop = useLayoutStore((s) => s.previewBackdrop);
+  const activeScene = useLayoutStore((s) => s.activeScene);
   const followFocus = useLayoutStore((s) => s.overlayLayout.followFocus);
+  const setActiveScene = useLayoutStore((s) => s.setActiveScene);
   const setEditMode = useLayoutStore((s) => s.setEditMode);
-  const setPreviewBackdrop = useLayoutStore((s) => s.setPreviewBackdrop);
   const setFollowFocus = useLayoutStore((s) => s.setFollowFocus);
   const dataMode = useMatchStore((s) => s.dataMode);
   const setDataMode = useMatchStore((s) => s.setDataMode);
@@ -108,14 +118,66 @@ export function DevToolsPage({
     }
   }, [tab]);
 
-  const handleBackdropToggle = () => {
-    const next = !previewBackdrop;
-    setPreviewBackdrop(next);
-    void dispatchOverlayMockControl({ action: "set_backdrop", backdrop: next });
+  /** 进入 Mock：本地切 mock + 水合卡牌；若窗口已开，按当前 Tab 同步场景。 */
+  const enterMockMode = () => {
+    setDataMode("mock");
+    void useMatchStore
+      .getState()
+      .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
+    if (overlayOpen) {
+      const scene = sceneForTab(tab) ?? "match";
+      void dispatchOverlayMockControl({ action: "set_scene", scene });
+    }
   };
 
-  const handleBackToLive = () => {
-    setDataMode("live");
+  const handleModeSwitch = () => {
+    if (dataMode === "mock") {
+      setDataMode("live");
+      return;
+    }
+    enterMockMode();
+  };
+
+  /**
+   * Tab 与 Overlay 场景统一联动（Issue #28 全量梳理裁决 §2）：
+   * - match → setActiveScene("match")；窗口开则同步 set_scene；无真实对局时同步 mock
+   * - limited → setActiveScene("draft")；窗口开则同步 set_scene
+   * - telemetry/diagnostics → 只切面板视图
+   */
+  const syncSceneForTab = (nextTab: DevToolsTab) => {
+    const scene = sceneForTab(nextTab);
+    if (!scene) {
+      return;
+    }
+    setActiveScene(scene);
+    if (!overlayOpen) {
+      return;
+    }
+    void dispatchOverlayMockControl({ action: "set_scene", scene });
+    if (scene === "match") {
+      const liveInMatch =
+        useMatchStore.getState().liveSnapshot?.inMatch === true;
+      if (!liveInMatch) {
+        setDataMode("mock");
+        void useMatchStore
+          .getState()
+          .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
+      }
+    }
+  };
+
+  const handleTabChange = (nextTab: DevToolsTab) => {
+    setTab(nextTab);
+    syncSceneForTab(nextTab);
+  };
+
+  const handleToggleOverlay = async () => {
+    const wasOpen = overlayOpen;
+    await onToggleOverlay();
+    if (!wasOpen) {
+      // 从隐藏切到显示：「所见即所显」，按当前 Tab 同步一次场景。
+      syncSceneForTab(tab);
+    }
   };
 
   return (
@@ -131,10 +193,33 @@ export function DevToolsPage({
               {t("devtools.subtitle")}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-card-bar/50 px-2.5 py-1 text-[10px] text-text-secondary">
+              <span className="flex items-center gap-1">
+                <span
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    overlayOpen ? "bg-accent-picked" : "bg-white/30"
+                  }`}
+                />
+                {overlayOpen
+                  ? t("devtools.status.overlayShown")
+                  : t("devtools.status.overlayHidden")}
+              </span>
+              <span>·</span>
+              <span>
+                {t("devtools.status.scene")}:{" "}
+                {activeScene === "draft"
+                  ? t("devtools.status.sceneDraft")
+                  : t("devtools.status.sceneMatch")}
+              </span>
+              <span>·</span>
+              <span>
+                {t("devtools.status.mode")}: {dataMode.toUpperCase()}
+              </span>
+            </div>
             <button
               type="button"
-              onClick={() => void onToggleOverlay()}
+              onClick={() => void handleToggleOverlay()}
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] ${
                 overlayOpen
                   ? "border-accent-trick/40 bg-accent-trick/10 text-accent-trick"
@@ -170,18 +255,6 @@ export function DevToolsPage({
             </button>
             <button
               type="button"
-              onClick={handleBackdropToggle}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] ${
-                previewBackdrop
-                  ? "border-accent-trick/40 bg-accent-trick/10 text-accent-trick"
-                  : "border-hairline bg-card-bar text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              <Moon className="h-3 w-3" />
-              {t("devtools.controls.backdrop")}
-            </button>
-            <button
-              type="button"
               onClick={() => setFollowFocus(!followFocus)}
               className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] ${
                 followFocus
@@ -192,18 +265,15 @@ export function DevToolsPage({
               <Layers className="h-3 w-3" />
               {t("devtools.controls.followFocus")}
             </button>
-            <span className="rounded-full bg-white/5 px-2 py-1 text-[10px] tabular-nums text-text-secondary">
-              {dataMode.toUpperCase()}
-            </span>
-            {dataMode === "mock" && (
-              <button
-                type="button"
-                onClick={handleBackToLive}
-                className="rounded-lg border border-accent-trick/40 bg-accent-trick/10 px-2.5 py-1 text-[11px] text-accent-trick"
-              >
-                {t("devtools.controls.backToLive")}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleModeSwitch}
+              className="rounded-lg border border-accent-trick/40 bg-accent-trick/10 px-2.5 py-1 text-[11px] text-accent-trick"
+            >
+              {dataMode === "mock"
+                ? t("devtools.controls.backToLive")
+                : t("devtools.controls.enterMock")}
+            </button>
             <button
               type="button"
               disabled
@@ -224,7 +294,7 @@ export function DevToolsPage({
               <button
                 key={item.tab}
                 type="button"
-                onClick={() => setTab(item.tab)}
+                onClick={() => handleTabChange(item.tab)}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition duration-180 ease-hdt-ease ${
                   active
                     ? "bg-accent-trick/15 font-medium text-accent-trick ring-1 ring-inset ring-accent-trick/30"

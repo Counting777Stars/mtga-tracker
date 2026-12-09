@@ -304,9 +304,9 @@
       "hideOverlay": "隐藏悬浮窗",
       "editMode": "编辑模式",
       "editModeOn": "退出编辑",
-      "backdrop": "暗色背景",
       "followFocus": "焦点跟随",
       "backToLive": "切回实时",
+      "enterMock": "进入 Mock",
       "copyDiagnostics": "复制诊断包",
       "diagnosticsSoon": "诊断包将在 A2 接入"
     },
@@ -328,6 +328,14 @@
     "telemetry": {
       "title": "交互与事件流",
       "hint": "A2 接入：内存环形事件线（Overlay / IPC / Match / Error，200 条上限，仅开发者模式记录，不落盘），支持复制与导出 JSON。"
+    },
+    "status": {
+      "overlayShown": "悬浮窗：已显示",
+      "overlayHidden": "悬浮窗：已隐藏",
+      "scene": "场景",
+      "sceneMatch": "对局",
+      "sceneDraft": "轮抓",
+      "mode": "模式"
     }
   }
 }

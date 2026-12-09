@@ -304,9 +304,9 @@
       "hideOverlay": "Hide Overlay",
       "editMode": "Edit Mode",
       "editModeOn": "Exit Edit",
-      "backdrop": "Dark Backdrop",
       "followFocus": "Follow Focus",
       "backToLive": "Back to Live",
+      "enterMock": "Enter Mock",
       "copyDiagnostics": "Copy Diagnostics",
       "diagnosticsSoon": "Diagnostics bundle arrives in A2"
     },
@@ -328,6 +328,14 @@
     "telemetry": {
       "title": "Interaction & Event Stream",
       "hint": "Arrives in A2: in-memory ring buffer (Overlay / IPC / Match / Error, 200 entries, developer mode only, never persisted) with copy and JSON export."
+    },
+    "status": {
+      "overlayShown": "Overlay: Shown",
+      "overlayHidden": "Overlay: Hidden",
+      "scene": "Scene",
+      "sceneMatch": "Match",
+      "sceneDraft": "Draft",
+      "mode": "Mode"
     }
   }
 }

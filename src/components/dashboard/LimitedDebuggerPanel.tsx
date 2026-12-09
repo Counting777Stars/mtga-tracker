@@ -16,7 +16,6 @@ export function LimitedDebuggerPanel({
   onEnsureOverlayOpen,
 }: LimitedDebuggerPanelProps) {
   const { t } = useTranslation();
-  const activeScene = useLayoutStore((s) => s.activeScene);
   const draftCalibration = useLayoutStore((s) => s.draftCalibration);
   const setActiveScene = useLayoutStore((s) => s.setActiveScene);
   const setDraftLayoutMode = useLayoutStore((s) => s.setDraftLayoutMode);
@@ -28,20 +27,17 @@ export function LimitedDebuggerPanel({
     await onEnsureOverlayOpen();
   };
 
-  const handleDraftScene = async () => {
+  const handleLayoutMode = async (layoutMode: "bottom_deck" | "right_deck") => {
+    setDraftLayoutMode(layoutMode);
     setActiveScene("draft");
     await ensureOverlay();
     void dispatchOverlayMockControl({ action: "set_scene", scene: "draft" });
-  };
-
-  const handleLayoutMode = async (layoutMode: "bottom_deck" | "right_deck") => {
-    setDraftLayoutMode(layoutMode);
-    await ensureOverlay();
     void dispatchOverlayMockControl({ action: "set_layout_mode", layoutMode });
   };
 
   const handleFrameMode = (frameMode: "top3" | "top1" | "off") => {
     setFrameHighlightMode(frameMode);
+    setActiveScene("draft");
     void dispatchOverlayMockControl({ action: "set_frame_mode", frameMode });
   };
 
@@ -71,18 +67,6 @@ export function LimitedDebuggerPanel({
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={() => void handleDraftScene()}
-          className={`rounded-lg border px-2.5 py-1 text-[11px] ${
-            activeScene === "draft"
-              ? "border-accent-picked/60 bg-accent-picked/15 text-accent-picked"
-              : "border-hairline bg-card-bar text-text-secondary hover:text-text-primary"
-          }`}
-        >
-          {t("devtools.limited.sceneDraft")}
-        </button>
-        <span className="mx-1 h-4 w-px bg-hairline" />
         {(["bottom_deck", "right_deck"] as const).map((mode) => (
           <button
             key={mode}
