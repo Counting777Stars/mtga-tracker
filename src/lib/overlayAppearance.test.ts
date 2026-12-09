@@ -57,6 +57,19 @@ describe("withAppearancePreset / applyOverlayPreset", () => {
     expect(large.cardScale).toBe(OVERLAY_PRESETS.large.cardScale);
   });
 
+  it("只改 theme / fontColor / accentColor 也判定为 custom", () => {
+    const base = applyOverlayPreset("standard");
+    expect(withAppearancePreset(base, { theme: "high-contrast" }).preset).toBe(
+      "custom"
+    );
+    expect(
+      withAppearancePreset(base, { fontColor: "#FF0000" }).preset
+    ).toBe("custom");
+    expect(
+      withAppearancePreset(base, { accentColor: "#00FF00" }).preset
+    ).toBe("custom");
+  });
+
   it("手动改参数后 preset 变 custom；改回预设置时恢复预签名", () => {
     const base = applyOverlayPreset("standard");
     const custom = withAppearancePreset(base, { cardScale: 1.1 });

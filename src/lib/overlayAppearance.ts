@@ -135,7 +135,10 @@ export function withAppearancePreset(
         preset.cardScale === merged.cardScale &&
         preset.fontScale === merged.fontScale &&
         preset.panelWidth === merged.panelWidth &&
-        preset.panelOpacity === merged.panelOpacity
+        preset.panelOpacity === merged.panelOpacity &&
+        preset.theme === merged.theme &&
+        preset.fontColor === merged.fontColor &&
+        preset.accentColor === merged.accentColor
       );
     }
   );

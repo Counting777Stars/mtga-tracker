@@ -13,7 +13,7 @@ const config: Config = {
         "card-bar": "var(--bg-card-bar)",
         dashboard: "#0F1115",
         surface: "#171A21",
-        hairline: "rgba(255, 255, 255, 0.08)",
+        hairline: "var(--border-hairline)",
         "edit-mode": "rgba(56, 189, 248, 0.75)",
         "text-primary": "var(--text-primary)",
         "text-secondary": "var(--text-secondary)",
