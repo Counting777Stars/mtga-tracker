@@ -5,6 +5,7 @@ pub mod engine;
 pub mod error;
 pub mod log_parser;
 pub mod logging;
+pub mod migration;
 pub mod models;
 pub mod overlay;
 pub mod services;
@@ -142,11 +143,14 @@ pub fn run() {
                 .path()
                 .app_data_dir()
                 .unwrap_or_else(|_| AppPaths::resolve_default_app_data());
+            // Issue #40：标识改名后，在 DB/日志初始化前把旧 %APPDATA% 目录幂等迁移到新目录。
+            let migration_outcome = migration::migrate_legacy_app_data(&app_data_dir);
             let seed_dir = resolve_seed_dir(app);
             let paths = AppPaths::from_base_dir(app_data_dir, seed_dir);
 
             init_logging(&paths.logs_dir);
             info!("MTGA Tracker booting");
+            migration::log_migration_outcome(&migration_outcome);
             if paths.seed_dir.as_os_str().is_empty() {
                 warn!("seed dir unavailable in release build; skipping bundled seed import");
             }
