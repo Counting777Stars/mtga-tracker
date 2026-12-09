@@ -484,7 +484,11 @@ fn real_player_log_fragment_replays() {
 
 #[test]
 fn watcher_replay_rebuilds_state_after_truncation() {
-    let dir = std::env::temp_dir().join(format!("mtga-log-replay-{}", std::process::id()));
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join("tmp")
+        .join("tests")
+        .join(format!("mtga-log-replay-{}", std::process::id()));
     let _ = std::fs::create_dir_all(&dir);
     let path = dir.join("Player.log");
 

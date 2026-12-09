@@ -96,6 +96,7 @@ python tools\arch_guard.py .
 
 > 门禁要求：`check:all` 必须 0 FAIL（既有 `baseline`/`baseline_caps` 欠账除外，只降不增）；具体数字以实际输出为准。
 > 若构建报临时目录权限错误，按 README 的 `TMP`/`TEMP` 指向项目内可写目录处理。
+> 测试临时目录已统一隔离到 `src-tauri/target/tmp/`（Rust 单测/集成测试），不依赖系统 `%TEMP%`；`cargo`/`rustc` 构建本身仍需可写 `TMP`。
 
 ## 6. 协作与独立审查流程（v2）
 
