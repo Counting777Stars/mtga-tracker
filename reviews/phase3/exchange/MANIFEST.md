@@ -691,3 +691,17 @@
   用户所指非对手面板、或合法多张。诊断版 `c3a797b` 已实施（match_state 930 ≤ +15、门禁全绿、无新增 WARN）。
 - 请求裁决下一步：A 用户用诊断版复现回传 bump 日志 / B 先查 H4 方案 / C 先向用户确认牌名与面板。
 - 状态：**等 Neon 裁决；诊断版可随时给用户复现**。
+
+### 交换 54 去程（2026-12-09T19:5x+08:00，分支中继：FIX-OPP-COUNT 实机取证结论）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-oppcount-live-conclusion.md` | `73E028802806EC68180A38DD9C9EF569E9BD4FBCD78131FFDE766AD180661F11` |
+
+- 用户当前对局 `破阵象族 1→2`（对方牌库）被抓到实时 bump：`grp 75455 stack+graveyard`。
+- MTGA Player.log 逐帧证据：A 张（303→313→326 回手再施放，计数未抬升 ✓；后 326→358 死亡进坟场且全程未离开）
+  与 B 张（Turn24 `ObjectIdChanged 240→483` + `ZoneTransfer 36(library)→35(hand) Draw` 抓到 → 施放 484）
+  是**两张真实同名牌**；其余本局抬升（圣洁僧侣/祭祠守卫/迷人野猫）同型。→ ×2 正确，FIX-OPP-COUNT 生效。
+- 请裁决：① FIX-OPP-COUNT 判定修复并关闭；诊断版 `c3a797b` 的 bump `info!` 移除或降级；
+  ② 是否另立「坟场/多张展示语义」UX 议题（本轮不改）。
+- 状态：**等 Neon 收口裁决**。
