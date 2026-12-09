@@ -43,6 +43,7 @@ import {
   onVisibilityChanged,
 } from "@/lib/tauri";
 import { overlayAppearanceCssVars } from "@/lib/overlayAppearance";
+import { buildScenarioSnapshot } from "@/mock/matchScenarios";
 import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useDraftStore } from "@/stores/draftStore";
 import { hitTestHoverAtPoint, useHoverStore } from "@/stores/hoverStore";
@@ -236,7 +237,17 @@ export function OverlayApp() {
         } else if (ev.action === "trigger_bomb") {
           setActiveScene("match");
           useMatchStore.getState().triggerBombAlert();
-        } else if (ev.action === "simulate_draw") {
+        } else if (ev.action === "apply_preset" && ev.preset) {
+          // Phase A2：共享场景预设——按同一份快照走真实 adapt 链路渲染 mock 态。
+          setActiveScene("match");
+          const snapshot = buildScenarioSnapshot(ev.preset);
+          if (snapshot) {
+            useMatchStore.getState().setDataMode("mock");
+            useMatchStore.getState().applyMockSnapshot(snapshot);
+          }
+        } else if (ev.action === "set_data_mode" && ev.dataMode) {
+          useMatchStore.getState().setDataMode(ev.dataMode);
+} else if (ev.action === "simulate_draw") {
           setActiveScene("match");
           useMatchStore.getState().simulateDraw();
         } else if (ev.action === "reset_mock") {

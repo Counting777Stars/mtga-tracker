@@ -374,11 +374,17 @@ export interface MockControlEvent {
     | "set_backdrop"
     | "trigger_bomb"
     | "simulate_draw"
-    | "reset_mock";
+    | "reset_mock"
+    | "apply_preset"
+    | "set_data_mode";
   scene?: "match" | "draft";
   layoutMode?: DraftLayoutMode;
   frameMode?: DraftFrameHighlightMode;
   backdrop?: boolean;
+  /** Phase A2：共享场景预设 ID（双端查表 `src/mock/matchScenarios.ts`）。 */
+  preset?: string;
+  /** Phase A2：跨窗口数据模式同步。 */
+  dataMode?: "live" | "mock";
 }
 
 export interface HoverTargetPayload {

@@ -140,6 +140,7 @@ python tools\debug_phase3f_verify.py .
 | Dashboard 四导航 / 设置页 / 开发者模式 | `src/windows/DashboardApp.tsx`、`src/pages/`、`src/components/dashboard/` |
 | 外观参数与实时预览 | `src/lib/overlayAppearance.ts`、`src/stores/appearanceStore.ts`、`src/components/dashboard/AppearanceSettingsPanel.tsx` |
 | 调试台（开发者模式第 5 导航 / 4 Tab） | `src/pages/DevToolsPage.tsx`、`src/components/dashboard/{MatchDebuggerPanel,LimitedDebuggerPanel}.tsx` |
+| 调试台共享场景 / 事件流 / 诊断包 | `src/mock/matchScenarios.ts`、`src/lib/devtoolsTelemetry.ts`、`src/lib/devtoolsDiagnostics.ts` |
 | 全局状态（Zustand） | `src/stores/` |
 | `Player.log` 解析与尾追 | `src-tauri/src/log_parser/` |
 | 对局状态机、赛制、概率 | `src-tauri/src/engine/`（计数口径见 ADR-003） |
@@ -156,7 +157,7 @@ python tools\debug_phase3f_verify.py .
 与 `layout.json` 的 `debt` 保持同步。
 
 - **Phase 3 状态**：3b/3c 已完成；3d-1/3d-2/3d-3 已完成（3d-3 外观自定义 + Dashboard 四导航 + 开发者模式收纳，Issue #20 已验收关闭，tag `v0.3.1-phase3d3`）；3e/3f 已完成（脚本 6/6，实机回归随 3d-3 验收一并覆盖）；3g/3h 已回退（2026-12-08，tag `rollback-phase3g-3h`，回退到 `25e3439`）；Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行。
-- **延期待办（2026-12-09 用户确认）**：Dashboard 四个子栏目的具体信息架构与视觉细节，待 Phase 4（17Lands/轮抓）与 Phase 5（战绩/组牌/账号）功能落地后集中敲定；「开发者模式补对局记牌器调试界面」由 **Issue #23** 跟踪（PR #26/#27 已交付，待用户复测关闭）；调试台体系重构由 **Issue #28** 跟踪（Mutual Go：A1 纯前端外壳/4 Tab/设置页瘦身，A2 契约扩展 + 场景预设 + 遥测 + 诊断包）。
+- **延期待办（2026-12-09 用户确认）**：Dashboard 四个子栏目的具体信息架构与视觉细节，待 Phase 4（17Lands/轮抓）与 Phase 5（战绩/组牌/账号）功能落地后集中敲定；「开发者模式补对局记牌器调试界面」由 **Issue #23** 跟踪（PR #26/#27 已交付，待用户复测关闭）；调试台体系重构由 **Issue #28** 跟踪（Mutual Go）：A1（`d849706`）已合入 develop；A2（`MockControlEvent` preset/dataMode + 共享场景库 + 步进器 + 内存遥测 + 白名单脱敏诊断包）已实施待独立审查。
 - **已验收关闭（2026-12-09，Neon PR-B 审查确认，旧 exchange 通道待关项一并收口）**：Batch 2C-2（`5d88150`）、UX-1（`6d50587`）、UX-2（`c4bbd37`）、IMG-1（`1baca89`）、IMG-2（`b880d67`）、FIX-OPP-COUNT（`696862a` + 前端 `e8c16f7` + 诊断降级 `5042264`）。
 - **非 seed 卡卡图**：IMG-1/IMG-2 已修复；后续若再出现缺图，先按 ADR-002 的取证口径排查，不并发加新源。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。

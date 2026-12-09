@@ -1,8 +1,17 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Bug, Clipboard, RotateCcw, Sparkles } from "lucide-react";
+import {
+  Bug,
+  ChevronLeft,
+  ChevronRight,
+  Clipboard,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import { sortDeckEntries } from "@/lib/deckSort";
 import { mergeOpponentCards, opponentCardKey } from "@/lib/opponentCards";
+import { recordDevtoolsEvent } from "@/lib/devtoolsTelemetry";
+import { buildScenarioSnapshot, MATCH_SCENARIOS } from "@/mock/matchScenarios";
 import { dispatchOverlayMockControl } from "@/lib/tauri";
 import { useMatchStore } from "@/stores/matchStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -38,6 +47,7 @@ export function MatchDebuggerPanel({
   const liveSnapshot = useMatchStore((s) => s.liveSnapshot);
   const cardCache = useMatchStore((s) => s.cardCache);
   const [copied, setCopied] = useState(false);
+  const [stepIndex, setStepIndex] = useState(0);
 
   const sortedPlayerDeck = useMemo(
     () => sortDeckEntries(match.playerDeck),
@@ -102,6 +112,35 @@ export function MatchDebuggerPanel({
     ]
   );
 
+  /** 应用共享场景（步进器）：本地走真实 adapt 链路 + 跨窗口 apply_preset 同步。 */
+  const applyScenario = async (index: number) => {
+    const item = MATCH_SCENARIOS[index];
+    if (!item) {
+      return;
+    }
+    const snapshot = buildScenarioSnapshot(item.id);
+    if (!snapshot) {
+      return;
+    }
+    setStepIndex(index);
+    useMatchStore.getState().applyMockSnapshot(snapshot);
+    recordDevtoolsEvent("overlay", "apply_scenario", item.id);
+    await onEnsureOverlayOpen();
+    void dispatchOverlayMockControl({ action: "apply_preset", preset: item.id });
+  };
+
+  const handlePrevScenario = () => {
+    if (stepIndex > 0) {
+      void applyScenario(stepIndex - 1);
+    }
+  };
+
+  const handleNextScenario = () => {
+    if (stepIndex < MATCH_SCENARIOS.length - 1) {
+      void applyScenario(stepIndex + 1);
+    }
+  };
+
   const handleSimulateDraw = async () => {
     await onEnsureOverlayOpen();
     void dispatchOverlayMockControl({ action: "simulate_draw" });
@@ -150,6 +189,49 @@ export function MatchDebuggerPanel({
             {t("settings.matchDebugger.turnLabel")}: {match.turnNumber}
           </span>
         </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-hairline bg-card-bar/50 p-1.5">
+        <span className="px-1 text-[10px] text-text-secondary">
+          {t("devtools.stepper.label")}
+        </span>
+        <select
+          value={stepIndex}
+          onChange={(event) => void applyScenario(Number(event.target.value))}
+          className="rounded-md border border-hairline bg-card-bar px-2 py-1 text-[11px] text-text-primary"
+        >
+          {MATCH_SCENARIOS.map((item, index) => (
+            <option key={item.id} value={index}>
+              {t(item.labelKey)}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={handlePrevScenario}
+          disabled={stepIndex === 0}
+          className="inline-flex items-center gap-0.5 rounded-md border border-hairline bg-card-bar px-1.5 py-1 text-[11px] text-text-secondary disabled:opacity-40"
+        >
+          <ChevronLeft className="h-3 w-3" />
+          {t("devtools.stepper.prev")}
+        </button>
+        <button
+          type="button"
+          onClick={handleNextScenario}
+          disabled={stepIndex >= MATCH_SCENARIOS.length - 1}
+          className="inline-flex items-center gap-0.5 rounded-md border border-hairline bg-card-bar px-1.5 py-1 text-[11px] text-text-secondary disabled:opacity-40"
+        >
+          {t("devtools.stepper.next")}
+          <ChevronRight className="h-3 w-3" />
+        </button>
+        <button
+          type="button"
+          onClick={() => void applyScenario(0)}
+          className="inline-flex items-center gap-1 rounded-md border border-hairline bg-card-bar px-1.5 py-1 text-[11px] text-text-secondary hover:text-text-primary"
+        >
+          <RotateCcw className="h-3 w-3" />
+          {t("devtools.stepper.reset")}
+        </button>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">

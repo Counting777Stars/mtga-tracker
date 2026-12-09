@@ -18,6 +18,8 @@ import {
   MOCK_BOMB_THREATS,
   MOCK_LIMITED_TRICKS_POOL,
 } from "@/mock/mockData";
+import { recordDevtoolsEvent } from "@/lib/devtoolsTelemetry";
+import { scenarioArenaIds } from "@/mock/matchScenarios";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type {
   CardLookupItem,
@@ -46,6 +48,8 @@ interface MatchStoreState {
   cardCache: Record<number, CardMeta>;
   tricksPool: CombatTrickCandidate[];
   applyMatchUpdate: (snapshot: MatchLiveSnapshot) => void;
+  /** Phase A2：把标准 MatchLiveSnapshot（共享场景）走真实 adapt 链路渲染为 mock 状态。 */
+  applyMockSnapshot: (snapshot: MatchLiveSnapshot) => void;
   hydrateCards: (items: CardLookupItem[]) => void;
   setDataMode: (mode: MatchDataMode) => void;
   setDeckSortKey: (sortKey: DeckSortKey) => void;
@@ -268,6 +272,34 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
         ),
       };
     });
+    recordDevtoolsEvent(
+      "match",
+      "apply_match_update",
+      `turn=${snapshot.turnNumber} inMatch=${snapshot.inMatch}`
+    );
+  },
+
+  applyMockSnapshot: (snapshot) => {
+    set((state) => {
+      const adapted = adaptLiveSnapshotToOverlayState(
+        snapshot,
+        state.cardCache,
+        translate,
+        currentDeckView
+      );
+      return {
+        dataMode: "mock",
+        liveSnapshot: snapshot,
+        mockState: adapted,
+        matchState: adapted,
+      };
+    });
+    get().ensureCards(scenarioArenaIds(snapshot));
+    recordDevtoolsEvent(
+      "match",
+      "apply_mock_snapshot",
+      `turn=${snapshot.turnNumber} opponentPlayed=${snapshot.opponentPlayed.length}`
+    );
   },
 
   hydrateCards: (items) => {
