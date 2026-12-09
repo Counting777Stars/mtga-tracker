@@ -312,7 +312,7 @@ export function OverlayApp() {
       }`}
     >
       {/* Offline QA simulated game table grid backdrop */}
-      {previewBackdrop && (
+      {previewBackdrop && !isTauriRuntime() && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-25"

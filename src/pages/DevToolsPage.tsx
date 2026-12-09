@@ -144,13 +144,13 @@ export function DevToolsPage({
    * - limited → setActiveScene("draft")；窗口开则同步 set_scene
    * - telemetry/diagnostics → 只切面板视图
    */
-  const syncSceneForTab = (nextTab: DevToolsTab) => {
+  const syncSceneForTab = (nextTab: DevToolsTab, forceVisible = false) => {
     const scene = sceneForTab(nextTab);
     if (!scene) {
       return;
     }
     setActiveScene(scene);
-    if (!overlayOpen) {
+    if (!overlayOpen && !forceVisible) {
       return;
     }
     void dispatchOverlayMockControl({ action: "set_scene", scene });
@@ -176,7 +176,8 @@ export function DevToolsPage({
     await onToggleOverlay();
     if (!wasOpen) {
       // 从隐藏切到显示：「所见即所显」，按当前 Tab 同步一次场景。
-      syncSceneForTab(tab);
+      // 注意 await 之后当前闭包里的 overlayOpen 仍是旧值，必须 forceVisible。
+      syncSceneForTab(tab, true);
     }
   };
 
