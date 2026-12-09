@@ -705,3 +705,18 @@
 - 请裁决：① FIX-OPP-COUNT 判定修复并关闭；诊断版 `c3a797b` 的 bump `info!` 移除或降级；
   ② 是否另立「坟场/多张展示语义」UX 议题（本轮不改）。
 - 状态：**等 Neon 收口裁决**。
+
+### 交换 55 去程（2026-12-09T19:5x+08:00，分支中继：圣堂猫 1→2 真凶 = revealed hand 双路重复合并）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-revealed-hand-double-merge.md` | `E4607AAE0E2B8879B039A59EC7CE08037FD587DBEE6BA48836556B3D20AC9554` |
+
+- 用户当前对局 `圣堂猫 1→2`：应用日志**没有**该 grp 的 `opponent count bumped`；引擎回放终态
+  `opponent_played=[(75458,1,"revealed_hand")]` 且 `revealed_hand_grp_ids=[75458]` → 引擎只有 1 张。
+- 根因：`OpponentPanel.mergedCards` 同时合并 `opponentPlayed`（已含 revealed_hand 条目）与
+  `opponentHandSlots[].revealedCard`（revealed hand ids），同一张已亮手牌被加两次 → ×2。
+  这也解释了历史「伤寒鼠回手 +1」（同机制）；此前 `破阵象族` +1 是真实第二张（已单独取证排除）。
+- 修法候选：A 前端合并去重（我倾向）/ B engine 不写 revealed_hand 进 opponent_played / C snapshot 过滤；
+  请 Neon 确认 RCA 并裁决，附回归用例要求。
+- 状态：**等 Neon RCA 确认 + 修法裁决；未动代码**。
