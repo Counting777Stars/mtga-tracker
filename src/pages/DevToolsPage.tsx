@@ -1,32 +1,33 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Activity,
-  Bug,
-  ClipboardCopy,
-  Database,
-  Eye,
-  EyeOff,
-  Layers,
-  Lock,
-  Sparkles,
-  Swords,
-  Unlock,
-} from "lucide-react";
 import { LimitedDebuggerPanel } from "@/components/dashboard/LimitedDebuggerPanel";
 import { MatchDebuggerPanel } from "@/components/dashboard/MatchDebuggerPanel";
+import {
+  DevToolsControlBar,
+  type DevToolsTab,
+} from "@/components/dashboard/DevToolsControlBar";
+import { DevToolsTelemetryTab } from "@/components/dashboard/DevToolsTelemetryTab";
 import { CardLookupPanel } from "@/pages/CardLookupPanel";
 import { HealthCheckPanel } from "@/pages/HealthCheckPanel";
 import { SyncPanel } from "@/pages/SyncPanel";
+import { buildDiagnosticsBundle } from "@/lib/devtoolsDiagnostics";
+import {
+  clearDevtoolsEvents,
+  getDevtoolsEvents,
+  recordDevtoolsEvent,
+  subscribeDevtoolsEvents,
+  type DevtoolsEvent,
+  type DevtoolsEventCategory,
+} from "@/lib/devtoolsTelemetry";
+import { buildScenarioSnapshot } from "@/mock/matchScenarios";
 import { dispatchOverlayMockControl } from "@/lib/tauri";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { AppError, DbStats, HealthCheckStatus } from "@/types/tracker";
 
-type DevToolsTab = "match" | "limited" | "telemetry" | "diagnostics";
-
 const TAB_STORAGE_KEY = "mtga.devtools.tab";
+
 const TAB_ORDER: DevToolsTab[] = [
   "match",
   "limited",
@@ -49,6 +50,19 @@ function readStoredTab(): DevToolsTab {
   return "match";
 }
 
+function downloadJson(filename: string, text: string): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+  const blob = new Blob([text], { type: "application/json" });
+  const url = window.URL.createObjectURL(blob);
+  const anchor = window.document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.click();
+  window.URL.revokeObjectURL(url);
+}
+
 interface DevToolsPageProps {
   health: HealthCheckStatus | null;
   dbStats: DbStats | null;
@@ -59,21 +73,6 @@ interface DevToolsPageProps {
   onToggleOverlay: () => void | Promise<void>;
   onEnsureOverlayOpen: () => void | Promise<void>;
 }
-
-const TAB_META: {
-  tab: DevToolsTab;
-  labelKey: string;
-  icon: typeof Bug;
-}[] = [
-  { tab: "match", labelKey: "devtools.tabs.match", icon: Swords },
-  { tab: "limited", labelKey: "devtools.tabs.limited", icon: Sparkles },
-  { tab: "telemetry", labelKey: "devtools.tabs.telemetry", icon: Activity },
-  {
-    tab: "diagnostics",
-    labelKey: "devtools.tabs.diagnostics",
-    icon: Database,
-  },
-];
 
 function sceneForTab(tab: DevToolsTab): "match" | "draft" | null {
   if (tab === "match") {
@@ -95,7 +94,7 @@ export function DevToolsPage({
   onToggleOverlay,
   onEnsureOverlayOpen,
 }: DevToolsPageProps) {
-  const { t } = useTranslation();
+  const { i18n } = useTranslation();
   const isEditMode = useLayoutStore((s) => s.isEditMode);
   const activeScene = useLayoutStore((s) => s.activeScene);
   const followFocus = useLayoutStore((s) => s.overlayLayout.followFocus);
@@ -104,8 +103,18 @@ export function DevToolsPage({
   const setFollowFocus = useLayoutStore((s) => s.setFollowFocus);
   const dataMode = useMatchStore((s) => s.dataMode);
   const setDataMode = useMatchStore((s) => s.setDataMode);
+  const matchState = useMatchStore((s) => s.matchState);
+  const developerMode = useSettingsStore((s) => s.developerMode);
 
   const [tab, setTab] = useState<DevToolsTab>(readStoredTab);
+  const [events, setEvents] = useState<DevtoolsEvent[]>(() =>
+    getDevtoolsEvents()
+  );
+  const [eventFilter, setEventFilter] = useState<
+    DevtoolsEventCategory | "all"
+  >("all");
+  const [diagnosticsCopied, setDiagnosticsCopied] = useState(false);
+  const [telemetryCopied, setTelemetryCopied] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -118,21 +127,45 @@ export function DevToolsPage({
     }
   }, [tab]);
 
-  /** 进入 Mock：本地切 mock + 水合卡牌；若窗口已开，按当前 Tab 同步场景。 */
+  useEffect(
+    () => subscribeDevtoolsEvents(() => setEvents(getDevtoolsEvents())),
+    []
+  );
+  useEffect(() => {
+    setEvents(getDevtoolsEvents());
+  }, [tab]);
+
+  /** 进入 Mock：应用 standard_start 共享场景（真实 adapt 链路）+ 跨窗口同步。 */
   const enterMockMode = () => {
+    const snapshot = buildScenarioSnapshot("standard_start");
+    if (snapshot) {
+      useMatchStore.getState().applyMockSnapshot(snapshot);
+    }
     setDataMode("mock");
-    void useMatchStore
-      .getState()
-      .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
+    recordDevtoolsEvent("overlay", "enter_mock");
     if (overlayOpen) {
       const scene = sceneForTab(tab) ?? "match";
       void dispatchOverlayMockControl({ action: "set_scene", scene });
+      // 仅对局 Tab 才应用对局预设；限制赛 Tab 保持 draft 场景（P2）。
+      if (scene === "match") {
+        void dispatchOverlayMockControl({
+          action: "apply_preset",
+          preset: "standard_start",
+        });
+      }
     }
   };
 
   const handleModeSwitch = () => {
     if (dataMode === "mock") {
       setDataMode("live");
+      recordDevtoolsEvent("overlay", "back_to_live");
+      if (overlayOpen) {
+        void dispatchOverlayMockControl({
+          action: "set_data_mode",
+          dataMode: "live",
+        });
+      }
       return;
     }
     enterMockMode();
@@ -181,134 +214,84 @@ export function DevToolsPage({
     }
   };
 
+  const buildDiagnostics = () =>
+    buildDiagnosticsBundle({
+      generatedAt: new Date().toISOString(),
+      environment: {
+        locale: i18n.language,
+        developerMode,
+        overlayOpen,
+        scene: activeScene === "draft" ? "draft" : "match",
+        dataMode,
+      },
+      stateSummary: {
+        inMatch: matchState.inMatch,
+        turnNumber: matchState.turnNumber,
+        formatLabel: matchState.formatLabel,
+        playerLibraryCount: matchState.playerLibraryCount,
+        opponentPlayedCount: matchState.opponentPlayed.length,
+        opponentRevealedCount: matchState.opponentHandSlots.length,
+      },
+      events: getDevtoolsEvents(),
+      maxEvents: 30,
+    });
+
+  const handleCopyDiagnostics = () => {
+    const bundle = buildDiagnostics();
+    recordDevtoolsEvent("overlay", "copy_diagnostics");
+    const clipboard =
+      typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+    if (!clipboard) {
+      return;
+    }
+    void clipboard.writeText(bundle.markdown).then(
+      () => {
+        setDiagnosticsCopied(true);
+        window.setTimeout(() => setDiagnosticsCopied(false), 1500);
+      },
+      () => undefined
+    );
+  };
+
+  const handleExportDiagnostics = () => {
+    const bundle = buildDiagnostics();
+    downloadJson(`mtga-devtools-diagnostics-${Date.now()}.json`, bundle.json);
+    recordDevtoolsEvent("overlay", "export_diagnostics");
+  };
+
+  const handleCopyTelemetry = () => {
+    const clipboard =
+      typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+    if (!clipboard) {
+      return;
+    }
+    void clipboard.writeText(JSON.stringify(getDevtoolsEvents(), null, 2)).then(
+      () => {
+        setTelemetryCopied(true);
+        window.setTimeout(() => setTelemetryCopied(false), 1500);
+      },
+      () => undefined
+    );
+  };
+
   return (
     <div className="space-y-4">
-      <section className="rounded-xl border border-hairline bg-surface/70 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-              <Bug className="h-4 w-4 text-accent-pro" />
-              {t("devtools.title")}
-            </h2>
-            <p className="mt-1 text-xs text-text-secondary">
-              {t("devtools.subtitle")}
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-card-bar/50 px-2.5 py-1 text-[10px] text-text-secondary">
-              <span className="flex items-center gap-1">
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    overlayOpen ? "bg-accent-picked" : "bg-white/30"
-                  }`}
-                />
-                {overlayOpen
-                  ? t("devtools.status.overlayShown")
-                  : t("devtools.status.overlayHidden")}
-              </span>
-              <span>·</span>
-              <span>
-                {t("devtools.status.scene")}:{" "}
-                {activeScene === "draft"
-                  ? t("devtools.status.sceneDraft")
-                  : t("devtools.status.sceneMatch")}
-              </span>
-              <span>·</span>
-              <span>
-                {t("devtools.status.mode")}: {dataMode.toUpperCase()}
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => void handleToggleOverlay()}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] ${
-                overlayOpen
-                  ? "border-accent-trick/40 bg-accent-trick/10 text-accent-trick"
-                  : "border-hairline bg-card-bar text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              {overlayOpen ? (
-                <EyeOff className="h-3 w-3" />
-              ) : (
-                <Eye className="h-3 w-3" />
-              )}
-              {overlayOpen
-                ? t("devtools.controls.hideOverlay")
-                : t("devtools.controls.showOverlay")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setEditMode(!isEditMode, true)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] ${
-                isEditMode
-                  ? "border-edit-mode bg-accent-trick/20 text-accent-trick"
-                  : "border-hairline bg-card-bar text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              {isEditMode ? (
-                <Unlock className="h-3 w-3" />
-              ) : (
-                <Lock className="h-3 w-3" />
-              )}
-              {isEditMode
-                ? t("devtools.controls.editModeOn")
-                : t("devtools.controls.editMode")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setFollowFocus(!followFocus)}
-              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] ${
-                followFocus
-                  ? "border-accent-picked/40 bg-accent-picked/10 text-accent-picked"
-                  : "border-hairline bg-card-bar text-text-secondary hover:text-text-primary"
-              }`}
-            >
-              <Layers className="h-3 w-3" />
-              {t("devtools.controls.followFocus")}
-            </button>
-            <button
-              type="button"
-              onClick={handleModeSwitch}
-              className="rounded-lg border border-accent-trick/40 bg-accent-trick/10 px-2.5 py-1 text-[11px] text-accent-trick"
-            >
-              {dataMode === "mock"
-                ? t("devtools.controls.backToLive")
-                : t("devtools.controls.enterMock")}
-            </button>
-            <button
-              type="button"
-              disabled
-              title={t("devtools.controls.diagnosticsSoon")}
-              className="inline-flex cursor-not-allowed items-center gap-1 rounded-lg border border-hairline bg-card-bar px-2.5 py-1 text-[11px] text-text-secondary opacity-50"
-            >
-              <ClipboardCopy className="h-3 w-3" />
-              {t("devtools.controls.copyDiagnostics")}
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-hairline pt-3">
-          {TAB_META.map((item) => {
-            const Icon = item.icon;
-            const active = item.tab === tab;
-            return (
-              <button
-                key={item.tab}
-                type="button"
-                onClick={() => handleTabChange(item.tab)}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition duration-180 ease-hdt-ease ${
-                  active
-                    ? "bg-accent-trick/15 font-medium text-accent-trick ring-1 ring-inset ring-accent-trick/30"
-                    : "text-text-secondary hover:bg-white/5 hover:text-text-primary"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {t(item.labelKey)}
-              </button>
-            );
-          })}
-        </div>
-      </section>
+      <DevToolsControlBar
+        tab={tab}
+        overlayOpen={overlayOpen}
+        isEditMode={isEditMode}
+        followFocus={followFocus}
+        dataMode={dataMode}
+        scene={activeScene === "draft" ? "draft" : "match"}
+        diagnosticsCopied={diagnosticsCopied}
+        onTabChange={handleTabChange}
+        onToggleOverlay={handleToggleOverlay}
+        onToggleEditMode={() => setEditMode(!isEditMode, true)}
+        onToggleFollowFocus={() => setFollowFocus(!followFocus)}
+        onModeSwitch={handleModeSwitch}
+        onCopyDiagnostics={handleCopyDiagnostics}
+        onExportDiagnostics={handleExportDiagnostics}
+      />
 
       {tab === "match" && (
         <MatchDebuggerPanel onEnsureOverlayOpen={onEnsureOverlayOpen} />
@@ -317,15 +300,20 @@ export function DevToolsPage({
         <LimitedDebuggerPanel onEnsureOverlayOpen={onEnsureOverlayOpen} />
       )}
       {tab === "telemetry" && (
-        <section className="rounded-xl border border-dashed border-hairline bg-surface/40 p-6">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-text-primary">
-            <Activity className="h-4 w-4 text-accent-trick" />
-            {t("devtools.telemetry.title")}
-          </h3>
-          <p className="mt-2 text-xs leading-relaxed text-text-secondary">
-            {t("devtools.telemetry.hint")}
-          </p>
-        </section>
+        <DevToolsTelemetryTab
+          events={events}
+          filter={eventFilter}
+          copied={telemetryCopied}
+          onFilterChange={setEventFilter}
+          onClear={() => clearDevtoolsEvents()}
+          onCopy={handleCopyTelemetry}
+          onExport={() =>
+            downloadJson(
+              `mtga-devtools-telemetry-${Date.now()}.json`,
+              JSON.stringify(getDevtoolsEvents(), null, 2)
+            )
+          }
+        />
       )}
       {tab === "diagnostics" && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">

@@ -308,7 +308,9 @@
       "backToLive": "Back to Live",
       "enterMock": "Enter Mock",
       "copyDiagnostics": "Copy Diagnostics",
-      "diagnosticsSoon": "Diagnostics bundle arrives in A2"
+      "diagnosticsCopied": "Diagnostics Copied",
+      "exportDiagnostics": "Export JSON",
+      "diagnosticsHint": "Whitelisted & redacted (no local paths / Player.log / tokens)"
     },
     "limited": {
       "title": "Limited Debug Console",
@@ -327,7 +329,19 @@
     },
     "telemetry": {
       "title": "Interaction & Event Stream",
-      "hint": "Arrives in A2: in-memory ring buffer (Overlay / IPC / Match / Error, 200 entries, developer mode only, never persisted) with copy and JSON export."
+      "hint": "Recorded in developer mode only: in-memory ring buffer (max 200 entries, never persisted). Explicitly instrumented at control bar actions and IPC/Match boundaries.",
+      "filters": {
+        "all": "All",
+        "overlay": "Overlay",
+        "ipc": "IPC",
+        "match": "Match",
+        "error": "Error"
+      },
+      "clear": "Clear",
+      "copy": "Copy",
+      "copied": "Copied",
+      "export": "Export JSON",
+      "empty": "No events yet; use the control bar or apply a scenario."
     },
     "status": {
       "overlayShown": "Overlay: Shown",
@@ -336,6 +350,22 @@
       "sceneMatch": "Match",
       "sceneDraft": "Draft",
       "mode": "Mode"
+    },
+    "scenarios": {
+      "standardStart": "Standard Match · Opening",
+      "standardDraw": "Standard Match · Draw",
+      "standardOpponentPlay": "Standard Match · Opponent Play",
+      "standardTurn": "Standard Match · Next Turn",
+      "sacredCatBounce": "Boundary · Sacred Cat Bounce (×1)",
+      "sacredCatAfterPlay": "Boundary · Sacred Cat In Play",
+      "twoCopies": "Boundary · Two Real Copies (×2)",
+      "emptyState": "Empty State · No Match"
+    },
+    "stepper": {
+      "label": "Scenario Preset",
+      "prev": "Prev",
+      "next": "Next",
+      "reset": "Restart"
     }
   }
 }

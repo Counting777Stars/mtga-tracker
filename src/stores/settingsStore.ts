@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import i18n from "@/i18n";
+import { setDevtoolsTelemetryEnabled } from "@/lib/devtoolsTelemetry";
 import { getAppPreferences, setAppPreferences } from "@/lib/tauri";
 import type { AppPreferences, Locale } from "@/types/tracker";
 
@@ -53,6 +54,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     if (i18n.language !== prefs.locale) {
       void i18n.changeLanguage(prefs.locale);
     }
+    setDevtoolsTelemetryEnabled(prefs.developerMode ?? false);
     set({
       locale: prefs.locale,
       preferredArtLang: prefs.preferredArtLang,
@@ -128,6 +130,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
 
     setDeveloperMode: (enabled) => {
       localPrefsRev += 1;
+      setDevtoolsTelemetryEnabled(enabled);
       set({ developerMode: enabled });
       persistCurrent();
     },

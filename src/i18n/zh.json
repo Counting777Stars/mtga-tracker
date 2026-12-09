@@ -308,7 +308,9 @@
       "backToLive": "切回实时",
       "enterMock": "进入 Mock",
       "copyDiagnostics": "复制诊断包",
-      "diagnosticsSoon": "诊断包将在 A2 接入"
+      "diagnosticsCopied": "已复制诊断包",
+      "exportDiagnostics": "导出 JSON",
+      "diagnosticsHint": "字段白名单脱敏（不含本机路径/Player.log/token）"
     },
     "limited": {
       "title": "限制赛调试台",
@@ -327,7 +329,19 @@
     },
     "telemetry": {
       "title": "交互与事件流",
-      "hint": "A2 接入：内存环形事件线（Overlay / IPC / Match / Error，200 条上限，仅开发者模式记录，不落盘），支持复制与导出 JSON。"
+      "hint": "仅开发者模式记录：内存环形缓冲区（最多 200 条，不落盘）。显式插桩于公共条操作与 IPC/Match 边界。",
+      "filters": {
+        "all": "全部",
+        "overlay": "悬浮窗",
+        "ipc": "IPC",
+        "match": "对局",
+        "error": "错误"
+      },
+      "clear": "清空",
+      "copy": "复制",
+      "copied": "已复制",
+      "export": "导出 JSON",
+      "empty": "暂无事件；操作公共条或应用场景后会出现在这里。"
     },
     "status": {
       "overlayShown": "悬浮窗：已显示",
@@ -336,6 +350,22 @@
       "sceneMatch": "对局",
       "sceneDraft": "轮抓",
       "mode": "模式"
+    },
+    "scenarios": {
+      "standardStart": "标准对局 · 起手",
+      "standardDraw": "标准对局 · 抽牌",
+      "standardOpponentPlay": "标准对局 · 对手出牌",
+      "standardTurn": "标准对局 · 下一回合",
+      "sacredCatBounce": "边界 · 圣堂猫回手（应 ×1）",
+      "sacredCatAfterPlay": "边界 · 圣堂猫在场",
+      "twoCopies": "边界 · 真实两张同名牌（应 ×2）",
+      "emptyState": "空态 · 无对局"
+    },
+    "stepper": {
+      "label": "场景预设",
+      "prev": "上一步",
+      "next": "下一步",
+      "reset": "回到起点"
     }
   }
 }

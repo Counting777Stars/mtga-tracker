@@ -1,4 +1,5 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { recordDevtoolsEvent } from "@/lib/devtoolsTelemetry";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppError,
@@ -161,9 +162,11 @@ export async function toggleOverlayWindow(visible?: boolean): Promise<boolean> {
   if (!isTauriRuntime()) {
     return Boolean(visible ?? true);
   }
-  return invoke<boolean>("toggle_overlay_window", {
+  const result = await invoke<boolean>("toggle_overlay_window", {
     visible: visible ?? null,
   });
+  recordDevtoolsEvent("ipc", "toggle_overlay_window", `visible=${result}`);
+  return result;
 }
 
 export async function showDashboardWindow(page?: string): Promise<void> {
@@ -284,7 +287,13 @@ export async function dispatchOverlayMockControl(
   if (!isTauriRuntime()) {
     return;
   }
-  return invoke<void>("dispatch_overlay_mock_control", { event });
+  try {
+    await invoke<void>("dispatch_overlay_mock_control", { event });
+    recordDevtoolsEvent("ipc", "dispatch_overlay_mock_control", event.action);
+  } catch (error) {
+    recordDevtoolsEvent("error", "dispatch_overlay_mock_control_failed", String(error));
+    throw error;
+  }
 }
 
 async function safeListen<T>(
