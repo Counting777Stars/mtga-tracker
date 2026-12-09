@@ -50,7 +50,7 @@ mtga-tracker/
 │   ├── Cargo.toml
 │   ├── tauri.conf.json               # 配置 overlay/dashboard 双窗口与 assetProtocol 图片目录授权
 │   ├── resources/
-│   │   └── seed/                     # 内置初始种子缓存（zh_sets_cache.json 等，首次启动秒级建库）
+│   │   └── seed/                     # 轻量名称映射 seed（zh_cards_cache/zh_sets_cache，不含规则文本）
 │   ├── tests/
 │   │   └── log_replay.rs             # 离线 Player.log 回放回归测试脚手架（防 MTGA 版本更新破坏解析）
 │   └── src/
@@ -316,7 +316,7 @@ mtga-tracker/
 
 ### 6.2 三层优先卡牌与中英双语资源管线（含内置 Seed 缓存）
 
-* **内置 Seed 种子（`src-tauri/resources/seed/`）**：打包 `zh_sets_cache.json` 等初始数据，首次启动秒级导入 SQLite。
+* **内置 Seed 种子（`src-tauri/resources/seed/`）**：仅打包**轻量中文卡牌名与系列名映射**（`zh_cards_cache.json` / `zh_sets_cache.json`，约 78KB），首次启动秒级导入 SQLite；不包含卡图、官方规则文本或完整卡库（规则文本由三层建库运行时补全，见 `docs/THIRD-PARTY-NOTICES.md`）。
 
 * **Layer 1：MTGA 本地只读 SQLite（`Raw_CardDatabase_*.mtga`）+ 可选 BepInEx 汉化库**：`?mode=ro` 读取 `Cards`、`Localizations_enUS`、`Enums (SubType)`，**必建 `AltToBasePrintings` 异画映射**，提取 **`Order_MythicToCommon` 与 `Order_ColorOrder`**；探测到 BepInEx 时读取 `Localizations_jaJP` 作为离线中文基线。
 

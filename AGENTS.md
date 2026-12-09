@@ -120,7 +120,7 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— Tauri v2
 ## 硬规则（红线）
 
 1. **100% 严格只读**：只允许尾追官方 `Player.log`、以 `?mode=ro` 打开 `.mtga`。禁止读写游戏内存、注入、模拟鼠标/键盘。
-2. **不打包 WotC 资产**：不随包分发官方卡库、卡图、版权字体；必须保留 17Lands (CC BY 4.0)、mtgch.com / magic-cards-zhs (CC BY-SA 4.0) 署名。
+2. **不打包 WotC 资产**：不随包分发官方卡库、卡图、版权字体；**唯一例外**：内置 seed 仅允许首启缓存的中英卡牌名/系列名映射最小子集（不含卡图、规则文本或完整卡库）。必须保留 17Lands (CC BY 4.0)、mtgch.com / magic-cards-zhs (CC BY-SA 4.0) 与 Mana 字体 (SIL OFL 1.1) 署名（`docs/THIRD-PARTY-NOTICES.md`）。
 3. **Rust 不依赖 Python**：`src-tauri` 运行时不得调用任何 Python 进程或旧仓库代码。
 4. **不落个人路径**：禁止硬编码盘符/用户名；路径一律从 `AppPaths` 推导。
 5. **禁止文件名版本号**：不要 `_v2` / `_final` / `_bak`，历史交给 git。

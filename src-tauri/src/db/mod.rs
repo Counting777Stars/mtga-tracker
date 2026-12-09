@@ -149,8 +149,9 @@ impl Database {
         Ok(updated_version)
     }
 
-    /// Imports bundled seed JSON caches (`zh_sets_cache.json`, `zh_cards_cache.json`, `zh_oracle_cache.json`)
-    /// into SQLite and the in-memory glossary.
+    /// Imports bundled seed JSON caches (`zh_sets_cache.json`, `zh_cards_cache.json`) into
+    /// SQLite and the in-memory glossary（Issue #39 路线 B：随包只保留名称/系列映射；
+    /// `zh_oracle_cache.json` 为可选历史文件，本地/测试注入时仍兼容导入）。
     pub fn import_seed_dir(&self, seed_dir: &Path) -> Result<(usize, usize), AppError> {
         if !seed_dir.exists() {
             return Ok((0, 0));
@@ -190,6 +191,7 @@ impl Database {
 
         let mut new_oracle: HashMap<String, SeedOracleEntry> = HashMap::new();
         let mut oracle_cards_batch: Vec<ProviderCardData> = Vec::new();
+        // 可选：历史 oracle 缓存（路线 B 不再随包分发；保留兼容本地/测试注入）。
         let oracle_path = seed_dir.join("zh_oracle_cache.json");
         if oracle_path.exists() {
             let raw = fs::read_to_string(&oracle_path).map_err(|e| AppError::io(e.to_string()))?;
