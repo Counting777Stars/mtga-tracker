@@ -153,7 +153,7 @@ python tools\debug_phase3f_verify.py .
 与 `layout.json` 的 `debt` 保持同步。
 
 - **Phase 3 状态**：3b/3c 已完成；3d-1/3d-2 已完成，**3d-3（`OverlayAppearance` 外观自定义 + Dashboard 四导航 + 开发者模式收纳）待做**；3e/3f 已完成（脚本 6/6，待实机复测）；3g/3h 已回退（2026-12-08，tag `rollback-phase3g-3h`，回退到 `25e3439`）；Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行。
-- **已实施且用户已验收（本迁移 PR-B 审查时请 Neon 一并确认关闭）**：Batch 2C-2（`5d88150`）、UX-1（`6d50587`）、UX-2（`c4bbd37`）、IMG-1（`1baca89`）、IMG-2（`b880d67`）、FIX-OPP-COUNT（`696862a` + 前端 `e8c16f7` + 诊断降级 `5042264`）。
+- **已验收关闭（2026-12-09，Neon PR-B 审查确认，旧 exchange 通道待关项一并收口）**：Batch 2C-2（`5d88150`）、UX-1（`6d50587`）、UX-2（`c4bbd37`）、IMG-1（`1baca89`）、IMG-2（`b880d67`）、FIX-OPP-COUNT（`696862a` + 前端 `e8c16f7` + 诊断降级 `5042264`）。
 - **非 seed 卡卡图**：IMG-1/IMG-2 已修复；后续若再出现缺图，先按 ADR-002 的取证口径排查，不并发加新源。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - `arch_guard` 现存 0 FAIL；3 条 `SIZE-002`（`match_state.rs` 930/960、`manager.rs` 832/910、`mtga_db.rs` 706/720）在 `baseline_caps` 封顶内，只降不增。
