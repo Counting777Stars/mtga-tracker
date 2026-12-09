@@ -45,6 +45,9 @@ export function MatchDebuggerPanel({
   const match = useMatchStore((s) => s.matchState);
   const dataMode = useMatchStore((s) => s.dataMode);
   const liveSnapshot = useMatchStore((s) => s.liveSnapshot);
+  const mockSnapshot = useMatchStore((s) => s.mockSnapshot);
+  const activeSnapshot =
+    dataMode === "mock" ? mockSnapshot : liveSnapshot;
   const cardCache = useMatchStore((s) => s.cardCache);
   const [copied, setCopied] = useState(false);
   const [stepIndex, setStepIndex] = useState(0);
@@ -63,7 +66,7 @@ export function MatchDebuggerPanel({
     [match.opponentPlayed, match.opponentHandSlots, match.opponentThreats]
   );
 
-  const rawOpponent = liveSnapshot?.opponentPlayed ?? [];
+  const rawOpponent = activeSnapshot?.opponentPlayed ?? [];
   const rawByName = useMemo(() => {
     const map = new Map<string, number>();
     for (const entry of rawOpponent) {
@@ -80,7 +83,7 @@ export function MatchDebuggerPanel({
       inMatch: match.inMatch,
       turnNumber: match.turnNumber,
       formatLabel: match.formatLabel,
-      opponentHandTotal: liveSnapshot?.opponentHandCount ?? 0,
+      opponentHandTotal: activeSnapshot?.opponentHandCount ?? 0,
       playerDeck: sortedPlayerDeck.map((entry: DeckCardEntry) => ({
         arenaId: entry.card.arenaId,
         name: entry.card.nameZh || entry.card.nameEn,
@@ -97,18 +100,18 @@ export function MatchDebuggerPanel({
         remainingCount: entry.remainingCount,
         justChanged: entry.justChanged ?? null,
       })),
-      liveSnapshot,
+      activeSnapshot,
     }),
     [
       dataMode,
       match.inMatch,
       match.turnNumber,
       match.formatLabel,
-      liveSnapshot?.opponentHandCount,
+      activeSnapshot?.opponentHandCount,
       sortedPlayerDeck,
       mergedOpponent,
       rawOpponent,
-      liveSnapshot,
+      activeSnapshot,
     ]
   );
 

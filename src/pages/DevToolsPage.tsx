@@ -146,10 +146,13 @@ export function DevToolsPage({
     if (overlayOpen) {
       const scene = sceneForTab(tab) ?? "match";
       void dispatchOverlayMockControl({ action: "set_scene", scene });
-      void dispatchOverlayMockControl({
-        action: "apply_preset",
-        preset: "standard_start",
-      });
+      // 仅对局 Tab 才应用对局预设；限制赛 Tab 保持 draft 场景（P2）。
+      if (scene === "match") {
+        void dispatchOverlayMockControl({
+          action: "apply_preset",
+          preset: "standard_start",
+        });
+      }
     }
   };
 

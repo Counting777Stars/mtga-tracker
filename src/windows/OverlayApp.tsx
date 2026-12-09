@@ -247,7 +247,7 @@ export function OverlayApp() {
           }
         } else if (ev.action === "set_data_mode" && ev.dataMode) {
           useMatchStore.getState().setDataMode(ev.dataMode);
-} else if (ev.action === "simulate_draw") {
+        } else if (ev.action === "simulate_draw") {
           setActiveScene("match");
           useMatchStore.getState().simulateDraw();
         } else if (ev.action === "reset_mock") {

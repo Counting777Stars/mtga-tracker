@@ -53,16 +53,15 @@ export function recordDevtoolsEvent(
     return;
   }
   seq += 1;
-  events.unshift({
+  const entry: DevtoolsEvent = {
     id: seq,
     time: Date.now(),
     category,
     action,
     detail: detail && detail.length > 200 ? `${detail.slice(0, 200)}…` : detail,
-  });
-  if (events.length > MAX_EVENTS) {
-    events = events.slice(0, MAX_EVENTS);
-  }
+  };
+  // 必须生成新数组，React setState 才能感知变化（P1-2）。
+  events = [entry, ...events].slice(0, MAX_EVENTS);
   notify();
 }
 

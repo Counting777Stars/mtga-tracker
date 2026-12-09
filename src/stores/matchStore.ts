@@ -44,6 +44,8 @@ interface MatchStoreState {
   dataMode: MatchDataMode;
   deckView: MatchDeckViewPrefs;
   liveSnapshot: MatchLiveSnapshot | null;
+  /** Phase A2：Mock 共享场景快照（与 liveSnapshot 隔离，「切回实时」不受污染）。 */
+  mockSnapshot: MatchLiveSnapshot | null;
   mockState: MatchOverlayState;
   cardCache: Record<number, CardMeta>;
   tricksPool: CombatTrickCandidate[];
@@ -120,6 +122,33 @@ function deriveMatchState(
     );
   }
   return mockState;
+}
+
+/**
+ * 派生助手（Phase A2 / P1-1）：mock 模式下若存在共享场景快照 `mockSnapshot`，
+ * 必须重新走真实 adapt 链路，而不是回落到 `mockState`（排序/卡图水合等偏好变化时）。
+ */
+function deriveWithMockSnapshot(state: {
+  dataMode: MatchDataMode;
+  liveSnapshot: MatchLiveSnapshot | null;
+  mockSnapshot: MatchLiveSnapshot | null;
+  mockState: MatchOverlayState;
+  cardCache: Record<number, CardMeta>;
+}): MatchOverlayState {
+  if (state.dataMode === "mock" && state.mockSnapshot) {
+    return adaptLiveSnapshotToOverlayState(
+      state.mockSnapshot,
+      state.cardCache,
+      translate,
+      currentDeckView
+    );
+  }
+  return deriveMatchState(
+    state.dataMode,
+    state.liveSnapshot,
+    state.mockState,
+    state.cardCache
+  );
 }
 
 function syncManualOpenManaToBackend(
@@ -252,6 +281,7 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
   dataMode: "live",
   deckView: { ...DEFAULT_DECK_VIEW },
   liveSnapshot: null,
+  mockSnapshot: null,
   mockState: initialMockState,
   cardCache: {},
   tricksPool: MOCK_LIMITED_TRICKS_POOL.map((trick) => ({ ...trick })),
@@ -289,7 +319,7 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
       );
       return {
         dataMode: "mock",
-        liveSnapshot: snapshot,
+        mockSnapshot: snapshot,
         mockState: adapted,
         matchState: adapted,
       };
@@ -324,16 +354,25 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
         state.tricksPool,
         cardCache
       );
+      const matchState =
+        state.dataMode === "mock" && state.mockSnapshot
+          ? adaptLiveSnapshotToOverlayState(
+              state.mockSnapshot,
+              cardCache,
+              translate,
+              currentDeckView
+            )
+          : deriveMatchState(
+              state.dataMode,
+              state.liveSnapshot,
+              patched.mockState,
+              cardCache
+            );
       return {
         cardCache,
         mockState: patched.mockState,
         tricksPool: patched.tricksPool,
-        matchState: deriveMatchState(
-          state.dataMode,
-          state.liveSnapshot,
-          patched.mockState,
-          cardCache
-        ),
+        matchState,
       };
     });
   },
@@ -356,12 +395,7 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
     currentDeckView = deckView;
     set((state) => ({
       deckView,
-      matchState: deriveMatchState(
-        state.dataMode,
-        state.liveSnapshot,
-        state.mockState,
-        state.cardCache
-      ),
+      matchState: deriveWithMockSnapshot(state),
     }));
     if (isTauriRuntime()) {
       void setMatchDeckView(deckView);
@@ -376,12 +410,7 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
     currentDeckView = deckView;
     set((state) => ({
       deckView,
-      matchState: deriveMatchState(
-        state.dataMode,
-        state.liveSnapshot,
-        state.mockState,
-        state.cardCache
-      ),
+      matchState: deriveWithMockSnapshot(state),
     }));
     if (isTauriRuntime()) {
       void setMatchDeckView(deckView);
@@ -397,12 +426,7 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
       currentDeckView = deckView;
       set((state) => ({
         deckView,
-        matchState: deriveMatchState(
-          state.dataMode,
-          state.liveSnapshot,
-          state.mockState,
-          state.cardCache
-        ),
+        matchState: deriveWithMockSnapshot(state),
       }));
     } catch {
       // 非 Tauri 或后端暂不可用时保持默认排序。
@@ -461,6 +485,7 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
     );
     set((state) => ({
       dataMode: "mock",
+      mockSnapshot: null,
       mockState: patched.mockState,
       tricksPool: patched.tricksPool,
       matchState: deriveMatchState(
