@@ -288,6 +288,18 @@
       "copied": "Copied",
       "backToLive": "Back to Live",
       "hideOverlay": "Hide Overlay"
+    },
+    "export": {
+      "title": "Export & Files",
+      "desc": "Where diagnostics bundles, event streams and future deck/match exports are saved.",
+      "custom": "Custom",
+      "default": "Default",
+      "loading": "Loading…",
+      "choose": "Choose Folder",
+      "chooseTitle": "Choose Export Folder",
+      "open": "Open Folder",
+      "reset": "Reset to Default",
+      "error": "Failed to update export directory"
     }
   },
   "devtools": {
@@ -366,6 +378,14 @@
       "prev": "Prev",
       "next": "Next",
       "reset": "Restart"
+    },
+    "export": {
+      "savedTo": "Saved:",
+      "openFolder": "Open Folder",
+      "copyPath": "Copy Path",
+      "copied": "Copied",
+      "failed": "Export failed",
+      "dismiss": "Dismiss"
     }
   }
 }

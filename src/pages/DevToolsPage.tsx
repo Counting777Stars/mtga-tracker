@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ClipboardCopy, FolderOpen, X } from "lucide-react";
 import { LimitedDebuggerPanel } from "@/components/dashboard/LimitedDebuggerPanel";
 import { MatchDebuggerPanel } from "@/components/dashboard/MatchDebuggerPanel";
 import {
@@ -10,7 +11,11 @@ import { DevToolsTelemetryTab } from "@/components/dashboard/DevToolsTelemetryTa
 import { CardLookupPanel } from "@/pages/CardLookupPanel";
 import { HealthCheckPanel } from "@/pages/HealthCheckPanel";
 import { SyncPanel } from "@/pages/SyncPanel";
-import { buildDiagnosticsBundle } from "@/lib/devtoolsDiagnostics";
+import {
+  buildDiagnosticsBundle,
+  sanitizeDiagnosticsText,
+} from "@/lib/devtoolsDiagnostics";
+import type { SavedExportFile } from "@/types/tracker";
 import {
   clearDevtoolsEvents,
   getDevtoolsEvents,
@@ -20,7 +25,11 @@ import {
   type DevtoolsEventCategory,
 } from "@/lib/devtoolsTelemetry";
 import { buildScenarioSnapshot } from "@/mock/matchScenarios";
-import { dispatchOverlayMockControl } from "@/lib/tauri";
+import {
+  dispatchOverlayMockControl,
+  openExportDir,
+  saveExportFile,
+} from "@/lib/tauri";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -50,17 +59,12 @@ function readStoredTab(): DevToolsTab {
   return "match";
 }
 
-function downloadJson(filename: string, text: string): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-  const blob = new Blob([text], { type: "application/json" });
-  const url = window.URL.createObjectURL(blob);
-  const anchor = window.document.createElement("a");
-  anchor.href = url;
-  anchor.download = filename;
-  anchor.click();
-  window.URL.revokeObjectURL(url);
+function exportTimestamp(): string {
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(
+    now.getHours()
+  )}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
 }
 
 interface DevToolsPageProps {
@@ -94,7 +98,7 @@ export function DevToolsPage({
   onToggleOverlay,
   onEnsureOverlayOpen,
 }: DevToolsPageProps) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isEditMode = useLayoutStore((s) => s.isEditMode);
   const activeScene = useLayoutStore((s) => s.activeScene);
   const followFocus = useLayoutStore((s) => s.overlayLayout.followFocus);
@@ -115,6 +119,9 @@ export function DevToolsPage({
   >("all");
   const [diagnosticsCopied, setDiagnosticsCopied] = useState(false);
   const [telemetryCopied, setTelemetryCopied] = useState(false);
+  const [savedExport, setSavedExport] = useState<SavedExportFile | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [pathCopied, setPathCopied] = useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -253,10 +260,54 @@ export function DevToolsPage({
     );
   };
 
-  const handleExportDiagnostics = () => {
-    const bundle = buildDiagnostics();
-    downloadJson(`mtga-devtools-diagnostics-${Date.now()}.json`, bundle.json);
-    recordDevtoolsEvent("overlay", "export_diagnostics");
+  const handleSaveExport = async (kind: "diagnostics" | "telemetry") => {
+    setExportError(null);
+    try {
+      const content =
+        kind === "diagnostics"
+          ? buildDiagnostics().json
+          : JSON.stringify(
+              getDevtoolsEvents().map((event) => ({
+                ...event,
+                action: sanitizeDiagnosticsText(event.action),
+                detail: event.detail
+                  ? sanitizeDiagnosticsText(event.detail)
+                  : undefined,
+              })),
+              null,
+              2
+            );
+      const saved = await saveExportFile(
+        `mtga-devtools-${kind}-${exportTimestamp()}.json`,
+        content
+      );
+      if (!saved) {
+        throw new Error("export unavailable outside Tauri runtime");
+      }
+      setSavedExport(saved);
+      recordDevtoolsEvent("overlay", `export_${kind}`, saved.fileName);
+    } catch (error) {
+      setSavedExport(null);
+      setExportError(error instanceof Error ? error.message : String(error));
+    }
+  };
+
+  const handleCopyExportPath = () => {
+    if (!savedExport) {
+      return;
+    }
+    const clipboard =
+      typeof navigator !== "undefined" ? navigator.clipboard : undefined;
+    if (!clipboard) {
+      return;
+    }
+    void clipboard.writeText(savedExport.path).then(
+      () => {
+        setPathCopied(true);
+        window.setTimeout(() => setPathCopied(false), 1500);
+      },
+      () => undefined
+    );
   };
 
   const handleCopyTelemetry = () => {
@@ -290,8 +341,59 @@ export function DevToolsPage({
         onToggleFollowFocus={() => setFollowFocus(!followFocus)}
         onModeSwitch={handleModeSwitch}
         onCopyDiagnostics={handleCopyDiagnostics}
-        onExportDiagnostics={handleExportDiagnostics}
+        onExportDiagnostics={() => void handleSaveExport("diagnostics")}
       />
+
+      {(savedExport || exportError) && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-hairline bg-surface/70 px-3 py-2 text-[11px]">
+          {savedExport ? (
+            <>
+              <span className="text-text-secondary">
+                {t("devtools.export.savedTo")}
+              </span>
+              <code className="truncate font-mono text-text-primary">
+                {savedExport.fileName}
+              </code>
+              <span className="min-w-0 flex-1 truncate text-text-secondary">
+                {savedExport.dir}
+              </span>
+              <button
+                type="button"
+                onClick={() => void openExportDir(savedExport.path)}
+                className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-card-bar px-2 py-1 text-[10px] text-text-secondary hover:text-text-primary"
+              >
+                <FolderOpen className="h-3 w-3" />
+                {t("devtools.export.openFolder")}
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyExportPath}
+                className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-card-bar px-2 py-1 text-[10px] text-text-secondary hover:text-text-primary"
+              >
+                <ClipboardCopy className="h-3 w-3" />
+                {pathCopied
+                  ? t("devtools.export.copied")
+                  : t("devtools.export.copyPath")}
+              </button>
+            </>
+          ) : (
+            <span className="text-threat-S">
+              {t("devtools.export.failed")}: {exportError}
+            </span>
+          )}
+          <button
+            type="button"
+            aria-label={t("devtools.export.dismiss")}
+            onClick={() => {
+              setSavedExport(null);
+              setExportError(null);
+            }}
+            className="ml-auto rounded p-1 text-text-secondary hover:text-text-primary"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      )}
 
       {tab === "match" && (
         <MatchDebuggerPanel onEnsureOverlayOpen={onEnsureOverlayOpen} />
@@ -307,12 +409,7 @@ export function DevToolsPage({
           onFilterChange={setEventFilter}
           onClear={() => clearDevtoolsEvents()}
           onCopy={handleCopyTelemetry}
-          onExport={() =>
-            downloadJson(
-              `mtga-devtools-telemetry-${Date.now()}.json`,
-              JSON.stringify(getDevtoolsEvents(), null, 2)
-            )
-          }
+          onExport={() => void handleSaveExport("telemetry")}
         />
       )}
       {tab === "diagnostics" && (

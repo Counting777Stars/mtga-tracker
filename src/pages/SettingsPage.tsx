@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Settings } from "lucide-react";
 import { AppearanceSettingsPanel } from "@/components/dashboard/AppearanceSettingsPanel";
+import { ExportSettingsSection } from "@/components/dashboard/ExportSettingsSection";
 import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -154,6 +155,8 @@ export function SettingsPage() {
           </div>
         </div>
       </section>
+
+      <ExportSettingsSection />
 
       <section className="rounded-xl border border-hairline bg-surface/70 p-4">
         <h3 className="mb-3 text-sm font-semibold text-text-primary">
