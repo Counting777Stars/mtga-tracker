@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "MTGA Tracker & Limited Assistant",
-    "phaseBadge": "Phase 2 · Overlay UI & High-DPI Inspection",
+    "phaseBadge": "Phase 3d · Appearance & Client Shell",
     "guestNotice": "Guest Zero-Friction · Local First",
     "language": "UI Lang",
     "artLanguage": "Card Lang",
@@ -128,7 +128,8 @@
     "deckFilterInstant": "Instant",
     "deckFilterOther": "Other",
     "deckFilterNonland": "Nonland",
-    "deckFilterEmpty": "No cards in this category"
+    "deckFilterEmpty": "No cards in this category",
+    "openAppearance": "Appearance Settings"
   },
   "health": {
     "title": "Environment Health Check",
@@ -196,5 +197,76 @@
     "INVALID_INPUT": "Invalid input.",
     "UNKNOWN": "Unexpected error.",
     "retryHint": "You can retry this operation."
+  },
+  "nav": {
+    "home": "Home",
+    "matches": "Matches",
+    "limited": "Limited",
+    "settings": "Settings"
+  },
+  "home": {
+    "matchTitle": "Current Match",
+    "localOnly": "Local-first · read-only log",
+    "turn": "Turn",
+    "opponent": "Opponent",
+    "library": "Library",
+    "format": "Format",
+    "noMatch": "No match in progress. It will follow MTGA automatically once opened.",
+    "showOverlay": "Show Overlay",
+    "hideOverlay": "Hide Overlay",
+    "calibration": "Enter Layout Calibration",
+    "recentTitle": "Recent Results",
+    "recentPlaceholder": "Match history and daily win rate will appear after Phase 5 wires the matches table."
+  },
+  "matches": {
+    "title": "Matches & Results",
+    "subtitle": "Phase 5 · TODO",
+    "body": "Match history, win-rate stats and per-match review will open up after Phase 5 wires the matches table."
+  },
+  "limited": {
+    "title": "Limited & Draft",
+    "subtitle": "Phase 4 · TODO",
+    "body": "17Lands live card ratings, draft pick history and sealed pool deck building arrive in Phase 4."
+  },
+  "settings": {
+    "title": "Appearance & Settings",
+    "subtitle": "Tune overlay appearance, behavior and developer tools.",
+    "appearance": {
+      "title": "Overlay Appearance",
+      "preset": "Preset",
+      "compact": "Compact",
+      "standard": "Standard",
+      "large": "Large",
+      "custom": "Custom",
+      "cardScale": "Bar Scale",
+      "fontScale": "Font Scale",
+      "panelWidth": "Panel Width",
+      "panelOpacity": "Panel Opacity",
+      "theme": "Theme",
+      "themeDarkGlass": "Dark Glass",
+      "themePureDark": "Pure Dark",
+      "themeHighContrast": "High Contrast",
+      "fontColor": "Text Color",
+      "accentColor": "Accent Color",
+      "reset": "Reset to Defaults",
+      "preview": "Live Preview",
+      "previewTitle": "Opponent Deck",
+      "previewLibrary": "Library {{count}}",
+      "previewRow": "Sample Card",
+      "previewHint": "Preview scales with current parameters; the real overlay updates live."
+    },
+    "behavior": {
+      "title": "Behavior",
+      "followFocus": "Follow Focus",
+      "followFocusHint": "Show automatically while MTGA is focused, hide when it loses focus.",
+      "showOverlayOnStart": "Show Overlay on Start",
+      "showOverlayOnStartHint": "Show the overlay right after launch (off by default).",
+      "locale": "UI Language",
+      "artLanguage": "Card Art Language"
+    },
+    "devMode": "Developer Mode",
+    "devModeLabel": "Enable Developer Mode",
+    "devModeHint": "Off by default; reveals the mock console, diagnostics and card lookup tools.",
+    "devTools": "Developer Tools"
   }
 }

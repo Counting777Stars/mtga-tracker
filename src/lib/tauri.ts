@@ -166,11 +166,18 @@ export async function toggleOverlayWindow(visible?: boolean): Promise<boolean> {
   });
 }
 
-export async function showDashboardWindow(): Promise<void> {
+export async function showDashboardWindow(page?: string): Promise<void> {
   if (!isTauriRuntime()) {
     return;
   }
-  return invoke<void>("show_dashboard_window");
+  return invoke<void>("show_dashboard_window", { page: page ?? null });
+}
+
+/** Phase 3d-3：Dashboard 导航事件（overlay 「打开外观设置」等）。 */
+export function onAppNavigate(
+  handler: (page: string) => void
+): Promise<UnlistenFn> {
+  return safeListen<string>("app:navigate", handler);
 }
 
 export async function getAppPreferences(): Promise<AppPreferences | null> {
