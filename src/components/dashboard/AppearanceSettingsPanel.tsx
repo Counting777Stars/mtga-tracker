@@ -199,7 +199,10 @@ export function AppearanceSettingsPanel({
           style={previewStyle}
           className="frosted-panel rounded-xl border border-hairline p-2 text-text-primary"
         >
-          <div className="mb-2 flex items-center justify-between px-1 text-[11px]">
+          <div
+            className="mb-2 flex items-center justify-between px-1 text-[11px]"
+            style={{ fontSize: `${(11 * appearance.fontScale).toFixed(1)}px` }}
+          >
             <span className="font-semibold">
               {t("settings.appearance.previewTitle")}
             </span>
@@ -211,6 +214,10 @@ export function AppearanceSettingsPanel({
             <div
               key={color}
               className="mb-1 flex items-center gap-2 rounded bg-card-bar/90 px-2 py-1.5 text-[11px] last:mb-0"
+              style={{
+                minHeight: `${Math.round(28 * appearance.cardScale)}px`,
+                fontSize: `${(11 * appearance.fontScale).toFixed(1)}px`,
+              }}
             >
               <span
                 className="h-5 w-px rounded-full"

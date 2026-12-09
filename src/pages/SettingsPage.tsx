@@ -75,7 +75,7 @@ export function SettingsPage({
   onToggleOverlay,
   onEnsureOverlayOpen,
 }: SettingsPageProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const appearance = useAppearanceStore((s) => s.appearance);
   const setAppearance = useAppearanceStore((s) => s.setAppearance);
   const setPreset = useAppearanceStore((s) => s.setPreset);
@@ -177,9 +177,6 @@ export function SettingsPage({
             </div>
           </div>
         </div>
-        <p className="mt-2 text-[11px] text-text-secondary">
-          {i18n.language}
-        </p>
       </section>
 
       <section className="rounded-xl border border-hairline bg-surface/70 p-4">

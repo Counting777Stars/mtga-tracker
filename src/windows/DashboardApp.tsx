@@ -7,6 +7,7 @@ import {
   getLiveMatchSnapshot,
   normalizeAppError,
   onAppNavigate,
+  onAppearanceChanged,
   onAppPreferencesChanged,
   onCardsImagesHydrated,
   onDraftCalibrationSaved,
@@ -26,6 +27,7 @@ import { SettingsPage } from "@/pages/SettingsPage";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { exitApp } from "@/lib/tauri";
+import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { AppError, DbStats, HealthCheckStatus } from "@/types/tracker";
 
@@ -48,6 +50,10 @@ export function DashboardApp() {
   const [errorState, setErrorState] = useState<AppError | null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [activePage, setActivePage] = useState<DashboardPage>(DEFAULT_DASHBOARD_PAGE);
+  const hydrateAppearance = useAppearanceStore((s) => s.hydrateAppearance);
+  const applyAppearanceFromEvent = useAppearanceStore(
+    (s) => s.applyAppearanceFromEvent
+  );
 
   const setEditMode = useLayoutStore((s) => s.setEditMode);
   const hydrateLayoutFromBackend = useLayoutStore(
@@ -74,6 +80,7 @@ export function DashboardApp() {
     void refreshDiagnostics();
     void hydrateLayoutFromBackend();
     void hydratePreferences();
+    void hydrateAppearance();
     const unlisteners = [
       onEditModeChanged((ev) => setEditMode(ev.isEditMode, false)),
       onDraftCalibrationSaved((cal) => applyDraftCalibrationFromEvent(cal)),
@@ -85,6 +92,7 @@ export function DashboardApp() {
           setActivePage(page);
         }
       }),
+      onAppearanceChanged((payload) => applyAppearanceFromEvent(payload)),
       onMatchUpdate((snapshot) => {
         const store = useMatchStore.getState();
         store.applyMatchUpdate(snapshot);
@@ -115,6 +123,8 @@ export function DashboardApp() {
     hydratePreferences,
     applyPreferencesFromEvent,
     setEditMode,
+    hydrateAppearance,
+    applyAppearanceFromEvent,
     applyDraftCalibrationFromEvent,
     applyOverlayLayoutFromEvent,
   ]);
