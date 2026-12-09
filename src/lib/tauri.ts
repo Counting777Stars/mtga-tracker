@@ -17,6 +17,7 @@ import type {
   MatchDeckViewPrefs,
   MatchLiveSnapshot,
   MockControlEvent,
+  OverlayAppearance,
   OverlayLayoutConfig,
   SyncSummary,
 } from "@/types/tracker";
@@ -165,11 +166,18 @@ export async function toggleOverlayWindow(visible?: boolean): Promise<boolean> {
   });
 }
 
-export async function showDashboardWindow(): Promise<void> {
+export async function showDashboardWindow(page?: string): Promise<void> {
   if (!isTauriRuntime()) {
     return;
   }
-  return invoke<void>("show_dashboard_window");
+  return invoke<void>("show_dashboard_window", { page: page ?? null });
+}
+
+/** Phase 3d-3：Dashboard 导航事件（overlay 「打开外观设置」等）。 */
+export function onAppNavigate(
+  handler: (page: string) => void
+): Promise<UnlistenFn> {
+  return safeListen<string>("app:navigate", handler);
 }
 
 export async function getAppPreferences(): Promise<AppPreferences | null> {
@@ -220,6 +228,22 @@ export async function saveDraftCalibration(
     return calibration;
   }
   return invoke<DraftGridCalibration>("save_draft_calibration", { calibration });
+}
+
+export async function getOverlayAppearance(): Promise<OverlayAppearance | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<OverlayAppearance>("get_overlay_appearance");
+}
+
+export async function saveOverlayAppearance(
+  appearance: OverlayAppearance
+): Promise<OverlayAppearance> {
+  if (!isTauriRuntime()) {
+    return appearance;
+  }
+  return invoke<OverlayAppearance>("save_overlay_appearance", { appearance });
 }
 
 export async function getOverlayLayout(): Promise<OverlayLayoutConfig | null> {
@@ -293,6 +317,12 @@ export function onDraftCalibrationSaved(
   handler: (payload: DraftGridCalibration) => void
 ): Promise<UnlistenFn> {
   return safeListen<DraftGridCalibration>("overlay:draft_calibration_saved", handler);
+}
+
+export function onAppearanceChanged(
+  handler: (payload: OverlayAppearance) => void
+): Promise<UnlistenFn> {
+  return safeListen<OverlayAppearance>("app:appearance_changed", handler);
 }
 
 export function onLayoutSaved(

@@ -1,7 +1,7 @@
 {
   "app": {
     "title": "MTGA 记牌器与限制赛助手",
-    "phaseBadge": "Phase 2 · 悬浮窗与高 DPI 视觉验收",
+    "phaseBadge": "Phase 3d · 外观自定义与客户端形态",
     "guestNotice": "游客免登录可用 · 本地优先",
     "language": "界面语言",
     "artLanguage": "卡牌语言",
@@ -128,7 +128,8 @@
     "deckFilterInstant": "瞬间",
     "deckFilterOther": "其他",
     "deckFilterNonland": "非地",
-    "deckFilterEmpty": "该分类暂无牌"
+    "deckFilterEmpty": "该分类暂无牌",
+    "openAppearance": "外观设置"
   },
   "health": {
     "title": "运行环境健康检查",
@@ -196,5 +197,76 @@
     "INVALID_INPUT": "输入参数无效。",
     "UNKNOWN": "发生未知错误。",
     "retryHint": "该错误可尝试重新执行操作。"
+  },
+  "nav": {
+    "home": "概览",
+    "matches": "对局与战绩",
+    "limited": "限制赛与轮抓",
+    "settings": "外观与设置"
+  },
+  "home": {
+    "matchTitle": "当前对局",
+    "localOnly": "本地优先 · 只读日志",
+    "turn": "回合",
+    "opponent": "对手",
+    "library": "牌库",
+    "format": "赛制",
+    "noMatch": "当前没有进行中的对局；打开 MTGA 后会自动跟随。",
+    "showOverlay": "显示悬浮窗",
+    "hideOverlay": "隐藏悬浮窗",
+    "calibration": "进入布局校准",
+    "recentTitle": "最近战绩",
+    "recentPlaceholder": "历史战绩与今日胜率将在 Phase 5 接入 matches 表后显示。"
+  },
+  "matches": {
+    "title": "对局与战绩",
+    "subtitle": "Phase 5 · 待施工",
+    "body": "历史战绩、胜率统计与单局复盘将在 Phase 5 接入 matches 表后开放。"
+  },
+  "limited": {
+    "title": "限制赛与轮抓",
+    "subtitle": "Phase 4 · 待施工",
+    "body": "17Lands 实时单卡评分、轮抓选牌记录与现开牌池构筑助手将在 Phase 4 接入。"
+  },
+  "settings": {
+    "title": "外观与设置",
+    "subtitle": "调整悬浮窗外观、行为与开发者工具。",
+    "appearance": {
+      "title": "悬浮窗外观",
+      "preset": "预设",
+      "compact": "紧凑",
+      "standard": "标准",
+      "large": "大屏",
+      "custom": "自定义",
+      "cardScale": "牌条缩放",
+      "fontScale": "字号缩放",
+      "panelWidth": "面板宽度",
+      "panelOpacity": "面板不透明度",
+      "theme": "主题",
+      "themeDarkGlass": "暗色玻璃",
+      "themePureDark": "纯黑",
+      "themeHighContrast": "高对比",
+      "fontColor": "文字颜色",
+      "accentColor": "强调色",
+      "reset": "恢复默认",
+      "preview": "实时预览",
+      "previewTitle": "对方牌库",
+      "previewLibrary": "牌库 {{count}}",
+      "previewRow": "示例卡牌",
+      "previewHint": "预览按当前参数缩放；实际悬浮窗会实时同步。"
+    },
+    "behavior": {
+      "title": "行为",
+      "followFocus": "焦点跟随",
+      "followFocusHint": "MTGA 聚焦时自动显示，失焦后隐藏。",
+      "showOverlayOnStart": "启动显示悬浮窗",
+      "showOverlayOnStartHint": "开启后启动即显示悬浮窗（默认关闭）。",
+      "locale": "界面语言",
+      "artLanguage": "卡牌语言"
+    },
+    "devMode": "开发者模式",
+    "devModeLabel": "启用开发者模式",
+    "devModeHint": "默认关闭；开启后显示 Mock 控制台、诊断与查卡工具。",
+    "devTools": "开发者工具"
   }
 }

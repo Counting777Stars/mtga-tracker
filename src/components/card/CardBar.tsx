@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toAssetUrl } from "@/lib/tauri";
 import { registerHoverTarget, unregisterHoverTarget } from "@/stores/hoverStore";
-import { useLayoutStore } from "@/stores/layoutStore";
+import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { CardMeta, HoverTargetPayload, ThreatTier } from "@/types/tracker";
 import {
@@ -41,7 +41,7 @@ export function CardBar({
   threatItem,
   trickTags,
 }: CardBarProps) {
-  const cardScale = useLayoutStore((s) => s.overlayLayout.cardScale);
+  const cardScale = useAppearanceStore((s) => s.appearance.cardScale);
   const preferredArtLang = useSettingsStore((s) => s.preferredArtLang);
   const barRef = useRef<HTMLDivElement | null>(null);
   const [failedPath, setFailedPath] = useState<string | null>(null);
