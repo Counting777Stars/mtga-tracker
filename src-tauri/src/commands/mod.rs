@@ -1,9 +1,13 @@
+pub mod export;
 pub mod match_cmd;
 pub mod overlay;
 pub mod settings;
 pub mod sync;
 pub mod system;
 
+pub use self::export::{
+    get_export_dir, open_export_dir, save_export_file, set_export_dir,
+};
 pub use self::match_cmd::{
     get_live_match_snapshot, get_match_deck_view, lookup_cards_batch, set_match_deck_view,
 };

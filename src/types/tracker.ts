@@ -8,6 +8,19 @@ export interface AppPreferences {
   /** 开发者模式（默认关；仅收纳 Mock/诊断 UI，不是安全边界） */
   developerMode: boolean;
 }
+export interface ExportDirInfo {
+  path: string;
+  isCustom: boolean;
+  defaultPath: string;
+}
+
+export interface SavedExportFile {
+  path: string;
+  dir: string;
+  fileName: string;
+  bytes: number;
+}
+
 export type ManaColor = "W" | "U" | "B" | "R" | "G" | "C";
 export type ThreatTier = "S" | "A" | "B" | "C";
 export type UserTier = "guest" | "free" | "pro" | "beta";

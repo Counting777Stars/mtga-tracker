@@ -18,7 +18,9 @@ import type {
   MatchDeckViewPrefs,
   MatchLiveSnapshot,
   MockControlEvent,
+  ExportDirInfo,
   OverlayAppearance,
+  SavedExportFile,
   OverlayLayoutConfig,
   SyncSummary,
 } from "@/types/tracker";
@@ -231,6 +233,41 @@ export async function saveDraftCalibration(
     return calibration;
   }
   return invoke<DraftGridCalibration>("save_draft_calibration", { calibration });
+}
+
+export async function getExportDir(): Promise<ExportDirInfo | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<ExportDirInfo>("get_export_dir");
+}
+
+export async function setExportDir(
+  dir: string | null
+): Promise<ExportDirInfo | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<ExportDirInfo>("set_export_dir", { dir });
+}
+
+export async function saveExportFile(
+  filename: string,
+  content: string
+): Promise<SavedExportFile | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<SavedExportFile>("save_export_file", { filename, content });
+}
+
+export async function openExportDir(
+  selectFile?: string
+): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  return invoke<void>("open_export_dir", { selectFile: selectFile ?? null });
 }
 
 export async function getOverlayAppearance(): Promise<OverlayAppearance | null> {

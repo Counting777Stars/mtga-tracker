@@ -288,6 +288,18 @@
       "copied": "已复制",
       "backToLive": "切回实时",
       "hideOverlay": "隐藏悬浮窗"
+    },
+    "export": {
+      "title": "导出与文件",
+      "desc": "诊断包、事件流以及后续牌表/战绩导出文件的保存位置。",
+      "custom": "自定义",
+      "default": "默认",
+      "loading": "读取中…",
+      "choose": "选择文件夹",
+      "chooseTitle": "选择导出文件夹",
+      "open": "打开文件夹",
+      "reset": "恢复默认",
+      "error": "导出目录设置失败"
     }
   },
   "devtools": {
@@ -366,6 +378,14 @@
       "prev": "上一步",
       "next": "下一步",
       "reset": "回到起点"
+    },
+    "export": {
+      "savedTo": "已保存：",
+      "openFolder": "打开文件夹",
+      "copyPath": "复制路径",
+      "copied": "已复制",
+      "failed": "导出失败",
+      "dismiss": "关闭提示"
     }
   }
 }
