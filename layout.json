@@ -23,11 +23,15 @@
     "tools"
   ],
   "exempt": [
+    "docs/archive",
     "src",
     "src-tauri",
     "pnpm-lock.yaml"
   ],
   "baseline": [],
-  "out_dirs": ["out", "_scratch"],
+  "out_dirs": [
+    "out",
+    "_scratch"
+  ],
   "debt": []
 }

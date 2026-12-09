@@ -1,3 +1,16 @@
+# Phase 3 交换通道（已封存 / 只读历史）
+
+> **STATUS: ARCHIVED（2026-12-09，协作架构 v2 迁移 PR-A）**
+>
+> - 本目录是 Phase 3 期间 Lead 与 Gemini Neon 的 60+ 轮文件交换记录（inbox/outbox/MANIFEST），
+>   **只读封存，不再新增或修改**；`MANIFEST.md` 中的 SHA-256 是当时的原始记录，**不重算、不修复**。
+> - 新的协作方式：GitHub Issues / PR（见 Issue #15 Mutual Go 与 `AGENTS.md` v2），架构结论沉淀在
+>   [`docs/adr/`](../../adr/README.md)。
+> - 历史指针：`neon/exchange` 分支末提交 `16a5f06`（迁移完成后该分支删除）。
+> - 文内出现的 `docs/archive/phase3-exchange/...` 均为**当时路径**，对应本归档目录下的同名相对路径。
+
+---
+
 # Phase 3c 文件交换通道说明
 
 > 目标：本地 Agent 与架构方 Gemini Neon 之间**可留痕、可复现、不依赖网页 UI 自动化**的文件往返。
@@ -31,7 +44,7 @@
 ## 目录协议
 
 ```
-reviews/phase3/exchange/
+docs/archive/phase3-exchange/
 ├── MANIFEST.md          # 每轮：方向 / 文件 / SHA-256 / 结论
 ├── outbox/              # lead → neon
 ├── inbox/               # neon → lead
