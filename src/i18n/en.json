@@ -267,6 +267,25 @@
     "devMode": "Developer Mode",
     "devModeLabel": "Enable Developer Mode",
     "devModeHint": "Off by default; reveals the mock console, diagnostics and card lookup tools.",
-    "devTools": "Developer Tools"
+    "devTools": "Developer Tools",
+    "matchDebugger": {
+      "title": "Match Tracker Debugger",
+      "desc": "Developer-only: drive the real overlay with mock data and compare backend raw data against the frontend merge (read-only, never persisted).",
+      "modeLabel": "Mode",
+      "turnLabel": "Turn",
+      "mockScene": "Mock Match Scene",
+      "simulateDraw": "Simulate Draw",
+      "resetMock": "Reset Mock",
+      "showOverlay": "Show Overlay",
+      "playerDeck": "Player Deck (sorted)",
+      "opponentMerged": "Opponent Deck (frontend ×N)",
+      "opponentRaw": "Opponent Raw (backend opponentPlayed)",
+      "rawShort": "raw",
+      "empty": "No data",
+      "stateTitle": "Raw State JSON (copyable)",
+      "copy": "Copy",
+      "copied": "Copied",
+      "backToLive": "Back to Live"
+    }
   }
 }

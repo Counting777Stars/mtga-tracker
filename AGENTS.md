@@ -139,6 +139,7 @@ python tools\debug_phase3f_verify.py .
 | 悬浮窗、卡牌条、悬停预览 | `src/components/` |
 | Dashboard 四导航 / 设置页 / 开发者模式 | `src/windows/DashboardApp.tsx`、`src/pages/`、`src/components/dashboard/` |
 | 外观参数与实时预览 | `src/lib/overlayAppearance.ts`、`src/stores/appearanceStore.ts`、`src/components/dashboard/AppearanceSettingsPanel.tsx` |
+| 对局记牌器调试台（开发者模式） | `src/components/dashboard/MatchDebuggerPanel.tsx` |
 | 全局状态（Zustand） | `src/stores/` |
 | `Player.log` 解析与尾追 | `src-tauri/src/log_parser/` |
 | 对局状态机、赛制、概率 | `src-tauri/src/engine/`（计数口径见 ADR-003） |
