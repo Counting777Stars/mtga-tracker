@@ -1,4 +1,4 @@
-//! All-format GRE match state machine.
+﻿//! All-format GRE match state machine.
 //!
 //! Faithful port of the proven Python reference (`client/src/mtga_coach/log/match_parser.py`), minus the
 //! localized labels: the engine emits stable i18n keys, never user-facing text.
@@ -14,7 +14,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
-use tracing::info;
+use tracing::debug;
 
 use crate::log_parser::events::{
     GameObject, GameState, GreBatch, LogEvent, MatchResultEntry, ObjectIdChange, RoomEvent, Zone,
@@ -861,9 +861,9 @@ impl MatchEngine {
         // FIX-OPP-COUNT：本帧每个存活实例交给 max-并存跟踪器；
         // 同一 grp_id 的多个实例 = 同时可见张数，只有创新高才提升，避免区域往返重复累加。
         let bumps = self.opp_tracker.update_frame(physical_records);
-        // 临时取证（诊断版）：仅在张数被抬升到 >=2 时打 1 行 info，便于回放/实机定位击穿帧。
+        // 低噪声调试：仅在张数被抬升到 >=2 时打 1 行 debug，便于回放/实机定位边界。
         for bump in &bumps {
-            info!(grp_id = bump.grp_id, prev_max = bump.prev_max, new_max = bump.new_max, instances = ?bump.instances, id_changes = ?self.last_object_id_changes, "opponent count bumped");
+            debug!(grp_id = bump.grp_id, prev_max = bump.prev_max, new_max = bump.new_max, instances = ?bump.instances, id_changes = ?self.last_object_id_changes, "opponent count bumped");
         }
         self.last_object_id_changes.clear();
 
