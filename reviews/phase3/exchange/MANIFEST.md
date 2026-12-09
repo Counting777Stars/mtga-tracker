@@ -761,3 +761,15 @@
   清理后 typecheck 0、cargo check 0 warning。
 - 下一步：通知用户彻底重启，复测「回手 / 亮明手牌（圣堂猫）稳定 ×1、真 2 张仍 ×2」，通过即关闭 FIX-OPP-COUNT。
 - 状态：**待用户实机复测**。
+
+### 交换 59 去程（2026-12-09T21:0x+08:00，分支中继：FIX-OPP-COUNT 用户复测通过 + 关闭请求）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-oppcount-close-request.md` | `0AC9158CBB1BF2F7E99E33B0D6F43AA9CF3FA02C50C573E0D015D2332553A421` |
+
+- 用户彻底重启后实机复测：「目前暂未观察到明显问题」，圣堂猫回手 1→2 未再现。
+- 代码 `e8c16f7` + `5042264` + BOM `0100c1e`；Neon 双 Go（交换 58）；main = `3d68e7d`。
+- 请求：① 签发 FIX-OPP-COUNT 关闭（含「复现即凭 Player.log 重开」条款）；② 若需更多局观察请给判定标准；
+  ③ 顺带确认 IMG-2/UX-1/UX-2/Batch 2C-2 的关闭归档是否可一并回执。
+- 状态：**等 Neon 关闭裁决**。
