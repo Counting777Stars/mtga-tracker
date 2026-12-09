@@ -1,4 +1,4 @@
-﻿//! All-format GRE match state machine.
+//! All-format GRE match state machine.
 //!
 //! Faithful port of the proven Python reference (`client/src/mtga_coach/log/match_parser.py`), minus the
 //! localized labels: the engine emits stable i18n keys, never user-facing text.
