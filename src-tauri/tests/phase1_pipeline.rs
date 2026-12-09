@@ -96,14 +96,24 @@ fn test_seed_dir_import() {
         .join("seed");
     let (sets, cards) = db.import_seed_dir(&seed_dir).expect("import seed");
     assert!(sets > 100, "expected >100 sets from seed, got {sets}");
-    assert!(cards > 100, "expected >100 cards from seed, got {cards}");
+    // Issue #39 路线 B：随包 seed 只含名称/系列映射，不再导入 oracle 卡牌行。
+    assert_eq!(cards, 0, "route B seed must not import oracle card rows");
+    assert!(
+        repo::get_card_by_arena_id(&db, 98316)
+            .expect("query card")
+            .is_none(),
+        "route B seed must not create card rows"
+    );
 
-    let card = repo::get_card_by_arena_id(&db, 98316)
-        .expect("query card")
-        .expect("card 98316 present");
-    assert_eq!(card.name_en, "Changeling Wayfinder");
-    assert_eq!(card.name_zh.as_deref(), Some("探路化形"));
-    assert!(!card.zh_text.is_empty());
+    // 名称映射仍应可用（sync 层依赖 glossary 回填中文名）。
+    let zh = db
+        .glossary
+        .read()
+        .expect("glossary lock")
+        .lookup_name_zh("Changeling Wayfinder")
+        .expect("seed name mapping present")
+        .to_string();
+    assert_eq!(zh, "探路化形");
 }
 
 #[test]
@@ -1370,10 +1380,42 @@ fn test_seed_row_auto_hydrates_from_local_provider_without_prior_sync() {
     let db = Arc::new(Database::open(&paths.db_path).expect("open db"));
     db.import_seed_dir(&paths.seed_dir).expect("import seed");
 
-    // Confirm raw seed row starts unhydrated (common / 0 / empty mana & en_text)
+    // Issue #39 路线 B：seed 不再随包 oracle 卡牌行；模拟历史安装遗留的未水合行
+    // （common / 0 / 空 mana & en_text），验证 resolve_card 仍能从本地 provider 水合。
+    let legacy_seed_row = mtga_tracker_lib::models::ProviderCardData {
+        arena_id: 98316,
+        scryfall_id: None,
+        oracle_id: None,
+        set_code: "ECL".to_string(),
+        name_en: "Changeling Wayfinder".to_string(),
+        name_zh: Some("探路化形".to_string()),
+        mana_cost: String::new(),
+        cmc: 0.0,
+        colors: vec![],
+        types: vec![],
+        type_line_zh: None,
+        rarity: "common".to_string(),
+        power: None,
+        toughness: None,
+        order_mythic: 0,
+        order_color: 0,
+        en_text: String::new(),
+        zh_text: String::new(),
+        is_dfc: false,
+        back_zh_name: None,
+        back_zh_text: None,
+        art_crop_url: None,
+        zhs_img_url: None,
+        en_img_url: None,
+        back_zhs_url: None,
+        back_en_url: None,
+        zhs_available: true,
+    };
+    repo::upsert_cards_batch(&db, &[legacy_seed_row]).expect("insert legacy unhydrated row");
+
     let raw_seed = repo::get_card_by_arena_id(&db, 98316)
         .expect("query")
-        .expect("seed 98316");
+        .expect("legacy unhydrated 98316");
     assert_eq!(raw_seed.order_mythic, 0);
     assert_eq!(raw_seed.rarity, "common");
 

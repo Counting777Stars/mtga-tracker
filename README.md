@@ -4,7 +4,7 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— **Tauri 
 
 严格只读：只尾追官方 `Player.log` 与以 `?mode=ro` 打开 `.mtga` 卡库，不碰游戏内存、不修改游戏文件、不模拟任何操作。
 
-> 本项目与 Wizards of the Coast LLC 无关，不包含官方卡图、卡库或版权字体；卡牌名称与规则文本版权归 WotC 所有。
+> 本项目与 Wizards of the Coast LLC 无关，不包含官方卡图、版权字体或官方规则文本；内置 seed 仅含**有限的卡牌中英名称与系列名映射**（不含卡图/规则文本/完整卡库），卡牌名称与规则文本版权归 WotC 所有。第三方许可见 [THIRD-PARTY-NOTICES.md](docs/THIRD-PARTY-NOTICES.md)。
 
 ## 现状
 
@@ -60,6 +60,9 @@ cargo test -- --nocapture       # Rust 全量测试
 
 ## 署名
 
+- Mana 图标字体（mana-font）—— SIL OFL 1.1（字体）/ MIT（CSS），版权 Andrew Gioia
 - 17Lands Public Datasets —— CC BY 4.0
-- 大学院废墟 mtgch.com / magic-cards-zhs —— CC BY-SA 4.0
+- 大学院废墟 mtgch.com / magic-cards-zhs —— CC BY-SA 4.0（seed 中文名/系列名子集）
 - Magic: The Gathering Arena 为 Wizards of the Coast LLC 版权
+
+完整许可与再分发说明见 [THIRD-PARTY-NOTICES.md](docs/THIRD-PARTY-NOTICES.md) 与 [`docs/licenses/`](docs/licenses/)。

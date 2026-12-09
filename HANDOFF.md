@@ -42,7 +42,7 @@
 | `lib.rs`、`main.rs`、`app.manifest` | Tauri v2 双窗口初始化、Per-Monitor DPI v2、`Alt+L` 全局热键、单实例（二次启动聚焦 dashboard）、关窗退出；**IPC 注册清单以 `generate_handler!` 为准**（领域：悬浮窗显隐/编辑/布局/外观、轮抓校准、偏好、同步/健康、卡片批量查询、牌桌排序偏好、导出目录/落盘/打开文件夹）。插件：single-instance / shell / fs / global-shortcut / dialog。 |
 | `state.rs`、`error.rs`、`models.rs`、`traits.rs`、`logging.rs` | 全局 `AppState`、`AppError`、全部 IPC 结构体、平台/数据 Provider Trait、滚动日志与 Token/Bearer/JSON/KV/Cookie 脱敏。 |
 | `config.rs` | 应用目录解析（SQLite、图片缓存、日志）、Steam VDF 与 MTGA 安装/BepInEx/`Player.log` 健康检查。 |
-| `db/{schema.sql,mod.rs,repo.rs,match_repo.rs}` | `PRAGMA user_version` 迁移、Seed 导入、`cards`/`alt_to_base`/`app_settings` CRUD、`MatchRecord` 幂等落库与批量查卡（alt→base 归一化）。 |
+| `db/{schema.sql,mod.rs,repo.rs,match_repo.rs}` | `PRAGMA user_version` 迁移、轻量 Seed（名称/系列映射）导入、`cards`/`alt_to_base`/`app_settings` CRUD、`MatchRecord` 幂等落库与批量查卡（alt→base 归一化）。 |
 | `log_parser/{mod,tokenizer,watcher,events}.rs` | 括号平衡 JSON 提取（引号/转义感知）、`Player.log` 增量尾追（偏移/截断/跨轮 partial/4MB 单行上限）、房间与 GRE 事件解码。 |
 | `engine/{mod,completed,format,match_state,probability}.rs` | 赛制分类（i18n key）、GRE 状态机（`ConnectResp` 先行、血缘去重、守恒计数、胜负归档）、完成队列、超几何抽牌概率。 |
 | `services/{match_service,match_snapshot}.rs` | 250ms 独立线程尾追、节流广播 `overlay:match_update`、`manual_open_mana` 唯一所有者、完赛快照组装与落库。 |
