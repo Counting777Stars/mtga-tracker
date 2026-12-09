@@ -1,17 +1,14 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Bug, Clipboard, Eye, RotateCcw, Sparkles } from "lucide-react";
+import { Bug, Clipboard, RotateCcw, Sparkles } from "lucide-react";
 import { sortDeckEntries } from "@/lib/deckSort";
 import { mergeOpponentCards, opponentCardKey } from "@/lib/opponentCards";
 import { dispatchOverlayMockControl } from "@/lib/tauri";
-import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { DeckCardEntry } from "@/types/tracker";
 
 interface MatchDebuggerPanelProps {
-  overlayOpen: boolean;
-  onToggleOverlay: () => void | Promise<void>;
   onEnsureOverlayOpen: () => void | Promise<void>;
 }
 
@@ -33,8 +30,6 @@ function cardName(
  * - 零 Rust / 零新依赖 / 不落盘。
  */
 export function MatchDebuggerPanel({
-  overlayOpen,
-  onToggleOverlay,
   onEnsureOverlayOpen,
 }: MatchDebuggerPanelProps) {
   const { t } = useTranslation();
@@ -42,7 +37,6 @@ export function MatchDebuggerPanel({
   const dataMode = useMatchStore((s) => s.dataMode);
   const liveSnapshot = useMatchStore((s) => s.liveSnapshot);
   const cardCache = useMatchStore((s) => s.cardCache);
-  const setActiveScene = useLayoutStore((s) => s.setActiveScene);
   const [copied, setCopied] = useState(false);
 
   const sortedPlayerDeck = useMemo(
@@ -108,38 +102,18 @@ export function MatchDebuggerPanel({
     ]
   );
 
-  const syncLocalMockMode = () => {
-    useMatchStore.getState().setDataMode("mock");
-    void useMatchStore
-      .getState()
-      .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
-  };
-
-  const handleMockScene = async () => {
-    setActiveScene("match");
-    await onEnsureOverlayOpen();
-    void dispatchOverlayMockControl({ action: "set_scene", scene: "match" });
-    syncLocalMockMode();
-  };
-
   const handleSimulateDraw = async () => {
-    setActiveScene("match");
     await onEnsureOverlayOpen();
     void dispatchOverlayMockControl({ action: "simulate_draw" });
     useMatchStore.getState().simulateDraw();
   };
 
   const handleResetMock = () => {
-    setActiveScene("match");
     void dispatchOverlayMockControl({ action: "reset_mock" });
     useMatchStore.getState().resetMockMatch();
     void useMatchStore
       .getState()
       .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
-  };
-
-  const handleBackToLive = () => {
-    useMatchStore.getState().setDataMode("live");
   };
 
   const handleCopy = () => {
@@ -173,23 +147,12 @@ export function MatchDebuggerPanel({
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] tabular-nums text-text-secondary">
-            {t("settings.matchDebugger.modeLabel")}: {dataMode}
-          </span>
-          <span className="rounded-full bg-white/5 px-2 py-0.5 text-[10px] tabular-nums text-text-secondary">
             {t("settings.matchDebugger.turnLabel")}: {match.turnNumber}
           </span>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          onClick={handleMockScene}
-          className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-card-bar px-2.5 py-1 text-[11px] text-text-secondary hover:text-text-primary"
-        >
-          <Sparkles className="h-3 w-3 text-accent-trick" />
-          {t("settings.matchDebugger.mockScene")}
-        </button>
         <button
           type="button"
           onClick={handleSimulateDraw}
@@ -206,29 +169,6 @@ export function MatchDebuggerPanel({
           <RotateCcw className="h-3 w-3" />
           {t("settings.matchDebugger.resetMock")}
         </button>
-        <button
-          type="button"
-          onClick={() => void onToggleOverlay()}
-          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] ${
-            overlayOpen
-              ? "border-accent-trick/40 bg-accent-trick/10 text-accent-trick"
-              : "border-hairline bg-card-bar text-text-secondary hover:text-text-primary"
-          }`}
-        >
-          <Eye className="h-3 w-3 text-accent-trick" />
-          {overlayOpen
-            ? t("settings.matchDebugger.hideOverlay")
-            : t("settings.matchDebugger.showOverlay")}
-        </button>
-        {dataMode === "mock" && (
-          <button
-            type="button"
-            onClick={handleBackToLive}
-            className="inline-flex items-center gap-1 rounded-lg border border-accent-trick/40 bg-accent-trick/10 px-2.5 py-1 text-[11px] text-accent-trick hover:bg-accent-trick/15"
-          >
-            {t("settings.matchDebugger.backToLive")}
-          </button>
-        )}
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">

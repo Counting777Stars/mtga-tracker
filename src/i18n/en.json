@@ -202,7 +202,8 @@
     "home": "Home",
     "matches": "Matches",
     "limited": "Limited",
-    "settings": "Settings"
+    "settings": "Settings",
+    "devtools": "Dev Tools"
   },
   "home": {
     "matchTitle": "Current Match",
@@ -287,6 +288,54 @@
       "copied": "Copied",
       "backToLive": "Back to Live",
       "hideOverlay": "Hide Overlay"
+    }
+  },
+  "devtools": {
+    "title": "Developer Debug Console",
+    "subtitle": "Visible in developer mode only: drive the real overlay, compare data semantics and inspect diagnostics.",
+    "tabs": {
+      "match": "Match",
+      "limited": "Limited",
+      "telemetry": "Telemetry",
+      "diagnostics": "System & Cards"
+    },
+    "controls": {
+      "showOverlay": "Show Overlay",
+      "hideOverlay": "Hide Overlay",
+      "editMode": "Edit Mode",
+      "editModeOn": "Exit Edit",
+      "followFocus": "Follow Focus",
+      "backToLive": "Back to Live",
+      "enterMock": "Enter Mock",
+      "copyDiagnostics": "Copy Diagnostics",
+      "diagnosticsSoon": "Diagnostics bundle arrives in A2"
+    },
+    "limited": {
+      "title": "Limited Debug Console",
+      "desc": "Draft scene / layout / frame highlight debugger; match-only controls moved to the Match tab.",
+      "sceneDraft": "Mock Draft Scene",
+      "layoutBottom": "Bottom Deck",
+      "layoutRight": "Right Deck",
+      "frameTop3": "Frame Top3",
+      "frameTop1": "Frame Top1",
+      "frameOff": "Frame Off",
+      "reset": "Reset Draft Mock",
+      "placeholder1": "Current Pick & 17Lands Ratings",
+      "placeholder2": "Picked Pool Curve & Two-Color Advice",
+      "placeholder3": "Raw Draft State JSON",
+      "placeholderHint": "Wired up after Phase 4 limited features land (read-only observation slots)."
+    },
+    "telemetry": {
+      "title": "Interaction & Event Stream",
+      "hint": "Arrives in A2: in-memory ring buffer (Overlay / IPC / Match / Error, 200 entries, developer mode only, never persisted) with copy and JSON export."
+    },
+    "status": {
+      "overlayShown": "Overlay: Shown",
+      "overlayHidden": "Overlay: Hidden",
+      "scene": "Scene",
+      "sceneMatch": "Match",
+      "sceneDraft": "Draft",
+      "mode": "Mode"
     }
   }
 }

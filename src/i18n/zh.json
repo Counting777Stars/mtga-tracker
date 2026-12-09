@@ -202,7 +202,8 @@
     "home": "概览",
     "matches": "对局与战绩",
     "limited": "限制赛与轮抓",
-    "settings": "外观与设置"
+    "settings": "外观与设置",
+    "devtools": "调试台"
   },
   "home": {
     "matchTitle": "当前对局",
@@ -287,6 +288,54 @@
       "copied": "已复制",
       "backToLive": "切回实时",
       "hideOverlay": "隐藏悬浮窗"
+    }
+  },
+  "devtools": {
+    "title": "开发者调试台",
+    "subtitle": "仅开发者模式可见：驱动真实悬浮窗、对照数据口径、查看诊断信息。",
+    "tabs": {
+      "match": "对局调试",
+      "limited": "限制赛调试",
+      "telemetry": "事件流",
+      "diagnostics": "系统与卡库"
+    },
+    "controls": {
+      "showOverlay": "显示悬浮窗",
+      "hideOverlay": "隐藏悬浮窗",
+      "editMode": "编辑模式",
+      "editModeOn": "退出编辑",
+      "followFocus": "焦点跟随",
+      "backToLive": "切回实时",
+      "enterMock": "进入 Mock",
+      "copyDiagnostics": "复制诊断包",
+      "diagnosticsSoon": "诊断包将在 A2 接入"
+    },
+    "limited": {
+      "title": "限制赛调试台",
+      "desc": "轮抓场景 / 布局 / 框选高亮调试；对局相关按钮已移至「对局调试」。",
+      "sceneDraft": "切到轮抓 Mock",
+      "layoutBottom": "底部牌库",
+      "layoutRight": "右侧牌库",
+      "frameTop3": "框选 Top3",
+      "frameTop1": "框选 Top1",
+      "frameOff": "框选关闭",
+      "reset": "重置轮抓 Mock",
+      "placeholder1": "当前包抓位 & 17Lands 评分",
+      "placeholder2": "已抓牌池曲线 & 双色建议",
+      "placeholder3": "轮抓原始状态 JSON",
+      "placeholderHint": "Phase 4 限制赛功能落地后接入（只读观察槽位）。"
+    },
+    "telemetry": {
+      "title": "交互与事件流",
+      "hint": "A2 接入：内存环形事件线（Overlay / IPC / Match / Error，200 条上限，仅开发者模式记录，不落盘），支持复制与导出 JSON。"
+    },
+    "status": {
+      "overlayShown": "悬浮窗：已显示",
+      "overlayHidden": "悬浮窗：已隐藏",
+      "scene": "场景",
+      "sceneMatch": "对局",
+      "sceneDraft": "轮抓",
+      "mode": "模式"
     }
   }
 }
