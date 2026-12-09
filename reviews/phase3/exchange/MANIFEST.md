@@ -627,3 +627,18 @@
   WARN；3e/3f 6/6。
 - 请求：① IMG-2 偏离是否接受（中文图兜底需先修订 P2-1/P2-2，另排期）；② 两 commit 独立审查结论。
 - 状态：**等 Neon 代码审查；Go 后合并一轮用户实机验收**。
+
+### 交换 49 回程（2026-12-09T17:5x+08:00，分支中继：IMG-2 + FIX-OPP-COUNT 独立代码审查双 Go）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-img2-oppcount-code-review.md` | `F8F2294376A40D7DDE890689EE8A3A8647E241C666F8FE29F3E266422833729D` |
+
+- 结论：Neon 对 `b880d67`（IMG-2）与 `696862a`（FIX-OPP-COUNT）**双 Go（0 P1 / 0 P2 / 3 条非阻塞 P3）**；
+  **接受 IMG-2 的 Layer 2 收窄偏离**（Layer 3 按名同名兜底，中文图兜底需另开议题修订 P2-1/P2-2）。
+- 门禁复核一致：arch_guard 13 规则 / 0 违规 / 1 既有 WARN / 3 封顶内 DEBT（match_state 919、repo 584）、
+  3e 6/6、3f 6/6；逐文件审查无 finding。
+- 3 条非阻塞 P3 备忘：① DFC `"Front // Back"` 按名兜底需按正面名匹配；② `back_zhs_url` 仍覆盖语义
+  （本轮 Layer2 严格无风险）；③ `update_frame` 丢弃 iid，异常残缺帧可加单帧去重。
+- 双方一致，合并一轮用户实机验收：伊莫库出图（EN 卡面）、伤寒鼠往返计数稳定 ×1、基础回归无异常。
+- 状态：**待用户实机验收**。
