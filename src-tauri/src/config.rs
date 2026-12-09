@@ -41,10 +41,10 @@ impl AppPaths {
         }
         if let Ok(appdata) = std::env::var("APPDATA") {
             if !appdata.trim().is_empty() {
-                return PathBuf::from(appdata).join("com.mtgacoach.tracker");
+                return PathBuf::from(appdata).join("com.mtgatracker.app");
             }
         }
-        std::env::temp_dir().join("com.mtgacoach.tracker")
+        std::env::temp_dir().join("com.mtgatracker.app")
     }
 }
 
