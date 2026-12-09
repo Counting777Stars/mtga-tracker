@@ -23,6 +23,7 @@ import { DEFAULT_DASHBOARD_PAGE, isDashboardPage, type DashboardPage } from "@/l
 import { HomePage } from "@/pages/HomePage";
 import { LimitedPage } from "@/pages/LimitedPage";
 import { MatchesPage } from "@/pages/MatchesPage";
+import { DevToolsPage } from "@/pages/DevToolsPage";
 import { SettingsPage } from "@/pages/SettingsPage";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
@@ -38,6 +39,7 @@ export function DashboardApp() {
   const setLocale = useSettingsStore((s) => s.setLocale);
   const setPreferredArtLang = useSettingsStore((s) => s.setPreferredArtLang);
   const showOverlayOnStart = useSettingsStore((s) => s.showOverlayOnStart);
+  const developerMode = useSettingsStore((s) => s.developerMode);
   const setShowOverlayOnStart = useSettingsStore((s) => s.setShowOverlayOnStart);
   const hydratePreferences = useSettingsStore((s) => s.hydratePreferences);
   const applyPreferencesFromEvent = useSettingsStore(
@@ -50,6 +52,12 @@ export function DashboardApp() {
   const [errorState, setErrorState] = useState<AppError | null>(null);
   const [overlayOpen, setOverlayOpen] = useState(false);
   const [activePage, setActivePage] = useState<DashboardPage>(DEFAULT_DASHBOARD_PAGE);
+  useEffect(() => {
+    if (activePage === "devtools" && !developerMode) {
+      setActivePage("settings");
+    }
+  }, [activePage, developerMode]);
+
   const hydrateAppearance = useAppearanceStore((s) => s.hydrateAppearance);
   const applyAppearanceFromEvent = useAppearanceStore(
     (s) => s.applyAppearanceFromEvent
@@ -170,8 +178,13 @@ export function DashboardApp() {
     }
   };
 
-  const handleEnsureOverlayOpen = () => {
-    setOverlayOpen(true);
+  const handleEnsureOverlayOpen = async () => {
+    try {
+      const next = await toggleOverlayWindow(true);
+      setOverlayOpen(next);
+    } catch (err) {
+      setErrorState(normalizeAppError(err));
+    }
   };
 
   return (
@@ -207,8 +220,9 @@ export function DashboardApp() {
           )}
           {activePage === "matches" && <MatchesPage />}
           {activePage === "limited" && <LimitedPage />}
-          {activePage === "settings" && (
-            <SettingsPage
+          {activePage === "settings" && <SettingsPage />}
+          {activePage === "devtools" && developerMode && (
+            <DevToolsPage
               health={health}
               dbStats={dbStats}
               onRefresh={refreshDiagnostics}

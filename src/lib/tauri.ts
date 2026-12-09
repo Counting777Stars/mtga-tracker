@@ -1,4 +1,5 @@
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { recordDevtoolsEvent } from "@/lib/devtoolsTelemetry";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppError,
@@ -17,7 +18,9 @@ import type {
   MatchDeckViewPrefs,
   MatchLiveSnapshot,
   MockControlEvent,
+  ExportDirInfo,
   OverlayAppearance,
+  SavedExportFile,
   OverlayLayoutConfig,
   SyncSummary,
 } from "@/types/tracker";
@@ -161,9 +164,11 @@ export async function toggleOverlayWindow(visible?: boolean): Promise<boolean> {
   if (!isTauriRuntime()) {
     return Boolean(visible ?? true);
   }
-  return invoke<boolean>("toggle_overlay_window", {
+  const result = await invoke<boolean>("toggle_overlay_window", {
     visible: visible ?? null,
   });
+  recordDevtoolsEvent("ipc", "toggle_overlay_window", `visible=${result}`);
+  return result;
 }
 
 export async function showDashboardWindow(page?: string): Promise<void> {
@@ -230,6 +235,41 @@ export async function saveDraftCalibration(
   return invoke<DraftGridCalibration>("save_draft_calibration", { calibration });
 }
 
+export async function getExportDir(): Promise<ExportDirInfo | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<ExportDirInfo>("get_export_dir");
+}
+
+export async function setExportDir(
+  dir: string | null
+): Promise<ExportDirInfo | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<ExportDirInfo>("set_export_dir", { dir });
+}
+
+export async function saveExportFile(
+  filename: string,
+  content: string
+): Promise<SavedExportFile | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<SavedExportFile>("save_export_file", { filename, content });
+}
+
+export async function openExportDir(
+  selectFile?: string
+): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  return invoke<void>("open_export_dir", { selectFile: selectFile ?? null });
+}
+
 export async function getOverlayAppearance(): Promise<OverlayAppearance | null> {
   if (!isTauriRuntime()) {
     return null;
@@ -284,7 +324,13 @@ export async function dispatchOverlayMockControl(
   if (!isTauriRuntime()) {
     return;
   }
-  return invoke<void>("dispatch_overlay_mock_control", { event });
+  try {
+    await invoke<void>("dispatch_overlay_mock_control", { event });
+    recordDevtoolsEvent("ipc", "dispatch_overlay_mock_control", event.action);
+  } catch (error) {
+    recordDevtoolsEvent("error", "dispatch_overlay_mock_control_failed", String(error));
+    throw error;
+  }
 }
 
 async function safeListen<T>(

@@ -43,6 +43,7 @@ import {
   onVisibilityChanged,
 } from "@/lib/tauri";
 import { overlayAppearanceCssVars } from "@/lib/overlayAppearance";
+import { buildScenarioSnapshot } from "@/mock/matchScenarios";
 import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useDraftStore } from "@/stores/draftStore";
 import { hitTestHoverAtPoint, useHoverStore } from "@/stores/hoverStore";
@@ -213,6 +214,14 @@ export function OverlayApp() {
       onMockControl((ev) => {
         if (ev.action === "set_scene" && ev.scene) {
           setActiveScene(ev.scene);
+          // Mock 对局场景：Overlay 自身也要切到 mock 模式并水合 Mock 卡牌，
+          // 否则无真实对局时仍停留在 live 等待态、面板不渲染（PR #27 P1）。
+          if (ev.scene === "match") {
+            useMatchStore.getState().setDataMode("mock");
+            void useMatchStore
+              .getState()
+              .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
+          }
         } else if (ev.action === "set_layout_mode" && ev.layoutMode) {
           applyDraftCalibrationFromEvent({
             ...useLayoutStore.getState().draftCalibration,
@@ -228,6 +237,16 @@ export function OverlayApp() {
         } else if (ev.action === "trigger_bomb") {
           setActiveScene("match");
           useMatchStore.getState().triggerBombAlert();
+        } else if (ev.action === "apply_preset" && ev.preset) {
+          // Phase A2：共享场景预设——按同一份快照走真实 adapt 链路渲染 mock 态。
+          setActiveScene("match");
+          const snapshot = buildScenarioSnapshot(ev.preset);
+          if (snapshot) {
+            useMatchStore.getState().setDataMode("mock");
+            useMatchStore.getState().applyMockSnapshot(snapshot);
+          }
+        } else if (ev.action === "set_data_mode" && ev.dataMode) {
+          useMatchStore.getState().setDataMode(ev.dataMode);
         } else if (ev.action === "simulate_draw") {
           setActiveScene("match");
           useMatchStore.getState().simulateDraw();
@@ -298,13 +317,13 @@ export function OverlayApp() {
     <div
       style={appearanceStyle}
       className={`relative h-screen w-screen overflow-hidden ${
-        previewBackdrop
+        previewBackdrop && !isTauriRuntime()
           ? "bg-[radial-gradient(circle_at_50%_40%,#1f2636_0%,#0b0e14_75%)]"
           : "bg-transparent"
       }`}
     >
       {/* Offline QA simulated game table grid backdrop */}
-      {previewBackdrop && (
+      {previewBackdrop && !isTauriRuntime() && (
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 opacity-25"

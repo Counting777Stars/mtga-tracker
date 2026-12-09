@@ -202,7 +202,8 @@
     "home": "Home",
     "matches": "Matches",
     "limited": "Limited",
-    "settings": "Settings"
+    "settings": "Settings",
+    "devtools": "Dev Tools"
   },
   "home": {
     "matchTitle": "Current Match",
@@ -267,6 +268,124 @@
     "devMode": "Developer Mode",
     "devModeLabel": "Enable Developer Mode",
     "devModeHint": "Off by default; reveals the mock console, diagnostics and card lookup tools.",
-    "devTools": "Developer Tools"
+    "devTools": "Developer Tools",
+    "matchDebugger": {
+      "title": "Match Tracker Debugger",
+      "desc": "Developer-only: drive the real overlay with mock data and compare backend raw data against the frontend merge (read-only, never persisted).",
+      "modeLabel": "Mode",
+      "turnLabel": "Turn",
+      "mockScene": "Mock Match Scene",
+      "simulateDraw": "Simulate Draw",
+      "resetMock": "Reset Mock",
+      "showOverlay": "Show Overlay",
+      "playerDeck": "Player Deck (sorted)",
+      "opponentMerged": "Opponent Deck (frontend ×N)",
+      "opponentRaw": "Opponent Raw (backend opponentPlayed)",
+      "rawShort": "raw",
+      "empty": "No data",
+      "stateTitle": "Raw State JSON (copyable)",
+      "copy": "Copy",
+      "copied": "Copied",
+      "backToLive": "Back to Live",
+      "hideOverlay": "Hide Overlay"
+    },
+    "export": {
+      "title": "Export & Files",
+      "desc": "Where diagnostics bundles, event streams and future deck/match exports are saved.",
+      "custom": "Custom",
+      "default": "Default",
+      "loading": "Loading…",
+      "choose": "Choose Folder",
+      "chooseTitle": "Choose Export Folder",
+      "open": "Open Folder",
+      "reset": "Reset to Default",
+      "error": "Failed to update export directory"
+    }
+  },
+  "devtools": {
+    "title": "Developer Debug Console",
+    "subtitle": "Visible in developer mode only: drive the real overlay, compare data semantics and inspect diagnostics.",
+    "tabs": {
+      "match": "Match",
+      "limited": "Limited",
+      "telemetry": "Telemetry",
+      "diagnostics": "System & Cards"
+    },
+    "controls": {
+      "showOverlay": "Show Overlay",
+      "hideOverlay": "Hide Overlay",
+      "editMode": "Edit Mode",
+      "editModeOn": "Exit Edit",
+      "followFocus": "Follow Focus",
+      "backToLive": "Back to Live",
+      "enterMock": "Enter Mock",
+      "copyDiagnostics": "Copy Diagnostics",
+      "diagnosticsCopied": "Diagnostics Copied",
+      "exportDiagnostics": "Export JSON",
+      "diagnosticsHint": "Whitelisted & redacted (no local paths / Player.log / tokens)"
+    },
+    "limited": {
+      "title": "Limited Debug Console",
+      "desc": "Draft scene / layout / frame highlight debugger; match-only controls moved to the Match tab.",
+      "sceneDraft": "Mock Draft Scene",
+      "layoutBottom": "Bottom Deck",
+      "layoutRight": "Right Deck",
+      "frameTop3": "Frame Top3",
+      "frameTop1": "Frame Top1",
+      "frameOff": "Frame Off",
+      "reset": "Reset Draft Mock",
+      "placeholder1": "Current Pick & 17Lands Ratings",
+      "placeholder2": "Picked Pool Curve & Two-Color Advice",
+      "placeholder3": "Raw Draft State JSON",
+      "placeholderHint": "Wired up after Phase 4 limited features land (read-only observation slots)."
+    },
+    "telemetry": {
+      "title": "Interaction & Event Stream",
+      "hint": "Recorded in developer mode only: in-memory ring buffer (max 200 entries, never persisted). Explicitly instrumented at control bar actions and IPC/Match boundaries.",
+      "filters": {
+        "all": "All",
+        "overlay": "Overlay",
+        "ipc": "IPC",
+        "match": "Match",
+        "error": "Error"
+      },
+      "clear": "Clear",
+      "copy": "Copy",
+      "copied": "Copied",
+      "export": "Export JSON",
+      "empty": "No events yet; use the control bar or apply a scenario."
+    },
+    "status": {
+      "overlayShown": "Overlay: Shown",
+      "overlayHidden": "Overlay: Hidden",
+      "scene": "Scene",
+      "sceneMatch": "Match",
+      "sceneDraft": "Draft",
+      "mode": "Mode"
+    },
+    "scenarios": {
+      "standardStart": "Standard Match · Opening",
+      "standardDraw": "Standard Match · Draw",
+      "standardOpponentPlay": "Standard Match · Opponent Play",
+      "standardTurn": "Standard Match · Next Turn",
+      "sacredCatBounce": "Boundary · Sacred Cat Bounce (×1)",
+      "sacredCatAfterPlay": "Boundary · Sacred Cat In Play",
+      "twoCopies": "Boundary · Two Real Copies (×2)",
+      "emptyState": "Empty State · No Match"
+    },
+    "stepper": {
+      "label": "Scenario Preset",
+      "prev": "Prev",
+      "next": "Next",
+      "reset": "Restart"
+    },
+    "export": {
+      "savedTo": "Saved:",
+      "openFolder": "Open Folder",
+      "copyPath": "Copy Path",
+      "copied": "Copied",
+      "failed": "Export failed",
+      "dismiss": "Dismiss"
+    }
   }
 }

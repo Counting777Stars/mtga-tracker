@@ -1,25 +1,11 @@
 import { useTranslation } from "react-i18next";
-import { Settings, Wrench } from "lucide-react";
+import { Settings } from "lucide-react";
 import { AppearanceSettingsPanel } from "@/components/dashboard/AppearanceSettingsPanel";
-import { CardLookupPanel } from "@/pages/CardLookupPanel";
-import { HealthCheckPanel } from "@/pages/HealthCheckPanel";
-import { MockConsolePanel } from "@/pages/MockConsolePanel";
-import { SyncPanel } from "@/pages/SyncPanel";
+import { ExportSettingsSection } from "@/components/dashboard/ExportSettingsSection";
 import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useSettingsStore } from "@/stores/settingsStore";
-import type { AppError, DbStats, HealthCheckStatus, Locale } from "@/types/tracker";
-
-interface SettingsPageProps {
-  health: HealthCheckStatus | null;
-  dbStats: DbStats | null;
-  onRefresh: () => void;
-  onDbStatsChange: (stats: DbStats) => void;
-  onErrorStateChange: (error: AppError | null) => void;
-  overlayOpen: boolean;
-  onToggleOverlay: () => void | Promise<void>;
-  onEnsureOverlayOpen: () => void;
-}
+import type { Locale } from "@/types/tracker";
 
 function ToggleRow({
   label,
@@ -65,16 +51,7 @@ function ToggleRow({
   );
 }
 
-export function SettingsPage({
-  health,
-  dbStats,
-  onRefresh,
-  onDbStatsChange,
-  onErrorStateChange,
-  overlayOpen,
-  onToggleOverlay,
-  onEnsureOverlayOpen,
-}: SettingsPageProps) {
+export function SettingsPage() {
   const { t } = useTranslation();
   const appearance = useAppearanceStore((s) => s.appearance);
   const setAppearance = useAppearanceStore((s) => s.setAppearance);
@@ -179,9 +156,10 @@ export function SettingsPage({
         </div>
       </section>
 
+      <ExportSettingsSection />
+
       <section className="rounded-xl border border-hairline bg-surface/70 p-4">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-text-primary">
-          <Wrench className="h-4 w-4 text-accent-pro" />
+        <h3 className="mb-3 text-sm font-semibold text-text-primary">
           {t("settings.devMode")}
         </h3>
         <ToggleRow
@@ -191,31 +169,6 @@ export function SettingsPage({
           onChange={setDeveloperMode}
         />
       </section>
-
-      {developerMode && (
-        <section className="space-y-4 rounded-xl border border-accent-pro/30 bg-surface/70 p-4">
-          <h3 className="text-sm font-semibold text-accent-pro">
-            {t("settings.devTools")}
-          </h3>
-          <MockConsolePanel
-            overlayOpen={overlayOpen}
-            onToggleOverlay={onToggleOverlay}
-            onEnsureOverlayOpen={onEnsureOverlayOpen}
-          />
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <HealthCheckPanel health={health} onRefresh={onRefresh} />
-            <SyncPanel
-              dbStats={dbStats}
-              onDbStatsChange={onDbStatsChange}
-              onErrorStateChange={onErrorStateChange}
-            />
-          </div>
-          <CardLookupPanel
-            onDbStatsChange={onDbStatsChange}
-            onErrorStateChange={onErrorStateChange}
-          />
-        </section>
-      )}
     </div>
   );
 }

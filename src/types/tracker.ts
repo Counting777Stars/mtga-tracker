@@ -8,6 +8,19 @@ export interface AppPreferences {
   /** 开发者模式（默认关；仅收纳 Mock/诊断 UI，不是安全边界） */
   developerMode: boolean;
 }
+export interface ExportDirInfo {
+  path: string;
+  isCustom: boolean;
+  defaultPath: string;
+}
+
+export interface SavedExportFile {
+  path: string;
+  dir: string;
+  fileName: string;
+  bytes: number;
+}
+
 export type ManaColor = "W" | "U" | "B" | "R" | "G" | "C";
 export type ThreatTier = "S" | "A" | "B" | "C";
 export type UserTier = "guest" | "free" | "pro" | "beta";
@@ -374,11 +387,17 @@ export interface MockControlEvent {
     | "set_backdrop"
     | "trigger_bomb"
     | "simulate_draw"
-    | "reset_mock";
+    | "reset_mock"
+    | "apply_preset"
+    | "set_data_mode";
   scene?: "match" | "draft";
   layoutMode?: DraftLayoutMode;
   frameMode?: DraftFrameHighlightMode;
   backdrop?: boolean;
+  /** Phase A2：共享场景预设 ID（双端查表 `src/mock/matchScenarios.ts`）。 */
+  preset?: string;
+  /** Phase A2：跨窗口数据模式同步。 */
+  dataMode?: "live" | "mock";
 }
 
 export interface HoverTargetPayload {

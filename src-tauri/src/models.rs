@@ -409,6 +409,12 @@ impl Default for OverlayLayoutConfig {
 #[serde(rename_all = "camelCase")]
 pub struct MockControlEvent {
     pub action: String,
+    /// Phase A2：共享场景预设 ID（`src/mock/matchScenarios.ts` 双端查表）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub preset: Option<String>,
+    /// Phase A2：`live` / `mock` 跨窗口数据模式同步（「切回实时」）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data_mode: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scene: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -202,7 +202,8 @@
     "home": "概览",
     "matches": "对局与战绩",
     "limited": "限制赛与轮抓",
-    "settings": "外观与设置"
+    "settings": "外观与设置",
+    "devtools": "调试台"
   },
   "home": {
     "matchTitle": "当前对局",
@@ -267,6 +268,124 @@
     "devMode": "开发者模式",
     "devModeLabel": "启用开发者模式",
     "devModeHint": "默认关闭；开启后显示 Mock 控制台、诊断与查卡工具。",
-    "devTools": "开发者工具"
+    "devTools": "开发者工具",
+    "matchDebugger": {
+      "title": "对局记牌器调试台",
+      "desc": "开发者模式专用：Mock 驱动真实 Overlay，并对照后端原始数据与前端合并口径（只读，不落盘）。",
+      "modeLabel": "数据模式",
+      "turnLabel": "回合",
+      "mockScene": "切到对局 Mock",
+      "simulateDraw": "模拟抽牌",
+      "resetMock": "重置 Mock",
+      "showOverlay": "显示悬浮窗",
+      "playerDeck": "己方牌库（排序后）",
+      "opponentMerged": "对方牌库（前端合并 ×N）",
+      "opponentRaw": "对方原始（后端 opponentPlayed）",
+      "rawShort": "原始",
+      "empty": "暂无数据",
+      "stateTitle": "原始状态 JSON（可一键复制）",
+      "copy": "复制",
+      "copied": "已复制",
+      "backToLive": "切回实时",
+      "hideOverlay": "隐藏悬浮窗"
+    },
+    "export": {
+      "title": "导出与文件",
+      "desc": "诊断包、事件流以及后续牌表/战绩导出文件的保存位置。",
+      "custom": "自定义",
+      "default": "默认",
+      "loading": "读取中…",
+      "choose": "选择文件夹",
+      "chooseTitle": "选择导出文件夹",
+      "open": "打开文件夹",
+      "reset": "恢复默认",
+      "error": "导出目录设置失败"
+    }
+  },
+  "devtools": {
+    "title": "开发者调试台",
+    "subtitle": "仅开发者模式可见：驱动真实悬浮窗、对照数据口径、查看诊断信息。",
+    "tabs": {
+      "match": "对局调试",
+      "limited": "限制赛调试",
+      "telemetry": "事件流",
+      "diagnostics": "系统与卡库"
+    },
+    "controls": {
+      "showOverlay": "显示悬浮窗",
+      "hideOverlay": "隐藏悬浮窗",
+      "editMode": "编辑模式",
+      "editModeOn": "退出编辑",
+      "followFocus": "焦点跟随",
+      "backToLive": "切回实时",
+      "enterMock": "进入 Mock",
+      "copyDiagnostics": "复制诊断包",
+      "diagnosticsCopied": "已复制诊断包",
+      "exportDiagnostics": "导出 JSON",
+      "diagnosticsHint": "字段白名单脱敏（不含本机路径/Player.log/token）"
+    },
+    "limited": {
+      "title": "限制赛调试台",
+      "desc": "轮抓场景 / 布局 / 框选高亮调试；对局相关按钮已移至「对局调试」。",
+      "sceneDraft": "切到轮抓 Mock",
+      "layoutBottom": "底部牌库",
+      "layoutRight": "右侧牌库",
+      "frameTop3": "框选 Top3",
+      "frameTop1": "框选 Top1",
+      "frameOff": "框选关闭",
+      "reset": "重置轮抓 Mock",
+      "placeholder1": "当前包抓位 & 17Lands 评分",
+      "placeholder2": "已抓牌池曲线 & 双色建议",
+      "placeholder3": "轮抓原始状态 JSON",
+      "placeholderHint": "Phase 4 限制赛功能落地后接入（只读观察槽位）。"
+    },
+    "telemetry": {
+      "title": "交互与事件流",
+      "hint": "仅开发者模式记录：内存环形缓冲区（最多 200 条，不落盘）。显式插桩于公共条操作与 IPC/Match 边界。",
+      "filters": {
+        "all": "全部",
+        "overlay": "悬浮窗",
+        "ipc": "IPC",
+        "match": "对局",
+        "error": "错误"
+      },
+      "clear": "清空",
+      "copy": "复制",
+      "copied": "已复制",
+      "export": "导出 JSON",
+      "empty": "暂无事件；操作公共条或应用场景后会出现在这里。"
+    },
+    "status": {
+      "overlayShown": "悬浮窗：已显示",
+      "overlayHidden": "悬浮窗：已隐藏",
+      "scene": "场景",
+      "sceneMatch": "对局",
+      "sceneDraft": "轮抓",
+      "mode": "模式"
+    },
+    "scenarios": {
+      "standardStart": "标准对局 · 起手",
+      "standardDraw": "标准对局 · 抽牌",
+      "standardOpponentPlay": "标准对局 · 对手出牌",
+      "standardTurn": "标准对局 · 下一回合",
+      "sacredCatBounce": "边界 · 圣堂猫回手（应 ×1）",
+      "sacredCatAfterPlay": "边界 · 圣堂猫在场",
+      "twoCopies": "边界 · 真实两张同名牌（应 ×2）",
+      "emptyState": "空态 · 无对局"
+    },
+    "stepper": {
+      "label": "场景预设",
+      "prev": "上一步",
+      "next": "下一步",
+      "reset": "回到起点"
+    },
+    "export": {
+      "savedTo": "已保存：",
+      "openFolder": "打开文件夹",
+      "copyPath": "复制路径",
+      "copied": "已复制",
+      "failed": "导出失败",
+      "dismiss": "关闭提示"
+    }
   }
 }
