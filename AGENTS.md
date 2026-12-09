@@ -154,7 +154,8 @@ python tools\debug_phase3f_verify.py .
 
 与 `layout.json` 的 `debt` 保持同步。
 
-- **Phase 3 状态**：3b/3c 已完成；3d-1/3d-2 已完成；**3d-3（`OverlayAppearance` 外观自定义 + Dashboard 四导航 + 开发者模式收纳）已实施（PR #21/#22，待用户实机验收）**；3e/3f 已完成（脚本 6/6，待实机复测）；3g/3h 已回退（2026-12-08，tag `rollback-phase3g-3h`，回退到 `25e3439`）；Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行。
+- **Phase 3 状态**：3b/3c 已完成；3d-1/3d-2/3d-3 已完成（3d-3 外观自定义 + Dashboard 四导航 + 开发者模式收纳，Issue #20 已验收关闭，tag `v0.3.1-phase3d3`）；3e/3f 已完成（脚本 6/6，实机回归随 3d-3 验收一并覆盖）；3g/3h 已回退（2026-12-08，tag `rollback-phase3g-3h`，回退到 `25e3439`）；Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行。
+- **延期待办（2026-12-09 用户确认）**：Dashboard 四个子栏目的具体信息架构与视觉细节，待 Phase 4（17Lands/轮抓）与 Phase 5（战绩/组牌/账号）功能落地后集中敲定；「开发者模式补对局记牌器调试界面」由 **Issue #23** 跟踪（含 A/B/C/D 候选，待 Neon 选型裁决）。
 - **已验收关闭（2026-12-09，Neon PR-B 审查确认，旧 exchange 通道待关项一并收口）**：Batch 2C-2（`5d88150`）、UX-1（`6d50587`）、UX-2（`c4bbd37`）、IMG-1（`1baca89`）、IMG-2（`b880d67`）、FIX-OPP-COUNT（`696862a` + 前端 `e8c16f7` + 诊断降级 `5042264`）。
 - **非 seed 卡卡图**：IMG-1/IMG-2 已修复；后续若再出现缺图，先按 ADR-002 的取证口径排查，不并发加新源。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
