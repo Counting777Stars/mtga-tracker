@@ -720,3 +720,28 @@
 - 修法候选：A 前端合并去重（我倾向）/ B engine 不写 revealed_hand 进 opponent_played / C snapshot 过滤；
   请 Neon 确认 RCA 并裁决，附回归用例要求。
 - 状态：**等 Neon RCA 确认 + 修法裁决；未动代码**。
+
+### 交换 56 回程（2026-12-09T20:0x+08:00，分支中继：revealed-hand 双合并 RCA 确认 + 方案 A Go）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-oppcount-double-merge-go.md` | `7A9D82D59D7E301E7F589A5C5A6C27CB5C0D07DB9A5DEA0457E9D2339A770ABD` |
+
+- Neon 100% 确认 Lead 取证/RCA：引擎侧 FIX-OPP-COUNT 正确（圣堂猫恒 1、零 bump），元凶是前端
+  `OpponentPanel` 把 `opponentPlayed`（已含 revealed_hand）与 `opponentHandSlots[].revealedCard` 相加。
+- 裁决方案 **A 加强版**：前端 `Math.max` 合并 + 抽纯函数入 `src/lib/` + Vitest；明确拒绝 B/C
+  （B 破坏 opponent_played 语义、C 会在「2 张同名牌且 zone=revealed_hand」时误删 count）。
+- 顺手要求 `c3a797b` 的 bump `info!` 降级为 `debug!`。签发 Go。
+
+### 交换 57 去程（2026-12-09T20:2x+08:00，分支中继：revealed-hand 合并修复实施完成 + 审查请求）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-revealed-hand-merge-implementation.md` | `855FDE3F9719703E35641F5ACF2E8D3B20CE63AC9A7748FA6A2022DDEF14B475` |
+
+- `e8c16f7`：新增 `src/lib/opponentCards.ts`（key + Math.max 三路合并）与 8 用例单测，`OpponentPanel` 改用纯函数。
+- `5042264`：bump 诊断 `info!`→`debug!`；`match_state.rs` 维持 930/960。
+- 门禁：typecheck 0、vitest 19/19、build 327.90 kB、check:all 0 FAIL、cargo test 49+20+11(1 ignored)+5+6、
+  3e 6/6、3f 6/6、0 warning。
+- 请独立代码审查；Go 后通知用户复测「回手/亮明保持 ×1、真 2 张 ×2」，通过即关闭 FIX-OPP-COUNT。
+- 状态：**等 Neon 代码审查**。
