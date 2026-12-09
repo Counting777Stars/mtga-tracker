@@ -527,6 +527,9 @@ fn test_ipc_camel_case_serialization_and_on_disk_log_redaction() {
             r#"INFO auth: {"code":"ECL","accessToken":"tok_camel_999","access_token":"tok_snake_123","refresh_token":"ref_abc","password":123456,"otp":654321,"accountId":998877,"playerId":"PLAYER_XYZ","displayName":"Hero Json"} "#,
             r#"Bearer abc.def.ghi screenName=SecretUser#12345 displayName="John Doe" display_name='Jane Roe' password="correct horse" otp_code="112233" verification_code: '445566' otpCode=654321 password=battery staple set=ECL nickname=张三 丰 "#,
             r#"userId":"U-12345" playerName=Alice_Player sessionId="sess_abc" matchId=888777 transactionId: 777555 Cookie: sessionid=cookie_secret_1; Authorization: Basic dXNlcjpwYXNz "#,
+            "INFO http: Cookie: raw_tok=abc999; foo=bar\n",
+            "INFO http: X-API-Key: sk_live_999\n",
+            "INFO http: Authorization: CustomScheme tok_xyz\n",
             "-----BEGIN PRIVATE KEY-----MIIEvQIBADANBg-----END PRIVATE KEY-----\n"
         );
         handle.write_all(line.as_bytes()).expect("write log");
@@ -570,6 +573,9 @@ fn test_ipc_camel_case_serialization_and_on_disk_log_redaction() {
         "777555",
         "cookie_secret_1",
         "dXNlcjpwYXNz",
+        "raw_tok=abc999",
+        "sk_live_999",
+        "tok_xyz",
     ] {
         assert!(
             !rotated_content.contains(leaked),

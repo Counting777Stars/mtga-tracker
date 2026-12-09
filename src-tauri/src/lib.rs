@@ -76,13 +76,7 @@ fn resolve_seed_dir(app: &tauri::App) -> PathBuf {
             return direct;
         }
     }
-    match dev_seed_dir() {
-        Some(path) => path,
-        None => {
-            tracing::warn!("seed dir not found in release resources; skip bundled seed import");
-            PathBuf::new()
-        }
-    }
+    dev_seed_dir().unwrap_or_default()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -153,6 +147,9 @@ pub fn run() {
 
             init_logging(&paths.logs_dir);
             info!("MTGA Tracker booting");
+            if paths.seed_dir.as_os_str().is_empty() {
+                warn!("seed dir unavailable in release build; skipping bundled seed import");
+            }
 
             let db = Arc::new(Database::open(&paths.db_path).map_err(|e| e.message)?);
             match db.import_seed_dir(&paths.seed_dir) {
