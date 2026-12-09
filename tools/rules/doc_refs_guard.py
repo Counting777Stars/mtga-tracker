@@ -15,7 +15,10 @@ Rules:
   去尾部标点/右括号/引号；
 - 占位/通配（含 ``*``、``<``、``>``、``...``、``…``、空格）直接跳过；
   ``{a,b}`` 单层花括号展开后逐个校验（如 ``src/components/{A,B}.tsx``）；
-- 以 ``/`` 结尾的引用要求目录存在，否则文件或目录均可。
+- 以 ``/`` 结尾的引用要求目录存在，否则文件或目录均可；
+- **gitignore 构建产物/依赖目录直接跳过**（``node_modules/``、``src-tauri/target/``、
+  ``src-tauri/gen/``、``dist/``、``out/``）——干净 clone / CI 下这些目录不存在，
+  但文档（如 AGENTS「不入库」清单）会合法引用它们。
 """
 
 from __future__ import annotations
@@ -27,6 +30,15 @@ from pathlib import Path
 RULE_ID = "DOC-001-dead-repo-ref"
 DOC_FILES = ("AGENTS.md", "HANDOFF.md", "README.md")
 PREFIXES = ("src/", "src-tauri/", "docs/", "tools/", "config/", "reviews/")
+
+# 干净 clone / CI 中不存在的 gitignore 产物目录：文档（如「不入库」清单）可合法引用。
+IGNORED_PREFIXES = (
+    "node_modules/",
+    "src-tauri/target/",
+    "src-tauri/gen/",
+    "dist/",
+    "out/",
+)
 
 _INLINE_CODE = re.compile(r"`([^`\n]+)`")
 _MD_LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
@@ -100,6 +112,8 @@ def check(root: Path, phase: str) -> list[dict]:
                 if base is None:
                     continue
                 for candidate in _expand_braces(base):
+                    if candidate.startswith(IGNORED_PREFIXES):
+                        continue
                     target = root / candidate
                     exists = target.is_dir() if candidate.endswith("/") else target.exists()
                     if exists:
@@ -160,6 +174,14 @@ def _self_test() -> None:
         doc.write_text("目录：`config/` 与 `src/a.tsx/`（后者是文件却按目录写，应报错）\n", encoding="utf-8")
         findings = check(root, "all")
         assert len(findings) == 1 and "src/a.tsx/" in findings[0]["message"], findings
+
+        # 干净 clone：gitignore 构建产物路径即使不存在也不报（如 AGENTS「不入库」清单）
+        doc.write_text(
+            "不入库：`node_modules/`、`src-tauri/target/`、`src-tauri/gen/`、`dist/`、`out/`\n",
+            encoding="utf-8",
+        )
+        findings = check(root, "all")
+        assert findings == [], findings
 
     print("[doc_refs_guard] self-test passed")
 
