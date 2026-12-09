@@ -103,6 +103,7 @@ impl MatchState {
     pub fn effective_library_count(&self) -> i32 {
         self.my_library_count
             .unwrap_or_else(|| self.my_deck_total() - self.my_outside_library.values().copied().sum::<i32>())
+            .max(0)
     }
 
     /// Remaining copies per grpId (initial deck minus every card seen outside the library).

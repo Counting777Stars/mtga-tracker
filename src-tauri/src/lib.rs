@@ -50,6 +50,21 @@ use crate::state::AppState;
 use crate::sync::CardSyncService;
 use crate::traits::{InferenceProvider, LocalHeuristicInferenceProvider, OverlayPlatform};
 
+#[cfg(debug_assertions)]
+fn dev_seed_dir() -> Option<PathBuf> {
+    Some(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("resources")
+            .join("seed"),
+    )
+}
+
+/// 发行版不允许把构建机绝对路径编入二进制（Issue #14-B6）：release 下无源码树回退。
+#[cfg(not(debug_assertions))]
+fn dev_seed_dir() -> Option<PathBuf> {
+    None
+}
+
 fn resolve_seed_dir(app: &tauri::App) -> PathBuf {
     if let Ok(res_dir) = app.path().resource_dir() {
         let candidate = res_dir.join("resources").join("seed");
@@ -61,9 +76,7 @@ fn resolve_seed_dir(app: &tauri::App) -> PathBuf {
             return direct;
         }
     }
-    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("resources")
-        .join("seed")
+    dev_seed_dir().unwrap_or_default()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -134,6 +147,9 @@ pub fn run() {
 
             init_logging(&paths.logs_dir);
             info!("MTGA Tracker booting");
+            if paths.seed_dir.as_os_str().is_empty() {
+                warn!("seed dir unavailable in release build; skipping bundled seed import");
+            }
 
             let db = Arc::new(Database::open(&paths.db_path).map_err(|e| e.message)?);
             match db.import_seed_dir(&paths.seed_dir) {
