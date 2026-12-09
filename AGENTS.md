@@ -74,7 +74,7 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— Tauri v2
 
 1. 按「文档权威表（SSOT）」核对 `README.md`、`HANDOFF.md` 与本文件的**活跃欠账/阶段状态**；
 2. 活跃文档不得出现易腐数字（命令数/测试数/行数/构建体积）；出现即删除或改指向取数命令；
-3. 文档内仓库路径必须真实存在（`tools/rules/` 的文档死链插件落地后自动执行；未落地前人工核对）；
+3. 文档内仓库路径必须真实存在（由 `tools/rules/doc_refs_guard.py` 的 `DOC-001` 自动检查，P2 FAIL）；
 4. tag/版本号引用与实际 `git tag` 一致；
 5. 由 Neon 审查 Release PR 时一并把关。
 
@@ -173,6 +173,7 @@ python tools\debug_phase3f_verify.py .
 | Win32 穿透、DPI、热区 | `src-tauri/src/overlay/`（见 ADR-001） |
 | SQLite 表结构与迁移 | `src-tauri/src/db/` |
 | 架构红线 / 文件行数封顶 | `tools/arch_rules.json`（插件放 `tools/rules/`） |
+| 文档死链检查（活跃文档路径） | `tools/rules/doc_refs_guard.py`（DOC-001，P2 FAIL；自测 `python tools/rules/doc_refs_guard.py`） |
 | 协作流程 / 架构决策 | GitHub Issues + `docs/adr/` |
 | 历史审查记录 | `reviews/`（只读）、`docs/archive/phase3-exchange/`（只读） |
 
