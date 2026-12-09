@@ -14,13 +14,14 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
+use tracing::info;
 
 use crate::log_parser::events::{
-    GameObject, GameState, GreBatch, LogEvent, MatchResultEntry, RoomEvent, Zone,
+    GameObject, GameState, GreBatch, LogEvent, MatchResultEntry, ObjectIdChange, RoomEvent, Zone,
 };
 
 use super::format::{classify_event_format, extract_set_code};
-use super::opp_tracker::OpponentCardTracker;
+use super::opp_tracker::{OppLiveInstance, OpponentCardTracker};
 
 pub use super::completed::CompletedMatch;
 
@@ -136,6 +137,8 @@ pub struct MatchEngine {
     seat_to_team: BTreeMap<i32, i32>,
     seat_locked: bool,
     opp_tracker: OpponentCardTracker,
+    /// 临时取证（FIX-OPP-COUNT 诊断）：最近一条 GameStateMessage 的 ObjectIdChanged 列表。
+    last_object_id_changes: Vec<ObjectIdChange>,
     pending_connect_deck: bool,
     room_initialized: bool,
     current_match_id: Option<String>,
@@ -162,6 +165,7 @@ impl MatchEngine {
             seat_to_team: BTreeMap::new(),
             seat_locked: false,
             opp_tracker: OpponentCardTracker::new(),
+            last_object_id_changes: Vec::new(),
             pending_connect_deck: false,
             room_initialized: false,
             current_match_id: None,
@@ -507,6 +511,8 @@ impl MatchEngine {
     }
 
     fn absorb_game_state(&mut self, game_state: &GameState) {
+        // 临时取证：仅保留最近一条消息的 id 变更，用于计数 bump 归因（不做持久 lineage）。
+        self.last_object_id_changes = game_state.object_id_changes.clone();
         for zone in &game_state.zones {
             if zone.zone_id > 0 {
                 self.zones.insert(zone.zone_id, zone.clone());
@@ -622,7 +628,7 @@ impl MatchEngine {
         let mut graveyard_total = 0;
         let mut open_mana_total = 0;
         let mut open_mana_lands: Vec<i32> = Vec::new();
-        let mut physical_records: Vec<(i32, i32, String)> = Vec::new();
+        let mut physical_records: Vec<OppLiveInstance> = Vec::new();
 
         for zone in self.zones.values() {
             let ids = &zone.object_instance_ids;
@@ -653,7 +659,7 @@ impl MatchEngine {
                             continue;
                         }
                         if object.grp_id > 0 && seen_instance_ids.insert(iid) {
-                            physical_records.push((iid, object.grp_id, "revealed_hand".to_string()));
+                            physical_records.push(opp_live(iid, object, "revealed_hand", "revealed"));
                             opp_cards.push(opponent_card(object, "revealed_hand", None));
                         }
                     }
@@ -673,7 +679,7 @@ impl MatchEngine {
                                 object.object_type == "GameObjectType_Card"
                                     || object.object_type == "GameObjectType_RevealedCard";
                             if revealed_type && object.grp_id > 0 && seen_instance_ids.insert(iid) {
-                                physical_records.push((iid, object.grp_id, "revealed_hand".to_string()));
+                                physical_records.push(opp_live(iid, object, "revealed_hand", "hand"));
                                 opp_cards.push(opponent_card(object, "revealed_hand", Some(false)));
                             }
                         }
@@ -733,7 +739,7 @@ impl MatchEngine {
                             open_mana_lands.push(object.grp_id);
                         }
                         if is_card {
-                            physical_records.push((iid, object.grp_id, "battlefield".to_string()));
+                            physical_records.push(opp_live(iid, object, "battlefield", "battlefield"));
                         }
                         let pure_land = is_land && !is_creature;
                         if pure_land || !seen_instance_ids.insert(iid) {
@@ -764,7 +770,7 @@ impl MatchEngine {
                         if object.object_type != "GameObjectType_Card" || object.grp_id <= 0 {
                             continue;
                         }
-                        physical_records.push((iid, object.grp_id, "stack".to_string()));
+                        physical_records.push(opp_live(iid, object, "stack", "stack"));
                         if seen_instance_ids.insert(iid) {
                             opp_cards.push(opponent_card(object, "stack", Some(false)));
                         }
@@ -782,7 +788,7 @@ impl MatchEngine {
                                 continue;
                             }
                             if object.object_type != "GameObjectType_Token" {
-                                physical_records.push((iid, object.grp_id, "graveyard".to_string()));
+                                physical_records.push(opp_live(iid, object, "graveyard", "graveyard"));
                             }
                         }
                     } else if Some(my_seat) == zone.owner_seat_id {
@@ -819,7 +825,7 @@ impl MatchEngine {
                             || object.controller_seat_id == Some(opp_seat)
                         {
                             if object.grp_id > 0 && object.object_type != "GameObjectType_Token" {
-                                physical_records.push((iid, object.grp_id, "exile".to_string()));
+                                physical_records.push(opp_live(iid, object, "exile", "exile"));
                             }
                         }
                     }
@@ -843,7 +849,7 @@ impl MatchEngine {
                             || object.controller_seat_id == Some(opp_seat)
                         {
                             if object.grp_id > 0 && object.object_type != "GameObjectType_Token" {
-                                physical_records.push((iid, object.grp_id, "command".to_string()));
+                                physical_records.push(opp_live(iid, object, "command", "command"));
                             }
                         }
                     }
@@ -852,13 +858,14 @@ impl MatchEngine {
             }
         }
 
-        // FIX-OPP-COUNT：本帧每个存活实例的 (grp_id, zone) 交给 max-并存跟踪器；
+        // FIX-OPP-COUNT：本帧每个存活实例交给 max-并存跟踪器；
         // 同一 grp_id 的多个实例 = 同时可见张数，只有创新高才提升，避免区域往返重复累加。
-        self.opp_tracker.update_frame(
-            physical_records
-                .into_iter()
-                .map(|(_iid, grp_id, zone)| (grp_id, zone)),
-        );
+        let bumps = self.opp_tracker.update_frame(physical_records);
+        // 临时取证（诊断版）：仅在张数被抬升到 >=2 时打 1 行 info，便于回放/实机定位击穿帧。
+        for bump in &bumps {
+            info!(grp_id = bump.grp_id, prev_max = bump.prev_max, new_max = bump.new_max, instances = ?bump.instances, id_changes = ?self.last_object_id_changes, "opponent count bumped");
+        }
+        self.last_object_id_changes.clear();
 
         self.state.opponent_cards = opp_cards;
         self.state.opponent_hand_total = hand_total;
@@ -871,6 +878,10 @@ impl MatchEngine {
         self.state.my_outside_library = my_outside;
         self.state.my_zones = my_zones;
     }
+}
+
+fn opp_live(iid: i32, object: &GameObject, zone: &'static str, source: &'static str) -> OppLiveInstance {
+    OppLiveInstance { iid, grp_id: object.grp_id, zone: zone.to_string(), source_zone: source, object_type: object.object_type.clone() }
 }
 
 fn opponent_card(object: &GameObject, zone: &str, tapped_override: Option<bool>) -> OpponentCard {

@@ -22,6 +22,27 @@ struct TrackedRecord {
     zone: String,
 }
 
+/// 诊断用：一帧内某张牌的单个存活实例（FIX-OPP-COUNT 取证，临时）。
+#[derive(Debug, Clone)]
+pub struct OppLiveInstance {
+    pub iid: i32,
+    pub grp_id: i32,
+    /// 对外输出的区域语义（保持既有 `revealed_hand` / `battlefield` / ... 不变）。
+    pub zone: String,
+    /// 诊断用来源区：区分 `revealed` 与 `hand`，用于定位 H1（双对象并存）。
+    pub source_zone: &'static str,
+    pub object_type: String,
+}
+
+/// 计数被抬升到 >=2 时的取证快照（仅用于临时诊断日志）。
+#[derive(Debug, Clone)]
+pub struct CountBump {
+    pub grp_id: i32,
+    pub prev_max: i32,
+    pub new_max: i32,
+    pub instances: Vec<OppLiveInstance>,
+}
+
 /// 对手已揭示卡牌的持久累计器（跨帧保留，`begin_new_game` 清空）。
 #[derive(Debug, Default)]
 pub struct OpponentCardTracker {
@@ -33,33 +54,47 @@ impl OpponentCardTracker {
         Self::default()
     }
 
-    /// 用当前帧「每个存活实例」的 `(grp_id, zone)` 更新；同一 `grp_id` 出现多次即多张并存。
+    /// 用当前帧「每个存活实例」更新；同一 `grp_id` 出现多次即多张并存。
     /// 只在计数创新高时提升 `max_count`，`zone` 跟随最近一次出现。
-    pub fn update_frame(&mut self, live_instances: impl IntoIterator<Item = (i32, String)>) {
-        let mut per_card: BTreeMap<i32, (i32, String)> = BTreeMap::new();
-        for (grp_id, zone) in live_instances {
-            if grp_id <= 0 {
+    ///
+    /// 返回值仅用于临时诊断：本次把某张牌抬升到 >=2 张时的取证快照（正常无变化则空）。
+    pub fn update_frame(
+        &mut self,
+        live_instances: impl IntoIterator<Item = OppLiveInstance>,
+    ) -> Vec<CountBump> {
+        let mut per_card: BTreeMap<i32, Vec<OppLiveInstance>> = BTreeMap::new();
+        for instance in live_instances {
+            if instance.grp_id <= 0 {
                 continue;
             }
-            let entry = per_card
-                .entry(grp_id)
-                .or_insert_with(|| (0, zone.clone()));
-            entry.0 += 1;
-            entry.1 = zone;
+            per_card.entry(instance.grp_id).or_default().push(instance);
         }
-        for (grp_id, (count, zone)) in per_card {
-            let record = self
-                .records
-                .entry(grp_id)
-                .or_insert_with(|| TrackedRecord {
-                    max_count: 0,
-                    zone: zone.clone(),
-                });
+        let mut bumps = Vec::new();
+        for (grp_id, instances) in per_card {
+            let count = instances.len() as i32;
+            let zone = instances
+                .last()
+                .map(|instance| instance.zone.clone())
+                .unwrap_or_default();
+            let record = self.records.entry(grp_id).or_insert_with(|| TrackedRecord {
+                max_count: 0,
+                zone: zone.clone(),
+            });
+            let prev_max = record.max_count;
             if count > record.max_count {
                 record.max_count = count;
+                if count >= 2 {
+                    bumps.push(CountBump {
+                        grp_id,
+                        prev_max,
+                        new_max: count,
+                        instances: instances.clone(),
+                    });
+                }
             }
             record.zone = zone;
         }
+        bumps
     }
 
     pub fn clear(&mut self) {
@@ -81,10 +116,21 @@ impl OpponentCardTracker {
 
 #[cfg(test)]
 mod tests {
-    use super::OpponentCardTracker;
+    use super::{OppLiveInstance, OpponentCardTracker};
 
-    fn frame(tracker: &mut OpponentCardTracker, cards: &[(i32, &str)]) {
-        tracker.update_frame(cards.iter().map(|(grp, zone)| (*grp, zone.to_string())));
+    fn frame(tracker: &mut OpponentCardTracker, cards: &[(i32, &'static str)]) {
+        let instances = cards
+            .iter()
+            .enumerate()
+            .map(|(index, (grp, zone))| OppLiveInstance {
+                iid: index as i32 + 1,
+                grp_id: *grp,
+                zone: zone.to_string(),
+                source_zone: *zone,
+                object_type: "GameObjectType_Card".to_string(),
+            })
+            .collect::<Vec<_>>();
+        tracker.update_frame(instances);
     }
 
     fn counts(tracker: &OpponentCardTracker) -> Vec<(i32, i32, String)> {
@@ -145,5 +191,33 @@ mod tests {
         frame(&mut tracker, &[(98565, "battlefield")]);
         frame(&mut tracker, &[(98565, "battlefield")]);
         assert_eq!(counts(&tracker), vec![(98565, 1, "battlefield".to_string())]);
+    }
+
+    /// 诊断取证：同帧同一 grp 出现 2 个实例时必须返回 1 条 bump，且保留原始 iid/来源区。
+    #[test]
+    fn bump_carries_forensic_instances() {
+        let mut tracker = OpponentCardTracker::new();
+        let bumps = tracker.update_frame(vec![
+            OppLiveInstance {
+                iid: 502,
+                grp_id: 98565,
+                zone: "revealed_hand".to_string(),
+                source_zone: "revealed",
+                object_type: "GameObjectType_RevealedCard".to_string(),
+            },
+            OppLiveInstance {
+                iid: 599,
+                grp_id: 98565,
+                zone: "revealed_hand".to_string(),
+                source_zone: "hand",
+                object_type: "GameObjectType_Card".to_string(),
+            },
+        ]);
+        assert_eq!(bumps.len(), 1);
+        let bump = &bumps[0];
+        assert_eq!((bump.grp_id, bump.prev_max, bump.new_max), (98565, 0, 2));
+        assert_eq!(bump.instances.len(), 2);
+        assert_eq!(bump.instances[0].iid, 502);
+        assert_eq!(bump.instances[1].source_zone, "hand");
     }
 }
