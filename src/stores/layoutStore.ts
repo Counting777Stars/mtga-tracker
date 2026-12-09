@@ -10,7 +10,6 @@ import {
 } from "@/lib/tauri";
 
 let calibrationDebounceTimer: number | null = null;
-let cardScaleDebounceTimer: number | null = null;
 let localLayoutRev = 0;
 import type {
   CursorPosEvent,
@@ -76,7 +75,6 @@ export function createDefaultDraftCalibration(): DraftGridCalibration {
 
 export function createDefaultOverlayLayout(): OverlayLayoutConfig {
   return {
-    cardScale: 1.0,
     followFocus: false,
     playerDeck: { x: 990, y: 56 },
     opponent: { x: 16, y: 56 },
@@ -122,7 +120,6 @@ interface LayoutStoreState {
     value: number
   ) => void;
   resetDraftCalibration: () => void;
-  setCardScale: (scale: number) => void;
   setFollowFocus: (follow: boolean) => void;
   setPanelAnchor: (
     panel: "playerDeck" | "opponent" | "draftBrief" | "waitingStatus",
@@ -209,24 +206,6 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
     void saveDraftCalibration(next);
   },
 
-  setCardScale: (scale) => {
-    localLayoutRev += 1;
-    const clamped = Math.min(1.25, Math.max(0.85, Number(scale.toFixed(2))));
-    const next: OverlayLayoutConfig = {
-      ...get().overlayLayout,
-      cardScale: clamped,
-    };
-    set({ overlayLayout: next });
-    if (typeof window !== "undefined") {
-      if (cardScaleDebounceTimer !== null) {
-        window.clearTimeout(cardScaleDebounceTimer);
-      }
-      cardScaleDebounceTimer = window.setTimeout(() => {
-        void saveOverlayLayout(get().overlayLayout);
-      }, 200);
-    }
-  },
-
   setFollowFocus: (followFocus) => {
     localLayoutRev += 1;
     set((state) => ({
@@ -253,7 +232,6 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
     const cur = get().overlayLayout;
     const next: OverlayLayoutConfig = {
       ...defaults,
-      cardScale: cur.cardScale,
       followFocus: cur.followFocus,
     };
     set({ overlayLayout: next });

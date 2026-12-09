@@ -28,6 +28,10 @@
   --mana-C: #94a3b8;
   --mana-L: #a16207;
   --ease-hdt: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Phase 3d-3：overlay 外观（OverlayApp 根节点按 app_settings 覆盖） */
+  --overlay-font-scale: 1;
+  --overlay-card-scale: 1;
+  --overlay-panel-width: 270px;
 }
 
 html,
@@ -49,6 +53,30 @@ html.overlay-window {
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Phase 3d-3：overlay 字号缩放（仅 overlay 窗口；默认 1 与原样式等价） */
+.overlay-window .text-\[8px\] {
+  font-size: calc(8px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-\[9px\] {
+  font-size: calc(9px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-\[10px\] {
+  font-size: calc(10px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-\[11px\] {
+  font-size: calc(11px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-\[12px\] {
+  font-size: calc(12px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-\[13px\] {
+  font-size: calc(13px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-xs {
+  font-size: calc(0.75rem * var(--overlay-font-scale, 1));
+  line-height: calc(1rem * var(--overlay-font-scale, 1));
 }
 
 .frosted-panel {

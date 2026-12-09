@@ -9,17 +9,17 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        "overlay-panel": "rgba(20, 22, 27, 0.86)",
-        "card-bar": "#181A20",
+        "overlay-panel": "var(--bg-overlay-panel)",
+        "card-bar": "var(--bg-card-bar)",
         dashboard: "#0F1115",
         surface: "#171A21",
         hairline: "rgba(255, 255, 255, 0.08)",
         "edit-mode": "rgba(56, 189, 248, 0.75)",
-        "text-primary": "#F3F4F6",
-        "text-secondary": "#9CA3AF",
+        "text-primary": "var(--text-primary)",
+        "text-secondary": "var(--text-secondary)",
         "threat-S": "#EF4444",
         "threat-A": "#F59E0B",
-        "accent-trick": "#38BDF8",
+        "accent-trick": "var(--accent-trick)",
         "accent-picked": "#22C55E",
         "accent-pro": "#EAB308",
         "accent-pro-purple": "#A855F7",

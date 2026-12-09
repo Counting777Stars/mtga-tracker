@@ -17,6 +17,7 @@ import type {
   MatchDeckViewPrefs,
   MatchLiveSnapshot,
   MockControlEvent,
+  OverlayAppearance,
   OverlayLayoutConfig,
   SyncSummary,
 } from "@/types/tracker";
@@ -222,6 +223,22 @@ export async function saveDraftCalibration(
   return invoke<DraftGridCalibration>("save_draft_calibration", { calibration });
 }
 
+export async function getOverlayAppearance(): Promise<OverlayAppearance | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<OverlayAppearance>("get_overlay_appearance");
+}
+
+export async function saveOverlayAppearance(
+  appearance: OverlayAppearance
+): Promise<OverlayAppearance> {
+  if (!isTauriRuntime()) {
+    return appearance;
+  }
+  return invoke<OverlayAppearance>("save_overlay_appearance", { appearance });
+}
+
 export async function getOverlayLayout(): Promise<OverlayLayoutConfig | null> {
   if (!isTauriRuntime()) {
     return null;
@@ -293,6 +310,12 @@ export function onDraftCalibrationSaved(
   handler: (payload: DraftGridCalibration) => void
 ): Promise<UnlistenFn> {
   return safeListen<DraftGridCalibration>("overlay:draft_calibration_saved", handler);
+}
+
+export function onAppearanceChanged(
+  handler: (payload: OverlayAppearance) => void
+): Promise<UnlistenFn> {
+  return safeListen<OverlayAppearance>("app:appearance_changed", handler);
 }
 
 export function onLayoutSaved(

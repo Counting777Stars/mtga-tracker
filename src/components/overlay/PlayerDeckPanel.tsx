@@ -9,6 +9,7 @@ import {
 } from "@/lib/deckSort";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { useLayoutStore } from "@/stores/layoutStore";
+import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 import { Hotzone } from "./Hotzone";
@@ -17,6 +18,7 @@ export function PlayerDeckPanel() {
   const { t } = useTranslation();
   const match = useMatchStore((s) => s.matchState);
   const safeHeight = useLayoutStore((s) => s.gameRect.safeViewport.height);
+  const panelWidth = useAppearanceStore((s) => s.appearance.panelWidth);
 
   const [category, setCategory] = useState<DeckFilterCategory>("all");
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -78,7 +80,7 @@ export function PlayerDeckPanel() {
     <DraggableOverlayPanel
       panelKey="playerDeck"
       title={t("overlay.playerDeckTitle")}
-      widthPx={270}
+      widthPx={panelWidth}
       zIndexClass="z-10"
     >
       <div className="space-y-2">

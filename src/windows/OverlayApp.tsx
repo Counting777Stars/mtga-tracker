@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { CardHoverPreview } from "@/components/card/CardHoverPreview";
 import { BombAlertToast } from "@/components/overlay/BombAlertToast";
@@ -30,6 +30,7 @@ import {
   getLiveMatchSnapshot,
   isTauriRuntime,
   onAppPreferencesChanged,
+  onAppearanceChanged,
   onCalibrationState,
   onCardsImagesHydrated,
   onCursorPos,
@@ -41,6 +42,8 @@ import {
   onMockControl,
   onVisibilityChanged,
 } from "@/lib/tauri";
+import { overlayAppearanceCssVars } from "@/lib/overlayAppearance";
+import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useDraftStore } from "@/stores/draftStore";
 import { hitTestHoverAtPoint, useHoverStore } from "@/stores/hoverStore";
 import {
@@ -78,9 +81,29 @@ export function OverlayApp() {
   const applyPreferencesFromEvent = useSettingsStore(
     (s) => s.applyPreferencesFromEvent
   );
+  const appearance = useAppearanceStore((s) => s.appearance);
+  const hydrateAppearance = useAppearanceStore((s) => s.hydrateAppearance);
+  const applyAppearanceFromEvent = useAppearanceStore(
+    (s) => s.applyAppearanceFromEvent
+  );
+  const appearanceStyle = useMemo(
+    () => overlayAppearanceCssVars(appearance) as CSSProperties,
+    [appearance]
+  );
   const dataMode = useMatchStore((s) => s.dataMode);
   const liveSnapshot = useMatchStore((s) => s.liveSnapshot);
   const hydratedArtLangRef = useRef<"zh" | "en" | null>(null);
+
+  // Phase 3d-3：外观（app_settings.overlay_appearance）水合 + 跨窗口实时同步。
+  useEffect(() => {
+    void hydrateAppearance();
+    const listener = onAppearanceChanged((payload) =>
+      applyAppearanceFromEvent(payload)
+    );
+    return () => {
+      void listener.then((unlisten) => unlisten());
+    };
+  }, [hydrateAppearance, applyAppearanceFromEvent]);
 
   useEffect(() => {
     document.documentElement.classList.add("overlay-window");
@@ -272,6 +295,7 @@ export function OverlayApp() {
 
   return (
     <div
+      style={appearanceStyle}
       className={`relative h-screen w-screen overflow-hidden ${
         previewBackdrop
           ? "bg-[radial-gradient(circle_at_50%_40%,#1f2636_0%,#0b0e14_75%)]"
