@@ -11,7 +11,10 @@ import { DevToolsTelemetryTab } from "@/components/dashboard/DevToolsTelemetryTa
 import { CardLookupPanel } from "@/pages/CardLookupPanel";
 import { HealthCheckPanel } from "@/pages/HealthCheckPanel";
 import { SyncPanel } from "@/pages/SyncPanel";
-import { buildDiagnosticsBundle } from "@/lib/devtoolsDiagnostics";
+import {
+  buildDiagnosticsBundle,
+  sanitizeDiagnosticsText,
+} from "@/lib/devtoolsDiagnostics";
 import type { SavedExportFile } from "@/types/tracker";
 import {
   clearDevtoolsEvents,
@@ -263,7 +266,17 @@ export function DevToolsPage({
       const content =
         kind === "diagnostics"
           ? buildDiagnostics().json
-          : JSON.stringify(getDevtoolsEvents(), null, 2);
+          : JSON.stringify(
+              getDevtoolsEvents().map((event) => ({
+                ...event,
+                action: sanitizeDiagnosticsText(event.action),
+                detail: event.detail
+                  ? sanitizeDiagnosticsText(event.detail)
+                  : undefined,
+              })),
+              null,
+              2
+            );
       const saved = await saveExportFile(
         `mtga-devtools-${kind}-${exportTimestamp()}.json`,
         content
@@ -274,6 +287,7 @@ export function DevToolsPage({
       setSavedExport(saved);
       recordDevtoolsEvent("overlay", `export_${kind}`, saved.fileName);
     } catch (error) {
+      setSavedExport(null);
       setExportError(error instanceof Error ? error.message : String(error));
     }
   };

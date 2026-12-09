@@ -118,8 +118,15 @@ fn ensure_dir_writable(dir: &Path) -> Result<(), AppError> {
 fn save_to_dir(dir: &Path, file_name: &str, content: &str) -> Result<SavedExportFile, AppError> {
     ensure_dir_writable(dir)?;
     let target = dir.join(file_name);
-    std::fs::write(&target, content.as_bytes())
-        .map_err(|e| AppError::io(format!("导出文件写入失败 {}: {e}", target.display())))?;
+    std::fs::write(&target, content.as_bytes()).map_err(|e| {
+        tracing::warn!(
+            dir = %dir.display(),
+            file = %file_name,
+            error = %e,
+            "export file write failed"
+        );
+        AppError::io(format!("导出文件写入失败 {}: {e}", target.display()))
+    })?;
     Ok(SavedExportFile {
         path: target.to_string_lossy().to_string(),
         dir: dir.to_string_lossy().to_string(),
@@ -139,11 +146,15 @@ fn resolve_within_dir(dir: &Path, candidate: &Path) -> Option<PathBuf> {
 
 #[cfg(windows)]
 fn open_in_explorer(target: &Path, select: bool) -> Result<(), AppError> {
+    // canonicalize() 在 Windows 返回 `\\?\C:\...` 扩展前缀；explorer 不识别该前缀，
+    // 传下去会静默打开「文档」而不是目标位置（Neon PR #32 P1）。
+    let raw = target.to_string_lossy();
+    let clean: &str = raw.strip_prefix(r"\\?\").unwrap_or(&raw);
     let mut cmd = std::process::Command::new("explorer");
     if select {
-        cmd.arg(format!("/select,{}", target.display()));
+        cmd.arg(format!("/select,{clean}"));
     } else {
-        cmd.arg(target);
+        cmd.arg(clean);
     }
     cmd.spawn()
         .map(|_| ())
