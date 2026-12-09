@@ -169,7 +169,8 @@ impl PlayerLogWatcher {
         if size < self.offset || size < prev.len {
             return true;
         }
-        prev.head != head
+        // 文件从 <64B 正常追加到更长时，旧头仍是新头的前缀，不能误报为替换。
+        !head.starts_with(&prev.head)
     }
 }
 
@@ -252,6 +253,7 @@ mod tests {
         file.write_all(b"-done\n").expect("write");
         file.flush().expect("flush");
         let batch = watcher.poll().expect("poll");
+        assert!(!batch.restarted, "normal append must not be treated as restart");
         assert_eq!(batch.lines, vec!["partial-without-newline-done"]);
     }
 
@@ -280,6 +282,27 @@ mod tests {
         let batch = watcher.poll().expect("poll after rewrite");
         assert!(batch.restarted);
         assert_eq!(batch.lines, vec!["new-start", "new-body", "new-tail"]);
+    }
+
+    #[test]
+    fn growth_across_fingerprint_boundary_is_not_a_restart() {
+        let path = temp_log("grow-boundary");
+        let mut watcher = PlayerLogWatcher::new(&path);
+        write_lines(&path, b"short-head\n");
+        let batch = watcher.poll().expect("first poll");
+        assert!(!batch.restarted);
+        assert_eq!(batch.lines, vec!["short-head"]);
+
+        // 从 <64B 正常追加到 >64B：旧头是新头前缀，不得误报替换/重放。
+        let mut file = OpenOptions::new().append(true).open(&path).expect("append");
+        let mut appended = vec![b'x'; 100];
+        appended.push(b'\n');
+        file.write_all(&appended).expect("write");
+        file.flush().expect("flush");
+
+        let batch = watcher.poll().expect("second poll");
+        assert!(!batch.restarted, "growth past 64B must not be a restart");
+        assert_eq!(batch.lines, vec!["x".repeat(100)]);
     }
 
     #[test]
@@ -349,6 +372,7 @@ mod tests {
         file.write_all(&text[split..]).expect("write");
         file.flush().expect("flush");
         let batch = watcher.poll().expect("second poll");
+        assert!(!batch.restarted, "utf8 append must not be treated as restart");
         assert_eq!(batch.lines, vec!["中文行尾"]);
     }
 
