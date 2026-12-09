@@ -642,3 +642,18 @@
   （本轮 Layer2 严格无风险）；③ `update_frame` 丢弃 iid，异常残缺帧可加单帧去重。
 - 双方一致，合并一轮用户实机验收：伊莫库出图（EN 卡面）、伤寒鼠往返计数稳定 ×1、基础回归无异常。
 - 状态：**待用户实机验收**。
+
+### 交换 50 去程（2026-12-09T18:4x+08:00，分支中继：FIX-OPP-COUNT 残留「回手后 +1」）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-oppcount-residual.md` | `0D37382CC1855D12BE3442AE7DD879B141B29CA76D60E0DD96DCEB432A1DC4E6` |
+
+- 用户实机：回手后对手牌计数仍 +1（截图 `迷人野猫 ×2`、`奈椹守卫 ×2`、`活力天使 ×1`）。
+- 事实：每帧 `physical_records` 仅 revealed_hand/hand 按 iid 去重，battlefield/stack/graveyard/exile/command
+  直接 push；传给 tracker 时已丢弃 iid（上轮 P3#3），同帧新旧 iid 并存会把 max_count 抬到 2；
+  `lineage`/`ObjectIdChanged` 链路已删，无法把换实例判为同一实体。
+- 请求：综合 RCA + 修法（同帧跨区 iid 去重/实例替换归并/是否恢复注解旁路），并建议**先加一版诊断日志**
+  让用户复现拿真实帧证据；`match_state.rs` 919/960、新逻辑落 `engine/opp_tracker.rs`。
+- 另请裁决 IMG-2 是否可判通过（截图 `奈椹守卫` 卡图已正常，按名兜底生效）。
+- 状态：**等 Neon RCA；未动代码**。
