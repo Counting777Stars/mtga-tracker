@@ -1409,3 +1409,134 @@ fn completed_match_carries_room_match_id_and_drains_once() {
         "completion queue is consumed exactly once"
     );
 }
+
+#[test]
+fn draw_is_recorded_and_never_reuses_previous_result() {
+    let players = [(1, 1, "Me", "Ladder"), (2, 2, "Opp", "Ladder")];
+    let mut engine = MatchEngine::new();
+
+    // 第一场：正常胜利，制造 last_result="win"。
+    feed(
+        &mut engine,
+        &room_line_with_id(&players, "MatchGameRoomStateType_Playing", "m-win"),
+    );
+    feed(&mut engine, &connect_line(1, vec![98501; 40], vec![], vec![]));
+    let win = feed(
+        &mut engine,
+        &gre_line(GreArgs {
+            seat: 1,
+            turn: 3,
+            stage: "GameStage_GameOver",
+            match_state: "MatchState_MatchComplete",
+            results: Some(json!([{ "scope": "MatchScope_Match", "winningTeamId": 1 }])),
+            ..Default::default()
+        }),
+    )
+    .expect("win must emit summary");
+    assert_eq!(
+        win.completed_match.expect("win summary").result,
+        "win"
+    );
+
+    // 第二场：无胜者（和棋/断线异常）→ draw，且不得回退上一局 last_result。
+    feed(
+        &mut engine,
+        &room_line_with_id(&players, "MatchGameRoomStateType_Playing", "m-draw"),
+    );
+    feed(&mut engine, &connect_line(1, vec![98501; 40], vec![], vec![]));
+    let draw = feed(
+        &mut engine,
+        &gre_line(GreArgs {
+            seat: 1,
+            turn: 6,
+            stage: "GameStage_GameOver",
+            match_state: "MatchState_MatchComplete",
+            results: Some(json!([{ "scope": "MatchScope_Match" }])),
+            ..Default::default()
+        }),
+    )
+    .expect("draw must emit a summary instead of dropping the match");
+    let summary = draw.completed_match.expect("draw summary");
+    assert_eq!(summary.result, "draw");
+    assert_eq!(summary.match_id.as_deref(), Some("m-draw"));
+
+    // room 侧完成帧没有 final_results 时也不得把上一局 win 写回来。
+    feed(
+        &mut engine,
+        &room_line_with_id(&players, "MatchGameRoomStateType_Playing", "m-draw-room"),
+    );
+    feed(&mut engine, &connect_line(1, vec![98501; 40], vec![], vec![]));
+    let room_draw = feed(
+        &mut engine,
+        &room_line_with_id(
+            &players,
+            "MatchGameRoomStateType_MatchCompleted",
+            "m-draw-room",
+        ),
+    )
+    .expect("room draw must emit summary");
+    assert_eq!(
+        room_draw.completed_match.expect("room draw summary").result,
+        "draw"
+    );
+}
+
+#[test]
+fn active_match_id_change_resets_cross_match_state() {
+    let players = [(1, 1, "Me", "Ladder"), (2, 2, "Opp", "Ladder")];
+    let mut engine = MatchEngine::new();
+
+    feed(
+        &mut engine,
+        &room_line_with_id(&players, "MatchGameRoomStateType_Playing", "m-a"),
+    );
+    feed(&mut engine, &connect_line(1, vec![98501; 40], vec![], vec![]));
+    feed(
+        &mut engine,
+        &gre_line(GreArgs {
+            seat: 1,
+            turn: 2,
+            zones: json!([library_zone(11, 1, 500, 30)]),
+            ..Default::default()
+        }),
+    );
+    assert_eq!(engine.match_id(), Some("m-a"));
+    assert!(!engine.state().my_initial_deck.is_empty());
+    assert!(!engine.state().my_zones.is_empty());
+
+    // active 期间直接收到新 matchId 的 room Playing（边界帧缺失场景）：必须完整重置。
+    feed(
+        &mut engine,
+        &room_line_with_id(&players, "MatchGameRoomStateType_Playing", "m-b"),
+    );
+    assert_eq!(engine.match_id(), Some("m-b"));
+    assert!(
+        engine.state().my_initial_deck.is_empty(),
+        "cross-match deck must be cleared"
+    );
+    assert!(
+        engine.state().my_zones.is_empty(),
+        "cross-match zones must be cleared"
+    );
+
+    // 新局完成摘要必须归属 m-b。
+    feed(&mut engine, &connect_line(1, vec![98502; 30], vec![], vec![]));
+    let done = feed(
+        &mut engine,
+        &gre_line(GreArgs {
+            seat: 1,
+            turn: 2,
+            stage: "GameStage_GameOver",
+            match_state: "MatchState_MatchComplete",
+            results: Some(json!([{ "scope": "MatchScope_Match", "winningTeamId": 1 }])),
+            ..Default::default()
+        }),
+    )
+    .expect("new match completion must emit");
+    assert_eq!(
+        done.completed_match.expect("summary").match_id.as_deref(),
+        Some("m-b")
+    );
+    assert_eq!(engine.drain_completed_matches().len(), 1);
+}
+
