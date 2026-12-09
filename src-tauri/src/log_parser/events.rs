@@ -339,10 +339,24 @@ fn int_field(value: &Value, key: &str) -> Option<i32> {
 }
 
 fn numeric_slot(value: Option<&Value>) -> Option<i32> {
+    fn checked(value: i64, key_hint: &str) -> Option<i32> {
+        i32::try_from(value).ok().or_else(|| {
+            // Issue #14-B3：外部 JSON 数字可能超 i32；截断会与真实实例 id 撞车。
+            tracing::debug!(
+                value,
+                key_hint,
+                "log value out of i32 range; treating as missing"
+            );
+            None
+        })
+    }
     match value? {
-        Value::Number(number) => number.as_i64().map(|n| n as i32),
-        Value::String(text) => text.parse::<i32>().ok(),
-        Value::Object(map) => map.get("value").and_then(Value::as_i64).map(|n| n as i32),
+        Value::Number(number) => number.as_i64().and_then(|n| checked(n, "number")),
+        Value::String(text) => text.parse::<i64>().ok().and_then(|n| checked(n, "string")),
+        Value::Object(map) => map
+            .get("value")
+            .and_then(Value::as_i64)
+            .and_then(|n| checked(n, "object.value")),
         _ => None,
     }
 }
@@ -402,5 +416,19 @@ mod tests {
             }
             other => panic!("unexpected: {other:?}"),
         }
+    }
+
+    #[test]
+    fn numeric_slot_rejects_out_of_i32_range() {
+        // Issue #14-B3：i64 -> i32 截断（4294967297 -> 1）会撞真实实例 id，必须当作缺失。
+        let oversized = serde_json::json!({"instanceId": 4294967297_i64});
+        assert_eq!(int_field(&oversized, "instanceId"), None);
+        let string_oversized = serde_json::json!({"instanceId": "4294967297"});
+        assert_eq!(int_field(&string_oversized, "instanceId"), None);
+
+        let normal = serde_json::json!({"instanceId": 42});
+        assert_eq!(int_field(&normal, "instanceId"), Some(42));
+        let negative = serde_json::json!({"instanceId": -7});
+        assert_eq!(int_field(&negative, "instanceId"), Some(-7));
     }
 }

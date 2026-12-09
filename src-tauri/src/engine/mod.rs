@@ -1,6 +1,7 @@
 //! Game-rule engine: format classification, GRE match state and probability maths.
 //! No I/O and no Tauri types here, so everything is unit-testable without a running app.
 
+pub mod boundary;
 pub mod completed;
 pub mod format;
 pub mod match_state;
