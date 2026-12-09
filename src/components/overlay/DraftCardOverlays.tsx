@@ -131,12 +131,10 @@ export function DraftCardOverlays() {
   const previewBackdrop = useLayoutStore((s) => s.previewBackdrop);
   const gameRect = useLayoutStore((s) => s.gameRect);
   const calibration = useLayoutStore((s) => s.draftCalibration);
-  const cardScale = useLayoutStore((s) => s.overlayLayout.cardScale);
   const setDraftLayoutMode = useLayoutStore((s) => s.setDraftLayoutMode);
   const setFrameHighlightMode = useLayoutStore((s) => s.setFrameHighlightMode);
   const updateActiveDraftParam = useLayoutStore((s) => s.updateActiveDraftParam);
   const resetDraftCalibration = useLayoutStore((s) => s.resetDraftCalibration);
-  const setCardScale = useLayoutStore((s) => s.setCardScale);
   const setEditMode = useLayoutStore((s) => s.setEditMode);
   const persistAllLayout = useLayoutStore((s) => s.persistAllLayout);
 
@@ -301,21 +299,6 @@ export function DraftCardOverlays() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-            <label className="flex items-center gap-2 text-text-secondary tabular-nums">
-              <span>{t("overlay.cardScale")}</span>
-              <input
-                type="range"
-                min={0.85}
-                max={1.25}
-                step={0.05}
-                value={cardScale}
-                onChange={(e) => setCardScale(Number(e.target.value))}
-                className="w-24 accent-accent-pro"
-              />
-              <span className="font-semibold text-text-primary">
-                {cardScale.toFixed(2)}x
-              </span>
-            </label>
 
             <div className="flex items-center gap-2">
               <button

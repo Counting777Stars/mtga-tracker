@@ -342,6 +342,9 @@ pub struct PanelAnchor {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct OverlayLayoutConfig {
+    /// DEPRECATED（Phase 3d-3 起）：`OverlayAppearance.card_scale` 是唯一事实源。
+    /// 仅保留用于旧 JSON 反序列化兼容与一次性迁移读取，禁止新代码写入/消费。
+    #[serde(default = "default_card_scale")]
     pub card_scale: f64,
     pub follow_focus: bool,
     pub player_deck: PanelAnchor,
@@ -349,6 +352,40 @@ pub struct OverlayLayoutConfig {
     pub draft_brief: PanelAnchor,
     #[serde(default = "default_waiting_status_anchor")]
     pub waiting_status: PanelAnchor,
+}
+
+/// Phase 3d-3：overlay 外观自定义（`app_settings.overlay_appearance`）。
+/// `card_scale` 是唯一事实源（0.80~1.35）；旧 `OverlayLayoutConfig.card_scale` 仅作迁移初值。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct OverlayAppearance {
+    pub preset: String,
+    pub card_scale: f64,
+    pub font_scale: f64,
+    pub panel_width: f64,
+    pub panel_opacity: f64,
+    pub theme: String,
+    pub font_color: String,
+    pub accent_color: String,
+}
+
+fn default_card_scale() -> f64 {
+    1.0
+}
+
+impl Default for OverlayAppearance {
+    fn default() -> Self {
+        Self {
+            preset: "standard".to_string(),
+            card_scale: 1.0,
+            font_scale: 1.0,
+            panel_width: 270.0,
+            panel_opacity: 0.82,
+            theme: "dark-glass".to_string(),
+            font_color: "#F8FAFC".to_string(),
+            accent_color: "#38BDF8".to_string(),
+        }
+    }
 }
 
 fn default_waiting_status_anchor() -> PanelAnchor {
@@ -390,6 +427,9 @@ pub struct AppPreferences {
     /// 启动即显示悬浮窗（默认 false：无 MTGA 时不打扰）。
     #[serde(default)]
     pub show_overlay_on_start: bool,
+    /// 开发者模式（默认 false；仅用于收纳 Mock/诊断 UI，不是安全边界）。
+    #[serde(default)]
+    pub developer_mode: bool,
 }
 
 impl Default for AppPreferences {
@@ -398,6 +438,7 @@ impl Default for AppPreferences {
             locale: "zh-CN".to_string(),
             preferred_art_lang: "zh".to_string(),
             show_overlay_on_start: false,
+            developer_mode: false,
         }
     }
 }

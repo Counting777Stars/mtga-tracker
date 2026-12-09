@@ -11,12 +11,14 @@ interface SettingsState {
   locale: Locale;
   preferredArtLang: "zh" | "en";
   showOverlayOnStart: boolean;
+  developerMode: boolean;
   hydrated: boolean;
   hydratePreferences: () => Promise<AppPreferences>;
   applyPreferencesFromEvent: (prefs: AppPreferences) => void;
   setLocale: (locale: Locale) => void;
   setPreferredArtLang: (lang: "zh" | "en") => void;
   setShowOverlayOnStart: (enabled: boolean) => void;
+  setDeveloperMode: (enabled: boolean) => void;
 }
 
 function enqueuePreferencePersist(
@@ -44,6 +46,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     locale: get().locale,
     preferredArtLang: get().preferredArtLang,
     showOverlayOnStart: get().showOverlayOnStart,
+    developerMode: get().developerMode,
   });
 
   const applyPrefs = (prefs: AppPreferences) => {
@@ -54,6 +57,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       locale: prefs.locale,
       preferredArtLang: prefs.preferredArtLang,
       showOverlayOnStart: prefs.showOverlayOnStart ?? false,
+      developerMode: prefs.developerMode ?? false,
       hydrated: true,
     });
   };
@@ -68,6 +72,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
           locale: saved.locale,
           preferredArtLang: saved.preferredArtLang,
           showOverlayOnStart: saved.showOverlayOnStart ?? false,
+          developerMode: saved.developerMode ?? false,
         });
       }
     });
@@ -77,6 +82,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     locale: "zh-CN",
     preferredArtLang: "zh",
     showOverlayOnStart: false,
+    developerMode: false,
     hydrated: false,
 
     hydratePreferences: async () => {
@@ -117,6 +123,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     setShowOverlayOnStart: (enabled) => {
       localPrefsRev += 1;
       set({ showOverlayOnStart: enabled });
+      persistCurrent();
+    },
+
+    setDeveloperMode: (enabled) => {
+      localPrefsRev += 1;
+      set({ developerMode: enabled });
       persistCurrent();
     },
   };

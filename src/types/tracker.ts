@@ -5,6 +5,8 @@ export interface AppPreferences {
   preferredArtLang: "zh" | "en";
   /** 启动即显示悬浮窗（默认关；编辑态/MTGA 聚焦会自动显示） */
   showOverlayOnStart: boolean;
+  /** 开发者模式（默认关；仅收纳 Mock/诊断 UI，不是安全边界） */
+  developerMode: boolean;
 }
 export type ManaColor = "W" | "U" | "B" | "R" | "G" | "C";
 export type ThreatTier = "S" | "A" | "B" | "C";
@@ -327,12 +329,31 @@ export interface PanelAnchor {
 }
 
 export interface OverlayLayoutConfig {
-  cardScale: number;
   followFocus: boolean;
   playerDeck: PanelAnchor;
   opponent: PanelAnchor;
   draftBrief: PanelAnchor;
   waitingStatus: PanelAnchor;
+}
+
+/** Phase 3d-3：overlay 外观预设（custom = 用户自定义参数）。 */
+export type AppearancePreset = "compact" | "standard" | "large" | "custom";
+export type OverlayTheme = "dark-glass" | "pure-dark" | "high-contrast";
+
+/** Phase 3d-3：overlay 外观（`app_settings.overlay_appearance`，唯一事实源）。 */
+export interface OverlayAppearance {
+  preset: AppearancePreset;
+  /** 牌条缩放 0.80 ~ 1.35（旧 OverlayLayoutConfig.cardScale 已迁移到此） */
+  cardScale: number;
+  /** 字号缩放 0.85 ~ 1.30 */
+  fontScale: number;
+  /** 主面板宽度 230 ~ 340 px */
+  panelWidth: number;
+  /** 面板背景不透明度 0.45 ~ 0.96 */
+  panelOpacity: number;
+  theme: OverlayTheme;
+  fontColor: string;
+  accentColor: string;
 }
 
 /** 编辑态 `overlay:calibration_state` 载荷（3c-3 / D7） */

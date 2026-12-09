@@ -12,6 +12,8 @@ pub use self::overlay::{
     save_draft_calibration, save_overlay_layout, set_interactive_hotzones, set_manual_open_mana,
     set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window, toggle_overlay_window,
 };
-pub use self::settings::{get_app_preferences, set_app_preferences};
+pub use self::settings::{
+    get_app_preferences, get_overlay_appearance, save_overlay_appearance, set_app_preferences,
+};
 pub use self::sync::{get_db_stats, lookup_card, sync_local_and_mtgch};
 pub use self::system::{exit_app, run_health_check};

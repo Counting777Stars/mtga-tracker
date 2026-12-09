@@ -7,6 +7,7 @@ import {
   sortDeckEntries,
   type DeckFilterCategory,
 } from "@/lib/deckSort";
+import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { mergeOpponentCards } from "@/lib/opponentCards";
@@ -29,6 +30,7 @@ export function OpponentPanel() {
   const isLimited = match.formatCategory === "limited";
   const openMana = match.opponentOpenMana;
   const [category, setCategory] = useState<DeckFilterCategory>("all");
+  const panelWidth = useAppearanceStore((s) => s.appearance.panelWidth);
 
   // F4：对方不再按坟场/放逐/手牌/战场拆区；FIX-OPP-COUNT：合并口径收敛到
   // `mergeOpponentCards`（revealed hand 与 opponentPlayed 同键取 Math.max，不再相加）。
@@ -74,7 +76,7 @@ export function OpponentPanel() {
     <DraggableOverlayPanel
       panelKey="opponent"
       title={t("overlay.opponentDeckTitle")}
-      widthPx={270}
+      widthPx={panelWidth}
       zIndexClass="z-10"
     >
       <div className="space-y-2">
