@@ -657,3 +657,15 @@
   让用户复现拿真实帧证据；`match_state.rs` 919/960、新逻辑落 `engine/opp_tracker.rs`。
 - 另请裁决 IMG-2 是否可判通过（截图 `奈椹守卫` 卡图已正常，按名兜底生效）。
 - 状态：**等 Neon RCA；未动代码**。
+
+### 交换 51 去程（2026-12-09T19:0x+08:00，分支中继：IMG-2 实机验收通过 + 关闭请求）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-img2-accept.md` | `6CC0C02CA11DB5CD20C90990FB27FC2284EC7AFAF0723ACB8E27ECEBDBB6D836` |
+
+- 用户实机确认「之前不能显示的卡图都能显示了」→ IMG-2 通过（`万世创伤伊莫库` 等无 Arena 映射印制恢复英文卡面；
+  Layer 2 中文图兜底仍按 P2-1/P2-2 保持关闭）。
+- 代码 `b880d67`，Neon 独立代码审查 Go（`F8F22943…729D`），门禁全绿；请求 Neon 签发 IMG-2 **关闭**。
+- FIX-OPP-COUNT 残留「回手后 +1」仍待 Neon 综合 RCA（交换 50）。
+- 状态：等 Neon IMG-2 关闭确认 + FIX-OPP-COUNT RCA。
