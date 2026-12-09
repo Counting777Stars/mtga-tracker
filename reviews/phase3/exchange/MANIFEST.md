@@ -745,3 +745,19 @@
   3e 6/6、3f 6/6、0 warning。
 - 请独立代码审查；Go 后通知用户复测「回手/亮明保持 ×1、真 2 张 ×2」，通过即关闭 FIX-OPP-COUNT。
 - 状态：**等 Neon 代码审查**。
+
+### 交换 58 回程（2026-12-09T20:3x+08:00，分支中继：FIX-OPP-COUNT 前端合并修复独立审查双 Go）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-oppcount-double-merge-review.md` | `12B6E49CB82FD900DF50411D3D812A9733AC5AB5B3CDBF062428C664884862C5` |
+
+- 结论：Neon 对 `e8c16f7`（Math.max 三路合并 + 8 单测）与 `5042264`（bump 诊断 info→debug）**双 Go
+  （0 P1 / 0 P2 / 1 条非阻塞 P3）**；4 项复核问题均确认（max 边界、threat 去重、key 口径、
+  CountBump 永久保留为 debug）。
+- P3-1（BOM）：3 个源文件首字节带 UTF-8 BOM（PowerShell 写盘引入）。Lead 已顺手清理 **4 个源码文件**
+  （Neon 指出的 3 个 + `overlay/mod.rs`）→ `0100c1e`；**未改历史 exchange 文档**（避免 MANIFEST 哈希失效）。
+- 门禁复核一致：arch_guard 13 规则 / 0 违规 / 1 既有 WARN / 3 封顶内 DEBT（match_state 930）、3e/3f 6/6；
+  清理后 typecheck 0、cargo check 0 warning。
+- 下一步：通知用户彻底重启，复测「回手 / 亮明手牌（圣堂猫）稳定 ×1、真 2 张仍 ×2」，通过即关闭 FIX-OPP-COUNT。
+- 状态：**待用户实机复测**。
