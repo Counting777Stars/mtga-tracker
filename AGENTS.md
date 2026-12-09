@@ -158,7 +158,9 @@ python tools\debug_phase3f_verify.py .
 与 `layout.json` 的 `debt` 保持同步。
 
 - **Phase 3 状态**：3b/3c 已完成；3d-1/3d-2/3d-3 已完成（3d-3 外观自定义 + Dashboard 四导航 + 开发者模式收纳，Issue #20 已验收关闭，tag `v0.3.1-phase3d3`）；3e/3f 已完成（脚本 6/6，实机回归随 3d-3 验收一并覆盖）；3g/3h 已回退（2026-12-08，tag `rollback-phase3g-3h`，回退到 `25e3439`）；Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行。
-- **延期待办（2026-12-09 用户确认）**：Dashboard 四个子栏目的具体信息架构与视觉细节，待 Phase 4（17Lands/轮抓）与 Phase 5（战绩/组牌/账号）功能落地后集中敲定；「开发者模式补对局记牌器调试界面」由 **Issue #23** 跟踪（PR #26/#27 已交付，待用户复测关闭）；调试台体系重构由 **Issue #28** 跟踪（Mutual Go）：A1（`d849706`）、A2（`dcb0b8d`）已合入 develop，待用户实机复验收口；导出文件目录（默认/自定义/打开文件夹）由 **Issue #31** 跟踪（Mutual Go：`export_dir` 设置 + Rust 导出命令 + 设置页「导出与文件」分区），实施中。
+- **调试台体系发布（2026-12-10 用户验收通过）**：Issue #28 A1/A2（第 5 导航调试台 + 共享场景/步进器 + 内存事件流 + 脱敏诊断包）与 Issue #31（导出目录默认/自定义 + Rust 落盘 + 打开文件夹 + 设置页「导出与文件」分区）已合入 `develop`，并随 `main` tag **`v0.3.2-devtools`** 发布；Issue #23/#28/#31 均已验收关闭。
+- **延期待办（2026-12-09 用户确认）**：Dashboard 四个子栏目的具体信息架构与视觉细节，待 Phase 4（17Lands/轮抓）与 Phase 5（战绩/组牌/账号）功能落地后集中敲定。`v0.3.2-devtools` 已交付：调试台（Issue #28，A1 `d849706` / A2 `dcb0b8d`）与导出目录（Issue #31，`fc6be6b` + 修正 `42294e8`）均验收关闭；`Issue #23` 对局调试面板已随 #28 收口关闭。
+- **已验收关闭（2026-12-10，用户实机验收「未发现明显问题」）**：Issue #28（调试台 A1/A2：`d849706`、`dcb0b8d`）、Issue #31（导出目录：`fc6be6b`、`42294e8`，Rust `export.rs` + 设置页分区）；随 `main` tag `v0.3.2-devtools` 发布。
 - **已验收关闭（2026-12-09，Neon PR-B 审查确认，旧 exchange 通道待关项一并收口）**：Batch 2C-2（`5d88150`）、UX-1（`6d50587`）、UX-2（`c4bbd37`）、IMG-1（`1baca89`）、IMG-2（`b880d67`）、FIX-OPP-COUNT（`696862a` + 前端 `e8c16f7` + 诊断降级 `5042264`）。
 - **非 seed 卡卡图**：IMG-1/IMG-2 已修复；后续若再出现缺图，先按 ADR-002 的取证口径排查，不并发加新源。
 - Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
