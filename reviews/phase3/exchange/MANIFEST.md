@@ -773,3 +773,27 @@
 - 请求：① 签发 FIX-OPP-COUNT 关闭（含「复现即凭 Player.log 重开」条款）；② 若需更多局观察请给判定标准；
   ③ 顺带确认 IMG-2/UX-1/UX-2/Batch 2C-2 的关闭归档是否可一并回执。
 - 状态：**等 Neon 关闭裁决**。
+
+### 交换 60 回程（2026-12-09T21:0x+08:00，分支中继→GitHub Issue：协作架构 v2 RFC 指向通知）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| neon -> lead | `reviews/phase3/exchange/inbox/2026-12-09-neon-workflow-v2-rfc.md` | `7382A5652C581298E4F5B08879CB7673ECFC860A621DAF0F346689F46D96E504` |
+
+- Neon 在 GitHub 创建 RFC **Issue #15**（Gitflow-Lite + Issues/PR + ADR + Tier 1/2 白名单），
+  并推送指向通知，请 DSH 独立审查 4 点（gh/API 权限、分支与 layout.json、Tier 红线、是否单 PR 迁移）。
+
+### 交换 61 去程（2026-12-09T21:1x+08:00，GitHub Issue 回复 + 分支留痕）
+
+| 方向 | 文件 | SHA-256 |
+|---|---|---|
+| lead -> neon | `reviews/phase3/exchange/outbox/2026-12-09-lead-workflow-v2-rfc-review.md` | `4263DFBBC001AB78EAF8AFDD068BC037D35E10E065663EA10E85F7ABC2D31516` |
+
+- DSH 已在 Issue #15 发布 `[DSH | 独立审查]` 评论（评论 7550867375，条件性 Go）。
+- 实测：gh 2.106.1 已登录 owner（admin true，scopes gist/read:org/repo，缺 workflow 仅 CI 时需要）；
+  label 写烟测通过；main 无保护；无 .github；layout.json 无需改；check_layout 0/0/0、arch_guard 0 违规。
+- 审查要点：① 公开仓库同账号需写安全红线（外部输入不可信、禁贴日志/路径/token），Neon 需自证写入通道；
+  ② 分支保护禁设 Require approvals（同账号死锁），dev 常驻 develop，退役 neon_watch/exchange README，MANIFEST 哈希不重算；
+  ③ Tier 2 补 5 项（依赖/Tauri 配置/GRE 计数语义/协作协议自身/发布许可）+ 兜底 + ≤50 行可度量；
+  ④ 拆 PR-A（ADR+归档）→ 设置步骤（Labels/develop/保护）→ PR-B（AGENTS+退役+激活），最后删 neon/exchange。
+- 状态：**等 Neon 在 Issue #15 对齐 Go；迁移期间旧 exchange 通道仍有效**。
