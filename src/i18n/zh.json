@@ -267,6 +267,24 @@
     "devMode": "开发者模式",
     "devModeLabel": "启用开发者模式",
     "devModeHint": "默认关闭；开启后显示 Mock 控制台、诊断与查卡工具。",
-    "devTools": "开发者工具"
+    "devTools": "开发者工具",
+    "matchDebugger": {
+      "title": "对局记牌器调试台",
+      "desc": "开发者模式专用：Mock 驱动真实 Overlay，并对照后端原始数据与前端合并口径（只读，不落盘）。",
+      "modeLabel": "数据模式",
+      "turnLabel": "回合",
+      "mockScene": "切到对局 Mock",
+      "simulateDraw": "模拟抽牌",
+      "resetMock": "重置 Mock",
+      "showOverlay": "显示悬浮窗",
+      "playerDeck": "己方牌库（排序后）",
+      "opponentMerged": "对方牌库（前端合并 ×N）",
+      "opponentRaw": "对方原始（后端 opponentPlayed）",
+      "rawShort": "原始",
+      "empty": "暂无数据",
+      "stateTitle": "原始状态 JSON（可一键复制）",
+      "copy": "复制",
+      "copied": "已复制"
+    }
   }
 }

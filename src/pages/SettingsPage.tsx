@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Settings, Wrench } from "lucide-react";
 import { AppearanceSettingsPanel } from "@/components/dashboard/AppearanceSettingsPanel";
+import { MatchDebuggerPanel } from "@/components/dashboard/MatchDebuggerPanel";
 import { CardLookupPanel } from "@/pages/CardLookupPanel";
 import { HealthCheckPanel } from "@/pages/HealthCheckPanel";
 import { MockConsolePanel } from "@/pages/MockConsolePanel";
@@ -197,6 +198,7 @@ export function SettingsPage({
           <h3 className="text-sm font-semibold text-accent-pro">
             {t("settings.devTools")}
           </h3>
+          <MatchDebuggerPanel onEnsureOverlayOpen={onEnsureOverlayOpen} />
           <MockConsolePanel
             overlayOpen={overlayOpen}
             onToggleOverlay={onToggleOverlay}
