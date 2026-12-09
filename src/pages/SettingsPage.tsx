@@ -198,7 +198,11 @@ export function SettingsPage({
           <h3 className="text-sm font-semibold text-accent-pro">
             {t("settings.devTools")}
           </h3>
-          <MatchDebuggerPanel onEnsureOverlayOpen={onEnsureOverlayOpen} />
+          <MatchDebuggerPanel
+            overlayOpen={overlayOpen}
+            onToggleOverlay={onToggleOverlay}
+            onEnsureOverlayOpen={onEnsureOverlayOpen}
+          />
           <MockConsolePanel
             overlayOpen={overlayOpen}
             onToggleOverlay={onToggleOverlay}

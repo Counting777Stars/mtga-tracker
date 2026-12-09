@@ -10,6 +10,8 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import type { DeckCardEntry } from "@/types/tracker";
 
 interface MatchDebuggerPanelProps {
+  overlayOpen: boolean;
+  onToggleOverlay: () => void | Promise<void>;
   onEnsureOverlayOpen: () => void;
 }
 
@@ -30,7 +32,11 @@ function cardName(
  * - Mock 操作仍复用 `dispatchOverlayMockControl` 驱动真实 Overlay 预览；
  * - 零 Rust / 零新依赖 / 不落盘。
  */
-export function MatchDebuggerPanel({ onEnsureOverlayOpen }: MatchDebuggerPanelProps) {
+export function MatchDebuggerPanel({
+  overlayOpen,
+  onToggleOverlay,
+  onEnsureOverlayOpen,
+}: MatchDebuggerPanelProps) {
   const { t } = useTranslation();
   const match = useMatchStore((s) => s.matchState);
   const dataMode = useMatchStore((s) => s.dataMode);
@@ -109,16 +115,23 @@ export function MatchDebuggerPanel({ onEnsureOverlayOpen }: MatchDebuggerPanelPr
       .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
   };
 
-  const handleMockScene = () => {
-    setActiveScene("match");
+  const ensureOverlayVisible = async () => {
     onEnsureOverlayOpen();
+    if (!overlayOpen) {
+      await onToggleOverlay();
+    }
+  };
+
+  const handleMockScene = async () => {
+    setActiveScene("match");
+    await ensureOverlayVisible();
     void dispatchOverlayMockControl({ action: "set_scene", scene: "match" });
     syncLocalMockMode();
   };
 
-  const handleSimulateDraw = () => {
+  const handleSimulateDraw = async () => {
     setActiveScene("match");
-    onEnsureOverlayOpen();
+    await ensureOverlayVisible();
     void dispatchOverlayMockControl({ action: "simulate_draw" });
     useMatchStore.getState().simulateDraw();
   };
@@ -134,10 +147,6 @@ export function MatchDebuggerPanel({ onEnsureOverlayOpen }: MatchDebuggerPanelPr
 
   const handleBackToLive = () => {
     useMatchStore.getState().setDataMode("live");
-  };
-
-  const handleEnsureOverlay = () => {
-    onEnsureOverlayOpen();
   };
 
   const handleCopy = () => {
@@ -206,11 +215,17 @@ export function MatchDebuggerPanel({ onEnsureOverlayOpen }: MatchDebuggerPanelPr
         </button>
         <button
           type="button"
-          onClick={handleEnsureOverlay}
-          className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-card-bar px-2.5 py-1 text-[11px] text-text-secondary hover:text-text-primary"
+          onClick={() => void onToggleOverlay()}
+          className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] ${
+            overlayOpen
+              ? "border-accent-trick/40 bg-accent-trick/10 text-accent-trick"
+              : "border-hairline bg-card-bar text-text-secondary hover:text-text-primary"
+          }`}
         >
           <Eye className="h-3 w-3 text-accent-trick" />
-          {t("settings.matchDebugger.showOverlay")}
+          {overlayOpen
+            ? t("settings.matchDebugger.hideOverlay")
+            : t("settings.matchDebugger.showOverlay")}
         </button>
         {dataMode === "mock" && (
           <button

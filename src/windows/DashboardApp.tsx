@@ -171,7 +171,9 @@ export function DashboardApp() {
   };
 
   const handleEnsureOverlayOpen = () => {
-    setOverlayOpen(true);
+    void toggleOverlayWindow(true)
+      .then((next) => setOverlayOpen(next))
+      .catch((err) => setErrorState(normalizeAppError(err)));
   };
 
   return (
