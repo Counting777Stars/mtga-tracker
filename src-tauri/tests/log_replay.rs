@@ -1544,3 +1544,77 @@ fn active_match_id_change_resets_cross_match_state() {
     assert_eq!(engine.drain_completed_matches().len(), 1);
 }
 
+/// #8：真实 `Player.log` 完赛窗口回放——验证完赛帧形状与归档口径不再只依赖手写 JSON。
+///
+/// fixture 由用户 2026-12-10 实机对局提取并脱敏（玩家名 → Test*、UUID → 全零、
+/// session/user/match id → REDACTED_ID/全零），原始日志不入库。
+#[test]
+fn real_match_end_fixture_replays_completion() {
+    let raw = include_str!("fixtures/player_log_match_end.log");
+
+    // fixture 脱敏自检：UUID 全零、玩家名统一 Test*。
+    for slice in raw.as_bytes().windows(36) {
+        if slice[8] == b'-'
+            && slice[13] == b'-'
+            && slice[18] == b'-'
+            && slice[23] == b'-'
+            && slice
+                .iter()
+                .enumerate()
+                .all(|(idx, &b)| matches!(idx, 8 | 13 | 18 | 23) || b.is_ascii_hexdigit())
+        {
+            assert_eq!(
+                slice, b"00000000-0000-0000-0000-000000000000",
+                "non-zero UUID leaked into match-end fixture"
+            );
+        }
+    }
+    for line in raw.lines() {
+        if let Some(event) = parse_line(line) {
+            if let LogEvent::Room(room) = &event {
+                for player in &room.players {
+                    assert!(
+                        player.player_name == "TestPlayer"
+                            || player.player_name == "TestOpponent",
+                        "unredacted player name in fixture"
+                    );
+                }
+            }
+        }
+    }
+
+    let mut engine = MatchEngine::new();
+    let mut completions = Vec::new();
+    for line in raw.lines() {
+        if let Some(event) = parse_line(line) {
+            engine.feed(&event);
+        }
+        completions.extend(engine.drain_completed_matches());
+    }
+
+    assert_eq!(
+        completions.len(),
+        1,
+        "real match-end fixture must produce exactly one completion, got {completions:?}"
+    );
+    let completed = &completions[0];
+    assert!(completed.match_id.is_some(), "match_id must be captured");
+    assert!(
+        matches!(completed.result.as_str(), "win" | "loss"),
+        "unexpected result: {}",
+        completed.result
+    );
+    assert_eq!(completed.turns, 8, "real fixture turn count");
+    assert_eq!(completed.opponent_name, "TestOpponent");
+    assert_eq!(completed.format_key, "constructed.ai_bot");
+    assert!(
+        !completed.initial_deck.is_empty(),
+        "ConnectResp deck must be captured"
+    );
+    assert!(!engine.state().active, "engine must leave active state");
+    assert!(
+        engine.match_id().is_none(),
+        "match id must be cleared after completion"
+    );
+}
+
