@@ -56,21 +56,30 @@ pub(crate) fn compute_loop_click_through(
     true
 }
 
-/// Batch 2A：MTGA 前台状态分类（纯函数，便于单测）。
+/// Batch 2A / Issue #58：前台状态分类（纯函数，便于单测）。
 ///
-/// `overlay` 自身持有前台焦点时只允许把「未最小化的 MTGA」视为 focused；
-/// `Minimized` / `NotFound` 绝对优先，不能被 `overlay_is_foreground` 覆盖，
-/// 否则离开/最小化 MTGA 后自动隐藏会永久失效。
+/// `app_is_foreground` = 前台窗口属于本应用（overlay 或 Dashboard）。MTGA 未最小化时视为
+/// focused；**MTGA 最小化时也允许本应用前台保持显示**（用户在 Dashboard 调试/设置时不隐藏）。
+/// `NotFound` 仍绝对优先（不自动现身），由调用方决定是否跳过自动隐藏。
 pub(crate) fn classify_mtga_focus(
     mtga: Option<&GameWindowMetrics>,
-    overlay_is_foreground: bool,
+    app_is_foreground: bool,
 ) -> MtgaFocusState {
     match mtga {
         None => MtgaFocusState::NotFound,
-        Some(m) if m.minimized => MtgaFocusState::Minimized,
-        Some(m) if m.focused || overlay_is_foreground => MtgaFocusState::VisibleFocused,
+        Some(m) if m.minimized && !app_is_foreground => MtgaFocusState::Minimized,
+        Some(m) if m.focused || app_is_foreground => MtgaFocusState::VisibleFocused,
         Some(_) => MtgaFocusState::VisibleUnfocused,
     }
+}
+
+/// 前台窗口是否属于本应用（overlay 自身或 Dashboard）。
+pub(crate) fn is_app_window_foreground(
+    foreground_hwnd: isize,
+    overlay_hwnd: isize,
+    dashboard_hwnd: isize,
+) -> bool {
+    foreground_hwnd != 0 && (foreground_hwnd == overlay_hwnd || foreground_hwnd == dashboard_hwnd)
 }
 
 fn in_hotzone_with_margin(
@@ -107,10 +116,17 @@ pub fn spawn_overlay_polling_loop(
 
             let mtga_opt = platform.find_mtga_window_metrics();
             let overlay_hwnd = overlay_hwnd_as_isize(&overlay);
-            // Phase 3d H0：overlay / 热区自己持有前台焦点时，不能当成"MTGA 失焦"。
-            let overlay_is_foreground =
-                overlay_hwnd != 0 && platform.foreground_window() == overlay_hwnd;
-            let mtga_state = classify_mtga_focus(mtga_opt.as_ref(), overlay_is_foreground);
+            let dashboard_hwnd = app
+                .get_webview_window("dashboard")
+                .map(|window| overlay_hwnd_as_isize(&window))
+                .unwrap_or(0);
+            // Phase 3d H0 / Issue #58：overlay 自身或 Dashboard 持有前台焦点时，都不算"MTGA 失焦"。
+            let app_is_foreground = is_app_window_foreground(
+                platform.foreground_window(),
+                overlay_hwnd,
+                dashboard_hwnd,
+            );
+            let mtga_state = classify_mtga_focus(mtga_opt.as_ref(), app_is_foreground);
 
             let is_vis = overlay.is_visible().unwrap_or(false);
             let (follow_focus, is_edit_mode, was_auto_hidden, saw_mtga) = {
@@ -144,14 +160,20 @@ pub fn spawn_overlay_polling_loop(
                 continue;
             }
 
-            let mut action = decide_focus_visibility(
-                follow_focus,
-                is_edit_mode,
-                mtga_state,
-                saw_mtga,
-                is_vis,
-                was_auto_hidden,
-            );
+            // Issue #58：本应用前台时保持显示；MTGA 窗口已不存在（NotFound）也不因
+            // “曾见过 MTGA”而自动隐藏。
+            let mut action = if app_is_foreground && matches!(mtga_state, MtgaFocusState::NotFound) {
+                FocusVisibilityAction::NoChange
+            } else {
+                decide_focus_visibility(
+                    follow_focus,
+                    is_edit_mode,
+                    mtga_state,
+                    saw_mtga,
+                    is_vis,
+                    was_auto_hidden,
+                )
+            };
             if matches!(action, FocusVisibilityAction::HideAndMarkAutoHidden) {
                 unfocused_ticks = unfocused_ticks.saturating_add(1);
                 if unfocused_ticks < UNFOCUS_HIDE_TICKS {
@@ -446,7 +468,7 @@ mod click_through_tests {
 
 #[cfg(test)]
 mod focus_classify_tests {
-    use super::{classify_mtga_focus, MtgaFocusState};
+    use super::{classify_mtga_focus, is_app_window_foreground, MtgaFocusState};
     use crate::models::{GameWindowMetrics, LogicalRect, PhysicalRect};
 
     fn metrics(focused: bool, minimized: bool) -> GameWindowMetrics {
@@ -461,22 +483,36 @@ mod focus_classify_tests {
     }
 
     #[test]
-    fn missing_mtga_is_not_found_even_when_overlay_is_foreground() {
+    fn missing_mtga_is_not_found_even_when_app_is_foreground() {
         assert_eq!(classify_mtga_focus(None, true), MtgaFocusState::NotFound);
         assert_eq!(classify_mtga_focus(None, false), MtgaFocusState::NotFound);
     }
 
     #[test]
-    fn minimized_mtga_beats_overlay_foreground() {
+    fn minimized_mtga_with_app_foreground_keeps_focused() {
         let minimized = metrics(false, true);
         assert_eq!(
             classify_mtga_focus(Some(&minimized), true),
+            MtgaFocusState::VisibleFocused,
+            "Dashboard/overlay focused must keep the overlay visible even if MTGA is minimized"
+        );
+        assert_eq!(
+            classify_mtga_focus(Some(&minimized), false),
             MtgaFocusState::Minimized
         );
     }
 
     #[test]
-    fn overlay_foreground_keeps_unminimized_mtga_focused() {
+    fn app_window_foreground_matches_overlay_or_dashboard_only() {
+        assert!(is_app_window_foreground(100, 100, 200));
+        assert!(is_app_window_foreground(200, 100, 200));
+        assert!(!is_app_window_foreground(300, 100, 200));
+        assert!(!is_app_window_foreground(0, 100, 200));
+        assert!(!is_app_window_foreground(100, 0, 0));
+    }
+
+    #[test]
+    fn app_foreground_keeps_unminimized_mtga_focused() {
         let unfocused = metrics(false, false);
         assert_eq!(
             classify_mtga_focus(Some(&unfocused), true),

@@ -60,7 +60,7 @@
     "simulateDraw": "Simulate Draw Sweep",
     "triggerBomb": "Trigger Bomb Alert",
     "resetMock": "Reset Mock Data",
-    "followFocus": "Auto-hide when MTGA loses focus",
+    "followFocus": "Auto-hide when leaving MTGA or this app",
     "browserPreview": "Standalone Browser Preview:",
     "playerDeckTitle": "Your Library",
     "libraryCount": "{{count}} left",
@@ -287,7 +287,7 @@
     "behavior": {
       "title": "Behavior",
       "followFocus": "Follow Focus",
-      "followFocusHint": "Show automatically while MTGA is focused, hide when it loses focus.",
+      "followFocusHint": "Show automatically while MTGA or this app is focused; hide after leaving.",
       "showOverlayOnStart": "Show Overlay on Start",
       "showOverlayOnStartHint": "Show the overlay right after launch (off by default).",
       "locale": "UI Language",
