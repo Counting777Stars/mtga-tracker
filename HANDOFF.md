@@ -18,7 +18,7 @@
 | Phase 1 工程脚手架、Seed、三层混合建库 | ✅ 已验收 |
 | Phase 2 悬浮窗 UI、Win32 高 DPI 穿透 | ✅ 已验收 |
 | Phase 3 `Player.log` 尾追、GRE 状态机、实时悬浮窗、Dashboard/调试台、导出文件 | ✅ 已验收（发布标签见 git tags） |
-| Phase 4A 限制赛战术引擎（17Lands 评分 / 威胁与开放费用互动 / 轮抓落库） | 🚧 施工中（4A-1 已合入；4A-2 实施中，待独立审查） |
+| Phase 4A 限制赛战术引擎（17Lands 评分 / 威胁与开放费用互动 / 轮抓落库） | 🚧 施工中（4A-1/4A-2 已合入；4A-3 实施中） |
 | Phase 4B 全赛制 Meta 原型识别与构筑/争锋威胁预测 | ⏳ 待施工（4A 验收后单开子 RFC） |
 | Phase 5 [Pro] 账号中心、轮抓选牌、三栏组牌 | ⏳ 待施工 |
 | Phase 6 轮抓复盘、战绩、双语打包 | ⏳ 待施工 |
@@ -61,7 +61,7 @@
 
 - **窗口与导航**：`windows/{DashboardApp,OverlayApp}.tsx`、`pages/{HomePage,LimitedPage,MatchesPage,SettingsPage,DevToolsPage}.tsx`、`lib/dashboardNav.ts`（基础四导航 + 开发者模式下的「调试台」）。
 - **Dashboard 组件**：`components/dashboard/{DashboardHeader,DashboardSidebar,DashboardFooter,ErrorBanner,StatusRow,StatTile,CardImageSlot,AppearanceSettingsPanel,ExportSettingsSection,DevToolsControlBar,DevToolsTelemetryTab,MatchDebuggerPanel,LimitedDebuggerPanel}.tsx`；系统面板 `pages/{HealthCheckPanel,SyncPanel,CardLookupPanel}.tsx`。
-- **悬浮窗组件**：`components/overlay/{DraggableOverlayPanel,PlayerDeckPanel,OpponentPanel,BombAlertToast,DraftCardOverlays,DraftBriefPanel,HotzoneDebugLayer}.tsx`（`ThreatTricksSection` 于 4A-3 起内嵌 `OpponentPanel`，不新增独立挂件/锚点）、`components/card/{CardBar,CardHoverPreview,ManaCost}.tsx`。
+- **悬浮窗组件**：`components/overlay/{DraggableOverlayPanel,PlayerDeckPanel,OpponentPanel,ThreatTricksSection,BombAlertToast,DraftCardOverlays,DraftBriefPanel,HotzoneDebugLayer}.tsx`（`ThreatTricksSection` 内嵌 `OpponentPanel`，无独立挂件/锚点）、`components/card/{CardBar,CardHoverPreview,ManaCost}.tsx`。
 - **共享层**：`lib/{tauri,matchAdapter,deckSort,opponentCards,overlayAppearance,dashboardNav,devtoolsTelemetry,devtoolsDiagnostics}.ts`；`stores/{settings,match,draft,layout,hover,hotzone,appearance}Store.ts`；`i18n/{index.ts,zh.json,en.json}`；`mock/{mockData,matchScenarios}.ts`；`types/tracker.ts`。
 - **调试台链路**：`src/mock/matchScenarios.ts` 产出标准 `MatchLiveSnapshot` → `matchStore.applyMockSnapshot` → 真实适配链；`devtoolsTelemetry.ts` 内存事件流；`devtoolsDiagnostics.ts` 白名单脱敏诊断包；`LimitedDebuggerPanel` 自 4A-1 起提供 17Lands 评分缓存状态/手动同步（只读观察）；导出走 `commands/export.rs`。
 - **测试**：`src/lib/*.test.ts`（Vitest；跑 `pnpm run test:unit`）。
@@ -126,7 +126,7 @@ python tools\arch_guard.py .
 
 - **Phase 4A/4B 边界**：4A 只做限制赛（17Lands 评分、威胁/开放费用互动、轮抓落库）；4B 才做全赛制 Meta 与构筑/争锋预测。`engine/match_state.rs` 行数只降不增（上限见 `tools/arch_rules.json` 的 `baseline_caps`），新逻辑必须落在独立模块（见 ADR-004）。
 - **17Lands 合规/可达性（4A-1 实测）**：17Lands 官方 Usage Guidelines 不鼓励自动抓取 API、要求新系列 12 天 embargo 与可见署名；本机网络实测无法直连 17Lands（TLS 失败），且接口可能返回 HTTP 200 但指标全 `null`。因此 4A 评分同步是**显式触发 + 7 天 TTL + 单飞 + 失败不覆盖缓存 + 全 null 拒绝落库 + embargo 硬约束（`force` 不绕过）**；是否改为离线评分快照/取得授权由 Neon + 用户后续裁定（ADR-004）。自动后台拉取不在 4A 范围。
-- **4A 实施进度**：4A-1 已通过独立代码审查并合入 `develop`（PR #54）；4A-2 实施中（威胁评分、费用串解析、预测 IPC 信封、`BombAlertToast` live 窗口去重，零自动拉取）；4A-3 待 4A-2 审查 Go；4A-4 sample-gated（见下条）。
+- **4A 实施进度**：4A-1、4A-2 已通过独立代码审查并合入 `develop`（PR #54 / #55：17Lands 显式同步、威胁/开放费用互动引擎、预测 IPC、BombAlert live 窗口去重）；4A-3 实施中（`ThreatTricksSection` 内嵌 `OpponentPanel`、live 手动留费覆盖、i18n/a11y/17Lands 署名）；4A-4 sample-gated（见下条）。
 - **轮抓/现开落库（4A-4）为 sample-gated**：当前仓库、`refs/` 与本机 `Player.log`/`Player-prev.log` 均无真实 `Draft.Notify`/`EventPlayerDraftMakePick` 样本，4A-4 需用户实机抓取一次轮抓/现开日志（本地脱敏为 fixture）后才可完成验收。
 - **Dashboard 子栏目信息架构**：四个子栏目的具体视觉与信息架构待 Phase 4B（Meta）与 Phase 5（战绩/组牌/账号）落地后集中敲定；4A 期间只在调试台提供只读观察槽。
 - **历史 P3 观察项**：Phase 2 审校遗留的悬停预览高度/DPI、启动并发水合边界、`follow_focus` 默认值等低优先项记录在 `reviews/`（只读历史）；后续改动触及时再逐项复核，不在此重复维护。

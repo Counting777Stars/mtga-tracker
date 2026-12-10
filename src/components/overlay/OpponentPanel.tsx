@@ -11,24 +11,14 @@ import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { mergeOpponentCards } from "@/lib/opponentCards";
-import type { ManaColor } from "@/types/tracker";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 import { Hotzone } from "./Hotzone";
-
-const MANA_COLORS: { color: ManaColor; bg: string }[] = [
-  { color: "W", bg: "bg-mana-W text-black" },
-  { color: "U", bg: "bg-mana-U text-white" },
-  { color: "B", bg: "bg-mana-B text-white" },
-  { color: "R", bg: "bg-mana-R text-white" },
-  { color: "G", bg: "bg-mana-G text-white" },
-];
-
+import { ThreatTricksSection } from "./ThreatTricksSection";
 
 export function OpponentPanel() {
   const { t } = useTranslation();
   const match = useMatchStore((s) => s.matchState);
   const isLimited = match.formatCategory === "limited";
-  const openMana = match.opponentOpenMana;
   const [category, setCategory] = useState<DeckFilterCategory>("all");
   const panelWidth = useAppearanceStore((s) => s.appearance.panelWidth);
 
@@ -90,29 +80,8 @@ export function OpponentPanel() {
           </span>
         </div>
 
-        {/* 限制赛开放费用行；非限制赛完全不渲染 */}
-        {isLimited && (
-          <div className="flex items-center justify-between rounded-lg bg-black/35 px-2 py-1 text-[10px] text-text-secondary tabular-nums">
-            <span className="truncate">
-              {t("overlay.openManaLabel", { total: openMana.totalOpenMana })}
-            </span>
-            <span className="flex shrink-0 items-center gap-0.5">
-              {MANA_COLORS.map(({ color, bg }) => {
-                const count = openMana.availableColors[color] ?? 0;
-                return (
-                  <span
-                    key={color}
-                    className={`flex h-3.5 w-3.5 items-center justify-center rounded-full text-[8px] font-semibold tabular-nums ${bg} ${
-                      count > 0 ? "" : "opacity-25"
-                    }`}
-                  >
-                    {count}
-                  </span>
-                );
-              })}
-            </span>
-          </div>
-        )}
+        {/* Phase 4A-3：限制赛开放费用 + 威胁互动区（内嵌，无独立挂件/锚点） */}
+        {isLimited && <ThreatTricksSection />}
 
         {/* UX-2：3×2 等宽网格分类栏（与己方一致，无横向滚动条、锁定态可直接点） */}
         <Hotzone

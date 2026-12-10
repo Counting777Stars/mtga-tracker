@@ -141,6 +141,22 @@
       "removal": "潜在去除",
       "counter": "反击",
       "flash": "闪现"
+    },
+    "threatSection": {
+      "title": "威胁与开放费用互动",
+      "manual": "手动",
+      "auto": "自动",
+      "collapsedTricks": "留费互动 {{count}}",
+      "manaToggle": "{{color}} 法力 {{count}}",
+      "decrease": "减少开放费用",
+      "increase": "增加开放费用",
+      "threatsHeading": "高威胁监控",
+      "tricksHeading": "开放费用互动",
+      "noThreats": "暂无高威胁",
+      "noTricks": "暂无可支付的互动",
+      "trick": "互动",
+      "attribution": "数据来自 17Lands（评分缓存）",
+      "attributionLocal": "本地启发式（17Lands 评分未同步）"
     }
   },
   "health": {
