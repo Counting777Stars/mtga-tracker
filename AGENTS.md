@@ -174,6 +174,8 @@ python tools\debug_phase3f_verify.py .
 | SQLite 表结构与迁移 | `src-tauri/src/db/` |
 | 架构红线 / 文件行数封顶 | `tools/arch_rules.json`（插件放 `tools/rules/`） |
 | 文档死链检查（活跃文档路径） | `tools/rules/doc_refs_guard.py`（DOC-001，P2 FAIL；自测 `python tools/rules/doc_refs_guard.py`） |
+| 应用标识 / `%APPDATA%` 迁移 | `src-tauri/src/migration.rs`、`src-tauri/tauri.conf.json`、`src-tauri/app.manifest` |
+| 字体合规 / 构建产物断言 | `config/vite.config.ts`（PostCSS 剔除 MPlantin/裁剪 Mana）、`tools/check_dist_assets.py`、`docs/THIRD-PARTY-NOTICES.md` |
 | 协作流程 / 架构决策 | GitHub Issues + `docs/adr/` |
 | 历史审查记录 | `reviews/`（只读）、`docs/archive/phase3-exchange/`（只读） |
 
@@ -181,11 +183,11 @@ python tools\debug_phase3f_verify.py .
 
 与 `layout.json` 的 `debt` 保持同步。
 
-- **当前阶段**：Phase 1/2/3 已验收，发布标签见 `git tag`（`v0.3.0-workflow-v2`、`v0.3.1-phase3d3`、`v0.3.2-devtools`）；Phase 3a 历史审查 Round 1 为 Hold，后续子阶段随整体验收收口，记录冻结于 `reviews/`（只读）；3g/3h 已回退（tag `rollback-phase3g-3h`）。
+- **当前阶段**：Phase 1/2/3 已验收，发布标签见 `git tag`（`v0.3.0-workflow-v2`、`v0.3.1-phase3d3`、`v0.3.2-devtools`、**`v0.3.3-hardening`**）；`v0.3.3-hardening`（2026-12-10）为历史 Issue 清理与稳定性/合规加固：修复 #1–#14 中全部真实缺陷（含真实完赛 fixture #8）、#39 P0 合规（字体/能力/seed 路线 B/NOTICE）、#40 标识迁移、#41 比赛边界与日志连续性、#49 Tier 1 收尾；Phase 3a 历史审查记录冻结于 `reviews/`（只读）；3g/3h 已回退（tag `rollback-phase3g-3h`）。
 - **延期待办**：Dashboard 四个子栏目的信息架构与视觉细节待 Phase 4（17Lands/轮抓）与 Phase 5（战绩/组牌/账号）落地后集中敲定。
 - **Phase 4 前置约束**：`engine/match_state.rs` 已接近行数封顶（上限见 `tools/arch_rules.json` 的 `baseline_caps`，只降不增）；17Lands 评分、`threat_eval`、诡计评估等新逻辑必须落在独立模块，禁止向该文件追加行数。
 - **架构欠账**：`arch_guard` 现存 0 FAIL、1 条既有 WARN（`PORT-001`）与 `baseline_caps` 内的 SIZE-002 DEBT（见 `tools/arch_rules.json`，只降不增；具体数字以 `python tools\arch_guard.py .` 输出为准）。
 - **非 seed 卡卡图**：IMG-1/IMG-2 已修复；后续若再出现缺图，先按 ADR-002 的取证口径排查，不并发加新源。
 - **Python 参考实现与 FastAPI 后端**：未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - **协作架构 v2**：PR-A/PR-B 均已合入 `main`；`neon/exchange` 已删除（2026-12-09），历史指针 `16a5f06` 见归档 README 与 Issue #15。
-- **历史里程碑索引**：Batch 2C-2、UX-1/UX-2、IMG-1/IMG-2、FIX-OPP-COUNT、Issue #23/#28/#31 等均已验收关闭；详细记录见 GitHub Issues/Releases 与 `reviews/`（只读），不在此展开。
+- **历史里程碑索引**：Batch 2C-2、UX-1/UX-2、IMG-1/IMG-2、FIX-OPP-COUNT、Issue #23/#28/#31、#35 文档防漂移、#38–#41 历史复核与三阶段加固、#42–#50 Tier 1 收尾等均已验收关闭；详细记录见 GitHub Issues/Releases 与 `reviews/`（只读），不在此展开。
