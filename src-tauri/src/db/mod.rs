@@ -1,3 +1,4 @@
+pub mod limited_ratings_repo;
 pub mod match_repo;
 pub mod repo;
 

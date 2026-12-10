@@ -184,6 +184,32 @@ export interface DraftOverlayState {
   colorCounts: Record<ManaColor, number>;
 }
 
+/** Phase 4A：17Lands 评分缓存中单个赛制的状态（DevTools 只读观察）。 */
+export interface LimitedRatingsFormatStatus {
+  format: string;
+  cards: number;
+  fetchedAt: number | null;
+  stale: boolean;
+}
+
+/** Phase 4A：17Lands 评分缓存状态。 */
+export interface LimitedRatingsStatus {
+  setCode: string;
+  ttlSeconds: number;
+  inFlight: boolean;
+  lastError?: string;
+  formats: LimitedRatingsFormatStatus[];
+}
+
+/** Phase 4A：`sync_limited_set` 结果。 */
+export interface LimitedRatingsSyncResult {
+  setCode: string;
+  formatsSynced: string[];
+  rows: number;
+  skipped: boolean;
+  fetchedAt: number;
+}
+
 export interface BuiltDeckSuggestion {
   archetypeLabel: string;
   colors: ManaColor[];

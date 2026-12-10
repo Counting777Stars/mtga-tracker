@@ -14,6 +14,8 @@ import type {
   GameRectEvent,
   HealthCheckStatus,
   InteractiveHotzone,
+  LimitedRatingsStatus,
+  LimitedRatingsSyncResult,
   ManualOpenManaPayload,
   MatchDeckViewPrefs,
   MatchLiveSnapshot,
@@ -67,6 +69,32 @@ export async function getDbStats(): Promise<DbStats> {
 export async function syncLocalAndMtgch(setCode?: string): Promise<SyncSummary> {
   return invoke<SyncSummary>("sync_local_and_mtgch", {
     setCode: setCode?.trim() ? setCode.trim().toUpperCase() : null,
+  });
+}
+
+/** Phase 4A：17Lands 评分缓存状态（只读，不联网）。 */
+export async function getLimitedRatingsStatus(
+  setCode: string
+): Promise<LimitedRatingsStatus | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<LimitedRatingsStatus>("get_limited_ratings_status", {
+    setCode: setCode.trim().toUpperCase(),
+  });
+}
+
+/** Phase 4A：拉取并合并某 set 的 17Lands 评分（7 天 TTL，`force` 忽略 TTL）。 */
+export async function syncLimitedSet(
+  setCode: string,
+  force = false
+): Promise<LimitedRatingsSyncResult | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<LimitedRatingsSyncResult>("sync_limited_set", {
+    setCode: setCode.trim().toUpperCase(),
+    force,
   });
 }
 

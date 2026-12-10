@@ -2,6 +2,7 @@ pub mod image_cache;
 pub mod mtga_db;
 pub mod mtgch;
 pub mod scryfall;
+pub mod seventeen_lands;
 
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};

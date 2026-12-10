@@ -19,6 +19,7 @@
 | [ADR-001](ADR-001-overlay-click-through.md) | 悬浮窗穿透 / 焦点 / 热区 / DPI 机制：原生穿透单一路径 + show 侧 VISIBLE 缓存同步 + EXSTYLE 自证 | Accepted | Issue #15 迁移前提；Batch 2C-2 `5d88150` |
 | [ADR-002](ADR-002-card-image-sync.md) | 卡图三层同步与 P2-1/P2-2 不变量：中文严格同印制、英文/裁切图可同名兜底、请求必须带 `default-tls`+`system-proxy` | Accepted | IMG-1 `1baca89`、IMG-2 `b880d67` |
 | [ADR-003](ADR-003-opponent-count.md) | 对手计数口径：同帧最大并存实例数（信息论下界）+ 前端 `Math.max` 合并；×N = 已证实并存张数上界 | Accepted | FIX-OPP-COUNT `696862a`、`e8c16f7`、`5042264` |
+| [ADR-004](ADR-004-phase4-prediction-and-meta-data.md) | Phase 4 威胁预测 IPC 契约（轻量信封 + 重数据走独立命令）、威胁互动区内嵌 `OpponentPanel`（不新增锚点）、17Lands 评分显式触发/TTL/12 天 embargo、4B Meta 静态快照来源与托管 | Accepted | Issue #53（Mutual Go 2026-12-10）、Phase 4A-1 |
 
 ## 新增 ADR 的流程
 

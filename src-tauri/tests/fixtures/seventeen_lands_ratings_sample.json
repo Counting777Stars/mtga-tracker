@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Sample Bomb",
+    "mtga_id": 98001,
+    "ever_drawn_win_rate": 0.612,
+    "drawn_improvement_win_rate": 0.041,
+    "avg_seen": 1.9,
+    "avg_pick": 1.4
+  },
+  {
+    "name": "Sample Filler",
+    "mtga_id": 98002,
+    "ever_drawn_win_rate": 0.523,
+    "drawn_improvement_win_rate": -0.012,
+    "avg_seen": 7.1,
+    "avg_pick": 6.2
+  },
+  {
+    "name": "Sample No Data",
+    "mtga_id": 98003,
+    "ever_drawn_win_rate": null,
+    "drawn_improvement_win_rate": null,
+    "avg_seen": null,
+    "avg_pick": null
+  }
+]
