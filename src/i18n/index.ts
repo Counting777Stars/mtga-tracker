@@ -15,4 +15,14 @@ void i18n.use(initReactI18next).init({
   },
 });
 
+/** #49 a11y：界面语言变化时同步 `<html lang>`。 */
+function syncHtmlLang(language: string): void {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = language;
+  }
+}
+
+i18n.on("languageChanged", syncHtmlLang);
+syncHtmlLang(i18n.language || "zh-CN");
+
 export default i18n;
