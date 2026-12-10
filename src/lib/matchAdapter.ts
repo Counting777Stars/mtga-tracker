@@ -308,6 +308,14 @@ function buildPredictionTricks(
       tags: translateReasons(item.reasons, t),
     });
   }
+  // 4A-3 实机反馈：互动牌按常规列表规则（CMC 升序 → 名称）展示，不按评分排序。
+  tricks.sort(
+    (left, right) =>
+      left.card.cmc - right.card.cmc ||
+      (left.card.nameZh ?? left.card.nameEn).localeCompare(
+        right.card.nameZh ?? right.card.nameEn
+      )
+  );
   return tricks;
 }
 

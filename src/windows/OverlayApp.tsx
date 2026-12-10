@@ -79,7 +79,6 @@ export function OverlayApp() {
     (s) => s.applyOverlayLayoutFromEvent
   );
   const preferredArtLang = useSettingsStore((s) => s.preferredArtLang);
-  const developerMode = useSettingsStore((s) => s.developerMode);
   const prefsHydrated = useSettingsStore((s) => s.hydrated);
   const hydratePreferences = useSettingsStore((s) => s.hydratePreferences);
   const applyPreferencesFromEvent = useSettingsStore(
@@ -375,7 +374,7 @@ export function OverlayApp() {
               ? ` · ${t("overlay.calibrationNoMtga")}`
               : ""}
           </div>
-          {(developerMode || (DEBUG_HOTZONES_ENABLED && DEV_BUILD)) && (
+          {(DEBUG_HOTZONES_ENABLED && DEV_BUILD) && (
             <HotzoneDebugLayer />
           )}
         </>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp, Zap } from "lucide-react";
 import { CardBar } from "@/components/card/CardBar";
@@ -17,6 +17,8 @@ const MANA_COLORS: { color: ManaColor; bg: string }[] = [
 ];
 
 const MAX_MANUAL_MANA = 12;
+/** 区内最多展示的条数（面板已合并全量威胁，此处保持紧凑，避免热区/高度膨胀）。 */
+const MAX_ROWS = 4;
 
 function clampTotal(total: number): number {
   return Math.max(0, Math.min(MAX_MANUAL_MANA, Math.round(total)));
@@ -25,7 +27,9 @@ function clampTotal(total: number): number {
 /**
  * Phase 4A-3：内嵌于 `OpponentPanel` 的威胁/开放费用互动区（ADR-004）。
  *
- * - 无独立悬浮挂件、无新增布局锚点；整块注册为一个 `Hotzone`，锁定穿透态可直接交互。
+ * - 无独立悬浮挂件、无新增布局锚点。**不把整块注册为 Hotzone**（整块高度会超过
+ *   `MAX_HOTZONE_HEIGHT=120` 被 Rust 丢弃，导致锁定态点不了）：只为「标题 + 手动留费
+ *   控件」注册一个小 Hotzone；威胁/互动列表的悬停交给 30Hz 光标轮询，列表不提供滚轮。
  * - 自动模式：对手未横置地开放费用 > 0 时自动展开；0 费可折叠为单行。
  * - 手动模式：WUBRG 圆点 / 费用步进 / Auto 复位（live 走 `set_manual_open_mana` IPC，
  *   Mock 走 matchStore 的本地 Mock 动作）。
@@ -47,11 +51,14 @@ export function ThreatTricksSection() {
     () => mana.totalOpenMana > 0 || !mana.isAutoMode
   );
 
-  // 留费从 0 → >0（含手动开启）时自动展开；用户手动折叠后保持其选择。
+  // 仅在「无留费 → 有留费 / 进入手动」的跃迁时自动展开；留费数值抖动不重置用户的折叠。
+  const prevSignalRef = useRef(mana.totalOpenMana > 0 || !mana.isAutoMode);
   useEffect(() => {
-    if (mana.totalOpenMana > 0 || !mana.isAutoMode) {
+    const signal = mana.totalOpenMana > 0 || !mana.isAutoMode;
+    if (signal && !prevSignalRef.current) {
       setExpanded(true);
     }
+    prevSignalRef.current = signal;
   }, [mana.totalOpenMana, mana.isAutoMode]);
 
   const resyncKey = `${expanded}:${threats.length}:${tricks.length}:${mana.totalOpenMana}:${mana.isAutoMode}`;
@@ -116,46 +123,43 @@ export function ThreatTricksSection() {
     tier === "S" || tier === "A" || tier === "B" ? tier : "C";
 
   return (
-    <Hotzone
-      id="threat-tricks-section"
-      className="space-y-1.5 rounded-lg border border-white/5 bg-black/35 px-2 py-1.5"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <button
-          type="button"
-          onClick={() => setExpanded((current) => !current)}
-          aria-expanded={expanded}
-          aria-controls="threat-tricks-content"
-          className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[10px] font-semibold text-text-secondary transition-colors hover:text-text-primary"
-        >
-          <Zap className="h-3 w-3 shrink-0 text-accent-trick" />
-          <span className="truncate">{t("overlay.threatSection.title")}</span>
-          <span className="shrink-0 rounded-full bg-white/10 px-1.5 py-0.5 tabular-nums">
-            {t("overlay.openManaLabel", { total: mana.totalOpenMana })}
-          </span>
-          {!mana.isAutoMode && (
-            <span className="shrink-0 rounded-full bg-accent-trick/15 px-1.5 py-0.5 text-[9px] text-accent-trick">
-              {t("overlay.threatSection.manual")}
+    <div className="space-y-1.5 rounded-lg border border-white/5 bg-black/35 px-2 py-1.5">
+      {/* 只有标题 + 手动留费控件注册热区（高度 ~60px，远低于 120px 上限）。 */}
+      <Hotzone id="threat-mana-controls" className="space-y-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setExpanded((current) => !current)}
+            aria-expanded={expanded}
+            aria-controls="threat-tricks-content"
+            className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[10px] font-semibold text-text-secondary transition-colors hover:text-text-primary"
+          >
+            <Zap className="h-3 w-3 shrink-0 text-accent-trick" />
+            <span className="truncate">{t("overlay.threatSection.title")}</span>
+            <span className="shrink-0 rounded-full bg-white/10 px-1.5 py-0.5 tabular-nums">
+              {t("overlay.openManaLabel", { total: mana.totalOpenMana })}
+            </span>
+            {!mana.isAutoMode && (
+              <span className="shrink-0 rounded-full bg-accent-trick/15 px-1.5 py-0.5 text-[9px] text-accent-trick">
+                {t("overlay.threatSection.manual")}
+              </span>
+            )}
+            {expanded ? (
+              <ChevronUp className="h-3 w-3 shrink-0" />
+            ) : (
+              <ChevronDown className="h-3 w-3 shrink-0" />
+            )}
+          </button>
+          {!expanded && tricks.length > 0 && (
+            <span className="shrink-0 text-[9px] text-accent-trick">
+              {t("overlay.threatSection.collapsedTricks", {
+                count: tricks.length,
+              })}
             </span>
           )}
-          {expanded ? (
-            <ChevronUp className="h-3 w-3 shrink-0" />
-          ) : (
-            <ChevronDown className="h-3 w-3 shrink-0" />
-          )}
-        </button>
-        {!expanded && tricks.length > 0 && (
-          <span className="shrink-0 text-[9px] text-accent-trick">
-            {t("overlay.threatSection.collapsedTricks", {
-              count: tricks.length,
-            })}
-          </span>
-        )}
-      </div>
+        </div>
 
-      {expanded && (
-        <div id="threat-tricks-content" className="space-y-1.5">
-          {/* 手动留费覆盖：WUBRG 圆点 + 费用步进 + Auto */}
+        {expanded && (
           <div className="flex items-center justify-between gap-1 rounded-lg bg-black/25 px-1.5 py-1">
             <div className="flex items-center gap-0.5">
               {MANA_COLORS.map(({ color, bg }) => {
@@ -213,8 +217,12 @@ export function ThreatTricksSection() {
               </button>
             </div>
           </div>
+        )}
+      </Hotzone>
 
-          {/* 高威胁监控 */}
+      {expanded && (
+        <div id="threat-tricks-content" className="space-y-1.5">
+          {/* 高威胁监控（悬停由 30Hz 光标轮询驱动，不注册 Hotzone） */}
           <div className="space-y-0.5">
             <div className="flex items-center justify-between text-[9px] text-text-secondary">
               <span>{t("overlay.threatSection.threatsHeading")}</span>
@@ -225,8 +233,8 @@ export function ThreatTricksSection() {
                 {t("overlay.threatSection.noThreats")}
               </p>
             ) : (
-              <div className="overlay-scroll max-h-[140px] space-y-0.5 overflow-y-auto pr-0.5">
-                {threats.slice(0, 5).map((threat) => (
+              <div className="space-y-0.5">
+                {threats.slice(0, MAX_ROWS).map((threat) => (
                   <CardBar
                     key={`threat-${threat.instanceId}-${threat.card.arenaId}`}
                     hoverId={`threat-panel-${threat.instanceId}-${threat.card.arenaId}`}
@@ -235,7 +243,11 @@ export function ThreatTricksSection() {
                     threatItem={threat}
                     highlightTier={tierOf(threat.tier)}
                     rightText={
-                      threat.count > 1 ? `×${threat.count}` : threat.tier
+                      threat.count > 1
+                        ? `×${threat.count}`
+                        : threat.tier === "B" || threat.tier === "C"
+                          ? threat.tier
+                          : undefined
                     }
                     rightSubtext={threat.ptText || undefined}
                   />
@@ -244,7 +256,7 @@ export function ThreatTricksSection() {
             )}
           </div>
 
-          {/* 开放费用互动 */}
+          {/* 开放费用互动（trick 不显示说明；排序在 matchAdapter 中按 CMC/名称） */}
           {(mana.totalOpenMana > 0 || tricks.length > 0) && (
             <div className="space-y-0.5">
               <div className="flex items-center justify-between text-[9px] text-text-secondary">
@@ -256,15 +268,13 @@ export function ThreatTricksSection() {
                   {t("overlay.threatSection.noTricks")}
                 </p>
               ) : (
-                <div className="overlay-scroll max-h-[120px] space-y-0.5 overflow-y-auto pr-0.5">
-                  {tricks.slice(0, 5).map((trick) => (
+                <div className="space-y-0.5">
+                  {tricks.slice(0, MAX_ROWS).map((trick) => (
                     <CardBar
                       key={`trick-${trick.card.arenaId}`}
                       hoverId={`trick-panel-${trick.card.arenaId}`}
                       card={trick.card}
                       context="trick"
-                      trickTags={trick.tags}
-                      rightText={trick.tags[0] ?? t("overlay.threatSection.trick")}
                     />
                   ))}
                 </div>
@@ -279,6 +289,6 @@ export function ThreatTricksSection() {
           </p>
         </div>
       )}
-    </Hotzone>
+    </div>
   );
 }

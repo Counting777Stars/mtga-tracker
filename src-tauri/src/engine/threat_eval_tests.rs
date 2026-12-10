@@ -300,6 +300,42 @@ fn intrinsic_flying_detection_ignores_removal_text() {
 }
 
 #[test]
+fn threat_items_are_capped_at_eight_but_keep_top_scores() {
+    let mut profiles = Vec::new();
+    let mut opponent_cards = Vec::new();
+    for index in 0..9 {
+        let arena_id = 71000 + index;
+        profiles.push(profile(
+            arena_id,
+            &format!("Card {index}"),
+            &["creature"],
+            "common",
+            Some(2),
+            Some(2),
+            "{1}{G}",
+            "",
+        ));
+        opponent_cards.push(opponent_card(arena_id as i32, "battlefield", Some(2), Some(2)));
+    }
+    let ratings: Vec<(i64, f64)> = (0..9)
+        .map(|index| (71000 + index, 0.50 + index as f64 * 0.01))
+        .collect();
+    let ctx = context(profiles, &ratings);
+    let state = state_with_cards(opponent_cards);
+    let prediction = evaluate(&state, &ctx, &OpenMana::default(), None, 1);
+    let threats: Vec<_> = prediction
+        .items
+        .iter()
+        .filter(|item| item.kind == "threat")
+        .collect();
+    assert_eq!(threats.len(), super::MAX_THREAT_ITEMS);
+    assert_eq!(threats.len(), 8);
+    assert!(threats
+        .windows(2)
+        .all(|pair| pair[0].score >= pair[1].score));
+}
+
+#[test]
 fn scores_are_clamped_and_tiered() {
     assert_eq!(tier_for_score(99), "S");
     assert_eq!(tier_for_score(85), "S");
