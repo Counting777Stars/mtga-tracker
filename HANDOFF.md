@@ -129,5 +129,6 @@ python tools\arch_guard.py .
 - **4A 实施进度**：4A-1、4A-2 已通过独立代码审查并合入 `develop`（PR #54 / #55：17Lands 显式同步、威胁/开放费用互动引擎、预测 IPC、BombAlert live 窗口去重）；4A-3 实施中（`ThreatTricksSection` 内嵌 `OpponentPanel`、live 手动留费覆盖、i18n/a11y/17Lands 署名）；4A-4 sample-gated（见下条）。
 - **轮抓/现开落库（4A-4）为 sample-gated**：当前仓库、`refs/` 与本机 `Player.log`/`Player-prev.log` 均无真实 `Draft.Notify`/`EventPlayerDraftMakePick` 样本，4A-4 需用户实机抓取一次轮抓/现开日志（本地脱敏为 fixture）后才可完成验收。
 - **Dashboard 子栏目信息架构**：四个子栏目的具体视觉与信息架构待 Phase 4B（Meta）与 Phase 5（战绩/组牌/账号）落地后集中敲定；4A 期间只在调试台提供只读观察槽。
+- **卡图缺图自恢复（Issue #57）**：卡牌元数据已缓存但本地图缺失时，前端按有限次退避自动重试（新对局/手动触发重置）；Dashboard「同步」面板提供「重试缺失卡图」入口（同时清理 Rust 短 TTL 负缓存）。断网恢复后无需重启即可补图；源站确实无图的卡不做无限重试。
 - **历史 P3 观察项**：Phase 2 审校遗留的悬停预览高度/DPI、启动并发水合边界、`follow_focus` 默认值等低优先项记录在 `reviews/`（只读历史）；后续改动触及时再逐项复核，不在此重复维护。
 - **版本号**：`package.json`/`Cargo.toml` 暂不跟随 tag 更新（发布以 git tag 为准）；如需统一版本号另开 Issue。

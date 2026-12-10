@@ -20,6 +20,11 @@ import {
 } from "@/mock/mockData";
 import { recordDevtoolsEvent } from "@/lib/devtoolsTelemetry";
 import { applyBombDismissal, liveBombKey } from "@/lib/bombAlert";
+import {
+  cardHasLocalImage,
+  imageRetryDelayMs,
+  missingImageArenaIds,
+} from "@/lib/cardImages";
 import { scenarioArenaIds } from "@/mock/matchScenarios";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type {
@@ -38,6 +43,72 @@ export type MatchDataMode = "live" | "mock";
 const CARD_LOOKUP_BATCH_LIMIT = 250;
 const pendingCardIds = new Set<number>();
 let cardRequestToken = 0;
+
+// Issue #57：图片已随 CardMeta 缓存但本地图缺失时，按退避重新入队（新对局/手动重试重置）。
+const imageRetryAttempts = new Map<number, number>();
+const imageRetryTimers = new Map<number, number>();
+let lastImageMatchId: string | null = null;
+
+function clearImageRetryTimer(arenaId: number) {
+  const timer = imageRetryTimers.get(arenaId);
+  if (timer !== undefined) {
+    window.clearTimeout(timer);
+    imageRetryTimers.delete(arenaId);
+  }
+}
+
+function clearAllImageRetries() {
+  for (const timer of imageRetryTimers.values()) {
+    window.clearTimeout(timer);
+  }
+  imageRetryTimers.clear();
+  imageRetryAttempts.clear();
+}
+
+function scheduleImageRetry(arenaId: number) {
+  if (!isTauriRuntime() || typeof window === "undefined") {
+    return;
+  }
+  if (imageRetryTimers.has(arenaId)) {
+    return;
+  }
+  const attempt = imageRetryAttempts.get(arenaId) ?? 0;
+  const delay = imageRetryDelayMs(attempt);
+  if (delay === null) {
+    return;
+  }
+  imageRetryAttempts.set(arenaId, attempt + 1);
+  const timer = window.setTimeout(() => {
+    imageRetryTimers.delete(arenaId);
+    void requestImageRetry([arenaId], false);
+  }, delay);
+  imageRetryTimers.set(arenaId, timer);
+}
+
+function scheduleMissingImageRetries(cardCache: Record<number, CardMeta>) {
+  for (const arenaId of missingImageArenaIds(cardCache)) {
+    scheduleImageRetry(arenaId);
+  }
+}
+
+async function requestImageRetry(
+  arenaIds: number[],
+  manual: boolean
+): Promise<number> {
+  if (!isTauriRuntime() || arenaIds.length === 0) {
+    return 0;
+  }
+  const lang = useSettingsStore.getState().preferredArtLang;
+  try {
+    const items = await lookupCardsBatch(arenaIds, lang, true, manual);
+    if (items.length > 0) {
+      useMatchStore.getState().hydrateCards(items);
+    }
+    return items.filter((item) => item.card !== null).length;
+  } catch {
+    return 0;
+  }
+}
 
 interface MatchStoreState {
   /** 派生只读字段：4 个既有面板组件只读它（零 Props 改动）。 */
@@ -59,6 +130,8 @@ interface MatchStoreState {
   toggleLandsLast: () => void;
   loadDeckView: () => Promise<void>;
   ensureCards: (arenaIds: number[]) => void;
+  /** Issue #57：手动重试所有「已缓存但无本地图」的卡。返回成功拿到元数据的数量。 */
+  retryMissingImages: () => Promise<number>;
   refreshCardsForLang: (preferredArtLang: "zh" | "en") => Promise<void>;
   hydrateMockCards: (preferredArtLang: "zh" | "en") => Promise<void>;
   resetMockMatch: () => void;
@@ -314,6 +387,12 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
   tricksPool: MOCK_LIMITED_TRICKS_POOL.map((trick) => ({ ...trick })),
 
   applyMatchUpdate: (snapshot) => {
+    if (snapshot.inMatch && snapshot.matchId !== lastImageMatchId) {
+      // 新对局：重置图片退避计数，并给仍缺图的已缓存卡一轮新机会（Issue #57）。
+      lastImageMatchId = snapshot.matchId;
+      clearAllImageRetries();
+      scheduleMissingImageRetries(get().cardCache);
+    }
     set((state) => {
       // 真实对局开始后自动回到 live，避免 Mock 控制台的模拟操作永久盖住真数据。
       const dataMode: MatchDataMode =
@@ -402,6 +481,17 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
         matchState,
       };
     });
+    for (const item of items) {
+      if (!item.card) {
+        continue;
+      }
+      if (cardHasLocalImage(item.card)) {
+        clearImageRetryTimer(item.arenaId);
+        imageRetryAttempts.delete(item.arenaId);
+      } else if (get().dataMode !== "mock") {
+        scheduleImageRetry(item.arenaId);
+      }
+    }
   },
 
   setDataMode: (mode) => {
@@ -477,6 +567,32 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
       useSettingsStore.getState().preferredArtLang,
       cardRequestToken
     );
+  },
+
+  retryMissingImages: async () => {
+    const ids = missingImageArenaIds(get().cardCache);
+    if (ids.length === 0 || !isTauriRuntime()) {
+      return 0;
+    }
+    // 手动重试：清空退避计数/定时器，Rust 侧同时清理短 TTL 负缓存。
+    clearAllImageRetries();
+    let hydrated = 0;
+    for (
+      let offset = 0;
+      offset < ids.length;
+      offset += CARD_LOOKUP_BATCH_LIMIT
+    ) {
+      hydrated += await requestImageRetry(
+        ids.slice(offset, offset + CARD_LOOKUP_BATCH_LIMIT),
+        true
+      );
+    }
+    recordDevtoolsEvent(
+      "ipc",
+      "retry_missing_images",
+      `requested=${ids.length} hydrated=${hydrated}`
+    );
+    return hydrated;
   },
 
   refreshCardsForLang: async (preferredArtLang) => {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Database, RefreshCw } from "lucide-react";
+import { Database, Image as ImageIcon, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { StatTile } from "@/components/dashboard/StatTile";
 import {
@@ -7,6 +7,7 @@ import {
   normalizeAppError,
   syncLocalAndMtgch,
 } from "@/lib/tauri";
+import { useMatchStore } from "@/stores/matchStore";
 import type { AppError, DbStats, SyncSummary } from "@/types/tracker";
 
 export interface SyncPanelProps {
@@ -25,6 +26,8 @@ export function SyncPanel({
   const [setCodeInput, setSetCodeInput] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [syncSummary, setSyncSummary] = useState<SyncSummary | null>(null);
+  const [retryingImages, setRetryingImages] = useState(false);
+  const [retriedImages, setRetriedImages] = useState<number | null>(null);
 
   const handleSync = async () => {
     setSyncing(true);
@@ -38,6 +41,19 @@ export function SyncPanel({
       onErrorStateChange(normalizeAppError(err));
     } finally {
       setSyncing(false);
+    }
+  };
+
+  const handleRetryImages = async () => {
+    setRetryingImages(true);
+    onErrorStateChange(null);
+    try {
+      const count = await useMatchStore.getState().retryMissingImages();
+      setRetriedImages(count);
+    } catch (err) {
+      onErrorStateChange(normalizeAppError(err));
+    } finally {
+      setRetryingImages(false);
     }
   };
 
@@ -88,7 +104,27 @@ export function SyncPanel({
           />
           <span>{syncing ? t("sync.syncing") : t("sync.runSync")}</span>
         </button>
+        <button
+          type="button"
+          disabled={retryingImages}
+          onClick={() => void handleRetryImages()}
+          title={t("sync.retryImages")}
+          className="flex items-center gap-2 rounded-lg border border-hairline bg-card-bar px-3 py-2 text-xs font-medium text-text-secondary transition-colors hover:text-text-primary disabled:opacity-50"
+        >
+          <ImageIcon className="h-3.5 w-3.5" />
+          <span>
+            {retryingImages ? t("sync.retryingImages") : t("sync.retryImages")}
+          </span>
+        </button>
       </div>
+
+      {retriedImages !== null && (
+        <p className="text-xs text-text-secondary tabular-nums">
+          {retriedImages > 0
+            ? t("sync.retryImagesDone", { count: retriedImages })
+            : t("sync.retryImagesNone")}
+        </p>
+      )}
 
       {syncSummary && (
         <div className="rounded-lg border border-accent-picked/30 bg-accent-picked/10 p-3 text-xs text-text-primary tabular-nums space-y-1">

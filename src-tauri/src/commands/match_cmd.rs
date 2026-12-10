@@ -75,6 +75,9 @@ pub fn set_match_deck_view(
 ///
 /// Missing local images are hydrated in a bounded background task and pushed back through
 /// `cards:images_hydrated`, so the first frame renders immediately.
+///
+/// `retry_missing = true` (Issue #57 manual retry) also clears the short-TTL negative caches
+/// so the next resolve actually re-hits upstream providers; normal frames leave it unset.
 #[tauri::command]
 pub async fn lookup_cards_batch(
     app: AppHandle,
@@ -82,7 +85,11 @@ pub async fn lookup_cards_batch(
     arena_ids: Vec<i64>,
     preferred_lang: Option<String>,
     fetch_images: Option<bool>,
+    retry_missing: Option<bool>,
 ) -> Result<Vec<CardLookupItem>, AppError> {
+    if retry_missing.unwrap_or(false) {
+        state.sync_service.clear_retry_caches();
+    }
     let ids = dedupe_ids(arena_ids)?;
     if ids.is_empty() {
         return Ok(Vec::new());

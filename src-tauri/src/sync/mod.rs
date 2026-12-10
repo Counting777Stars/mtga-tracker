@@ -576,6 +576,18 @@ impl CardSyncService {
         &self.image_cache
     }
 
+    /// Issue #57：手动「重试缺失卡图」时清掉短 TTL 负缓存，让下一次解析真正重试上级源。
+    ///
+    /// 正常帧不会调用这里，避免破坏防风暴负缓存；`zhs_available` 等 DB 级负缓存不动。
+    pub fn clear_retry_caches(&self) {
+        if let Ok(mut guard) = self.enriched_zh_cache.write() {
+            guard.clear();
+        }
+        if let Ok(mut guard) = self.local_mtga_missing_until.write() {
+            *guard = None;
+        }
+    }
+
     pub fn paths(&self) -> &AppPaths {
         &self.paths
     }

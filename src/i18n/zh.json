@@ -182,7 +182,11 @@
     "schemaVersion": "数据库版本",
     "setPlaceholder": "可选系列代码（如 ECL / DSK）",
     "runSync": "同步本地卡库 + mtgch.com",
-    "syncing": "正在同步..."
+    "syncing": "正在同步...",
+    "retryImages": "重试缺失卡图",
+    "retryingImages": "正在重试卡图...",
+    "retryImagesDone": "已重试 {{count}} 张（仍缺图的会自动退避重试）",
+    "retryImagesNone": "当前没有缺图卡牌"
   },
   "warnings": {
     "LOCAL_MTGA_SYNC_SKIPPED": "本地 .mtga 卡库读取已跳过，请检查环境或日志详情",

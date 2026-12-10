@@ -118,12 +118,14 @@ export async function lookupCard(
 export async function lookupCardsBatch(
   arenaIds: number[],
   preferredLang?: "zh" | "en",
-  fetchImages?: boolean
+  fetchImages?: boolean,
+  retryMissing?: boolean
 ): Promise<CardLookupItem[]> {
   return invoke<CardLookupItem[]>("lookup_cards_batch", {
     arenaIds,
     preferredLang: preferredLang ?? null,
     fetchImages: fetchImages ?? null,
+    retryMissing: retryMissing ?? null,
   });
 }
 
