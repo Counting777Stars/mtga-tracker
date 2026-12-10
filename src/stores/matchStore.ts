@@ -22,6 +22,7 @@ import { recordDevtoolsEvent } from "@/lib/devtoolsTelemetry";
 import { applyBombDismissal, liveBombKey } from "@/lib/bombAlert";
 import {
   cardHasLocalImage,
+  dueImageRetryIds,
   imageRetryDelayMs,
   missingImageArenaIds,
 } from "@/lib/cardImages";
@@ -45,31 +46,63 @@ const pendingCardIds = new Set<number>();
 let cardRequestToken = 0;
 
 // Issue #57：图片已随 CardMeta 缓存但本地图缺失时，按退避重新入队（新对局/手动重试重置）。
+// P2 优化：所有到期 arenaId 合并为一次批量 lookup，而不是每张卡各发一次 IPC。
 const imageRetryAttempts = new Map<number, number>();
-const imageRetryTimers = new Map<number, number>();
+const imageRetryDueAt = new Map<number, number>();
+let imageRetryTimer: number | null = null;
 let lastImageMatchId: string | null = null;
 
-function clearImageRetryTimer(arenaId: number) {
-  const timer = imageRetryTimers.get(arenaId);
-  if (timer !== undefined) {
-    window.clearTimeout(timer);
-    imageRetryTimers.delete(arenaId);
-  }
+function clearImageRetryState(arenaId: number) {
+  imageRetryDueAt.delete(arenaId);
+  imageRetryAttempts.delete(arenaId);
 }
 
 function clearAllImageRetries() {
-  for (const timer of imageRetryTimers.values()) {
-    window.clearTimeout(timer);
+  if (imageRetryTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(imageRetryTimer);
   }
-  imageRetryTimers.clear();
+  imageRetryTimer = null;
+  imageRetryDueAt.clear();
   imageRetryAttempts.clear();
+}
+
+function armImageRetryTimer() {
+  if (typeof window === "undefined") {
+    return;
+  }
+  if (imageRetryTimer !== null) {
+    window.clearTimeout(imageRetryTimer);
+    imageRetryTimer = null;
+  }
+  if (imageRetryDueAt.size === 0) {
+    return;
+  }
+  let earliest = Number.POSITIVE_INFINITY;
+  for (const dueAt of imageRetryDueAt.values()) {
+    earliest = Math.min(earliest, dueAt);
+  }
+  imageRetryTimer = window.setTimeout(() => {
+    imageRetryTimer = null;
+    void flushImageRetries();
+  }, Math.max(0, earliest - Date.now()));
+}
+
+async function flushImageRetries() {
+  const dueIds = dueImageRetryIds(imageRetryDueAt, Date.now());
+  for (const arenaId of dueIds) {
+    imageRetryDueAt.delete(arenaId);
+  }
+  if (dueIds.length > 0) {
+    await requestImageRetry(dueIds, false);
+  }
+  armImageRetryTimer();
 }
 
 function scheduleImageRetry(arenaId: number) {
   if (!isTauriRuntime() || typeof window === "undefined") {
     return;
   }
-  if (imageRetryTimers.has(arenaId)) {
+  if (imageRetryDueAt.has(arenaId)) {
     return;
   }
   const attempt = imageRetryAttempts.get(arenaId) ?? 0;
@@ -78,11 +111,8 @@ function scheduleImageRetry(arenaId: number) {
     return;
   }
   imageRetryAttempts.set(arenaId, attempt + 1);
-  const timer = window.setTimeout(() => {
-    imageRetryTimers.delete(arenaId);
-    void requestImageRetry([arenaId], false);
-  }, delay);
-  imageRetryTimers.set(arenaId, timer);
+  imageRetryDueAt.set(arenaId, Date.now() + delay);
+  armImageRetryTimer();
 }
 
 function scheduleMissingImageRetries(cardCache: Record<number, CardMeta>) {
@@ -486,8 +516,7 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
         continue;
       }
       if (cardHasLocalImage(item.card)) {
-        clearImageRetryTimer(item.arenaId);
-        imageRetryAttempts.delete(item.arenaId);
+        clearImageRetryState(item.arenaId);
       } else if (get().dataMode !== "mock") {
         scheduleImageRetry(item.arenaId);
       }

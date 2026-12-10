@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   IMAGE_RETRY_DELAYS_MS,
   cardHasLocalImage,
+  dueImageRetryIds,
   imageRetryDelayMs,
   missingImageArenaIds,
 } from "./cardImages";
@@ -56,5 +57,16 @@ describe("card image retry helpers", () => {
     expect(imageRetryDelayMs(1)).toBe(45_000);
     expect(imageRetryDelayMs(2)).toBe(120_000);
     expect(imageRetryDelayMs(3)).toBeNull();
+  });
+
+  it("merges all due cards into one batch (P2)", () => {
+    const due = new Map<number, number>([
+      [30, 1_000],
+      [10, 1_000],
+      [20, 5_000],
+    ]);
+    expect(dueImageRetryIds(due, 1_500)).toEqual([10, 30]);
+    expect(dueImageRetryIds(due, 5_000)).toEqual([10, 20, 30]);
+    expect(dueImageRetryIds(due, 0)).toEqual([]);
   });
 });

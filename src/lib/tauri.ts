@@ -201,6 +201,15 @@ export async function toggleOverlayWindow(visible?: boolean): Promise<boolean> {
   return result;
 }
 
+/** Issue #57：跨窗口触发缺图重试（Dashboard 只负责发指令，Overlay 执行水合）。 */
+export async function retryMissingCardImages(): Promise<void> {
+  if (!isTauriRuntime()) {
+    return;
+  }
+  await invoke<void>("retry_missing_card_images");
+  recordDevtoolsEvent("ipc", "retry_missing_card_images", "");
+}
+
 export async function showDashboardWindow(page?: string): Promise<void> {
   if (!isTauriRuntime()) {
     return;
@@ -429,4 +438,9 @@ export function onCardsImagesHydrated(
   handler: (payload: CardLookupItem[]) => void
 ): Promise<UnlistenFn> {
   return safeListen<CardLookupItem[]>("cards:images_hydrated", handler);
+}
+
+/** Issue #57：Rust 清短 TTL 负缓存后广播，Overlay 窗口据此重试自己的缺图卡。 */
+export function onRetryMissingCardImages(handler: () => void): Promise<UnlistenFn> {
+  return safeListen<null>("cards:retry_missing_images", () => handler());
 }

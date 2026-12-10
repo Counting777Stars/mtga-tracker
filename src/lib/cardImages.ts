@@ -32,3 +32,17 @@ export function imageRetryDelayMs(attempt: number): number | null {
     ? null
     : IMAGE_RETRY_DELAYS_MS[index];
 }
+
+/** 取出所有已到期的 arenaId（P2 优化：合并成一次批量 IPC）。 */
+export function dueImageRetryIds(
+  dueAt: ReadonlyMap<number, number>,
+  now: number
+): number[] {
+  const ids: number[] = [];
+  for (const [arenaId, dueTime] of dueAt) {
+    if (dueTime <= now) {
+      ids.push(arenaId);
+    }
+  }
+  return ids.sort((left, right) => left - right);
+}

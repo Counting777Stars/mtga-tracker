@@ -185,8 +185,7 @@
     "syncing": "Syncing...",
     "retryImages": "Retry missing card images",
     "retryingImages": "Retrying card images...",
-    "retryImagesDone": "Retried {{count}} card(s); still-missing ones retry with backoff",
-    "retryImagesNone": "No cards with missing images"
+    "retryImagesTriggered": "Retry sent to the overlay; missing cards will keep retrying with backoff."
   },
   "warnings": {
     "LOCAL_MTGA_SYNC_SKIPPED": "Skipped local .mtga card DB sync; see local logs for details",

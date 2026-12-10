@@ -5,9 +5,9 @@ import { StatTile } from "@/components/dashboard/StatTile";
 import {
   getDbStats,
   normalizeAppError,
+  retryMissingCardImages,
   syncLocalAndMtgch,
 } from "@/lib/tauri";
-import { useMatchStore } from "@/stores/matchStore";
 import type { AppError, DbStats, SyncSummary } from "@/types/tracker";
 
 export interface SyncPanelProps {
@@ -27,7 +27,7 @@ export function SyncPanel({
   const [syncing, setSyncing] = useState(false);
   const [syncSummary, setSyncSummary] = useState<SyncSummary | null>(null);
   const [retryingImages, setRetryingImages] = useState(false);
-  const [retriedImages, setRetriedImages] = useState<number | null>(null);
+  const [retryTriggered, setRetryTriggered] = useState(false);
 
   const handleSync = async () => {
     setSyncing(true);
@@ -46,10 +46,13 @@ export function SyncPanel({
 
   const handleRetryImages = async () => {
     setRetryingImages(true);
+    setRetryTriggered(false);
     onErrorStateChange(null);
     try {
-      const count = await useMatchStore.getState().retryMissingImages();
-      setRetriedImages(count);
+      // Dashboard 与 Overlay 是两个独立 WebView；这里只发跨窗口指令，
+      // 由 Overlay 在自己的 store 里执行缺图重试。
+      await retryMissingCardImages();
+      setRetryTriggered(true);
     } catch (err) {
       onErrorStateChange(normalizeAppError(err));
     } finally {
@@ -118,11 +121,9 @@ export function SyncPanel({
         </button>
       </div>
 
-      {retriedImages !== null && (
-        <p className="text-xs text-text-secondary tabular-nums">
-          {retriedImages > 0
-            ? t("sync.retryImagesDone", { count: retriedImages })
-            : t("sync.retryImagesNone")}
+      {retryTriggered && (
+        <p className="text-xs text-text-secondary">
+          {t("sync.retryImagesTriggered")}
         </p>
       )}
 
