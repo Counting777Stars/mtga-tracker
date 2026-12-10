@@ -5,7 +5,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use rusqlite::Connection;
-use tempfile::TempDir;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -26,9 +25,22 @@ use mtga_tracker_lib::sync::mtgch::{clean_set_name, extract_mtgch_card_payload, 
 use mtga_tracker_lib::sync::scryfall::{extract_scryfall_card_payload, ScryfallClient};
 use mtga_tracker_lib::sync::CardSyncService;
 use mtga_tracker_lib::traits::{
+
     CardDataProvider, InferenceProvider, LocalHeuristicInferenceProvider, OverlayPlatform,
     SetCatalogProvider,
 };
+
+/// 测试临时目录统一落在 `src-tauri/target/tmp`（已 gitignore），不依赖系统 %TEMP%。
+fn test_tempdir() -> tempfile::TempDir {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join("tmp")
+        .join("tests");
+    std::fs::create_dir_all(&root).expect("create target/tmp/tests");
+    tempfile::Builder::new()
+        .tempdir_in(root)
+        .expect("create tempdir in target/tmp")
+}
 
 const VALID_PNG_BYTES: &[u8] = &[
     // Valid 8-byte PNG signature + 300 bytes padding (> 256-byte min threshold)
@@ -52,7 +64,7 @@ fn make_valid_webp_payload() -> Vec<u8> {
 
 #[test]
 fn test_sqlite_migrations_idempotent_and_rejects_future_version() {
-    let tmp = TempDir::new().expect("tempdir");
+    let tmp = test_tempdir();
     let db_path = tmp.path().join("tracker.sqlite");
 
     {
@@ -96,19 +108,29 @@ fn test_seed_dir_import() {
         .join("seed");
     let (sets, cards) = db.import_seed_dir(&seed_dir).expect("import seed");
     assert!(sets > 100, "expected >100 sets from seed, got {sets}");
-    assert!(cards > 100, "expected >100 cards from seed, got {cards}");
+    // Issue #39 路线 B：随包 seed 只含名称/系列映射，不再导入 oracle 卡牌行。
+    assert_eq!(cards, 0, "route B seed must not import oracle card rows");
+    assert!(
+        repo::get_card_by_arena_id(&db, 98316)
+            .expect("query card")
+            .is_none(),
+        "route B seed must not create card rows"
+    );
 
-    let card = repo::get_card_by_arena_id(&db, 98316)
-        .expect("query card")
-        .expect("card 98316 present");
-    assert_eq!(card.name_en, "Changeling Wayfinder");
-    assert_eq!(card.name_zh.as_deref(), Some("探路化形"));
-    assert!(!card.zh_text.is_empty());
+    // 名称映射仍应可用（sync 层依赖 glossary 回填中文名）。
+    let zh = db
+        .glossary
+        .read()
+        .expect("glossary lock")
+        .lookup_name_zh("Changeling Wayfinder")
+        .expect("seed name mapping present")
+        .to_string();
+    assert_eq!(zh, "探路化形");
 }
 
 #[test]
 fn test_synthetic_mtga_ro_parsing_alt_art_dfc_and_bepinex() {
-    let tmp = TempDir::new().expect("tempdir");
+    let tmp = test_tempdir();
     let mtga_db = tmp.path().join("Raw_CardDatabase_test.mtga");
     let bep_db = tmp.path().join("BepInEx_CardDatabase.mtga");
 
@@ -229,7 +251,7 @@ fn test_synthetic_mtga_ro_parsing_alt_art_dfc_and_bepinex() {
 
 #[test]
 fn test_bepinex_corrupted_or_bad_schema_degrades_gracefully() {
-    let tmp = TempDir::new().expect("tempdir");
+    let tmp = test_tempdir();
     let mtga_db = tmp.path().join("Raw_CardDatabase_main.mtga");
     let corrupt_bep = tmp.path().join("corrupt_bepinex.mtga");
     let bad_schema_bep = tmp.path().join("bad_schema_bepinex.mtga");
@@ -448,7 +470,7 @@ fn test_mana_parser_and_dfc_vs_split_adventure_negative_cases() {
 
 #[test]
 fn test_image_cache_magic_validation_and_atomic_replacement() {
-    let tmp = TempDir::new().expect("tempdir");
+    let tmp = test_tempdir();
     let cache = ImageCacheService::new(tmp.path()).expect("image cache");
     let webp_payload = make_valid_webp_payload();
 
@@ -518,7 +540,7 @@ fn test_ipc_camel_case_serialization_and_on_disk_log_redaction() {
     // Verify RollingFileWriter actually scrubs multi-word & numeric secrets BEFORE hitting disk
     // (including live tracing_subscriber::fmt dispatch), preserves `"code":"ECL"` and `set=ECL`,
     // rotates to `.1.log`, and truncates oversized UTF-8 multi-byte Chinese lines safely.
-    let tmp = TempDir::new().expect("tempdir");
+    let tmp = test_tempdir();
     let writer = RollingFileWriter::with_max_bytes(tmp.path().to_path_buf(), "test", 1024);
     {
         use tracing_subscriber::fmt::writer::MakeWriter;
@@ -526,6 +548,10 @@ fn test_ipc_camel_case_serialization_and_on_disk_log_redaction() {
         let line = concat!(
             r#"INFO auth: {"code":"ECL","accessToken":"tok_camel_999","access_token":"tok_snake_123","refresh_token":"ref_abc","password":123456,"otp":654321,"accountId":998877,"playerId":"PLAYER_XYZ","displayName":"Hero Json"} "#,
             r#"Bearer abc.def.ghi screenName=SecretUser#12345 displayName="John Doe" display_name='Jane Roe' password="correct horse" otp_code="112233" verification_code: '445566' otpCode=654321 password=battery staple set=ECL nickname=张三 丰 "#,
+            r#"userId":"U-12345" playerName=Alice_Player sessionId="sess_abc" matchId=888777 transactionId: 777555 Cookie: sessionid=cookie_secret_1; Authorization: Basic dXNlcjpwYXNz "#,
+            "INFO http: Cookie: raw_tok=abc999; foo=bar\n",
+            "INFO http: X-API-Key: sk_live_999\n",
+            "INFO http: Authorization: CustomScheme tok_xyz\n",
             "-----BEGIN PRIVATE KEY-----MIIEvQIBADANBg-----END PRIVATE KEY-----\n"
         );
         handle.write_all(line.as_bytes()).expect("write log");
@@ -562,6 +588,16 @@ fn test_ipc_camel_case_serialization_and_on_disk_log_redaction() {
         "张三",
         "丰",
         "MIIEvQIBADANBg",
+        "U-12345",
+        "Alice_Player",
+        "sess_abc",
+        "888777",
+        "777555",
+        "cookie_secret_1",
+        "dXNlcjpwYXNz",
+        "raw_tok=abc999",
+        "sk_live_999",
+        "tok_xyz",
     ] {
         assert!(
             !rotated_content.contains(leaked),
@@ -623,7 +659,7 @@ fn test_safe_viewport_16_9_vdf_parser_and_detailed_logs_tail_precedence() {
     assert!((ratio_16_10.height - 1080.0).abs() < 0.5);
     assert!((ratio_16_10.y - 60.0).abs() < 0.5);
 
-    let tmp = TempDir::new().expect("tempdir");
+    let tmp = test_tempdir();
     let vdf = tmp.path().join("libraryfolders.vdf");
     fs::write(
         &vdf,
@@ -673,7 +709,7 @@ fn test_inference_provider_stub_contract() {
 #[test]
 fn test_e2e_pipeline_with_local_http_mock_and_synthetic_mtga() {
     let rt = tokio::runtime::Runtime::new().expect("tokio rt");
-    let tmp = TempDir::new().expect("tempdir");
+    let tmp = test_tempdir();
     let mtga_db = tmp.path().join("Raw_CardDatabase_e2e.mtga");
     let img_bytes = make_valid_webp_payload();
 
@@ -1324,7 +1360,7 @@ fn test_e2e_pipeline_with_local_http_mock_and_synthetic_mtga() {
 #[test]
 fn test_seed_row_auto_hydrates_from_local_provider_without_prior_sync() {
     let rt = tokio::runtime::Runtime::new().expect("tokio rt");
-    let tmp = TempDir::new().expect("tempdir");
+    let tmp = test_tempdir();
     let mtga_db = tmp.path().join("Raw_CardDatabase_seed_hydrate.mtga");
 
     {
@@ -1356,10 +1392,42 @@ fn test_seed_row_auto_hydrates_from_local_provider_without_prior_sync() {
     let db = Arc::new(Database::open(&paths.db_path).expect("open db"));
     db.import_seed_dir(&paths.seed_dir).expect("import seed");
 
-    // Confirm raw seed row starts unhydrated (common / 0 / empty mana & en_text)
+    // Issue #39 路线 B：seed 不再随包 oracle 卡牌行；模拟历史安装遗留的未水合行
+    // （common / 0 / 空 mana & en_text），验证 resolve_card 仍能从本地 provider 水合。
+    let legacy_seed_row = mtga_tracker_lib::models::ProviderCardData {
+        arena_id: 98316,
+        scryfall_id: None,
+        oracle_id: None,
+        set_code: "ECL".to_string(),
+        name_en: "Changeling Wayfinder".to_string(),
+        name_zh: Some("探路化形".to_string()),
+        mana_cost: String::new(),
+        cmc: 0.0,
+        colors: vec![],
+        types: vec![],
+        type_line_zh: None,
+        rarity: "common".to_string(),
+        power: None,
+        toughness: None,
+        order_mythic: 0,
+        order_color: 0,
+        en_text: String::new(),
+        zh_text: String::new(),
+        is_dfc: false,
+        back_zh_name: None,
+        back_zh_text: None,
+        art_crop_url: None,
+        zhs_img_url: None,
+        en_img_url: None,
+        back_zhs_url: None,
+        back_en_url: None,
+        zhs_available: true,
+    };
+    repo::upsert_cards_batch(&db, &[legacy_seed_row]).expect("insert legacy unhydrated row");
+
     let raw_seed = repo::get_card_by_arena_id(&db, 98316)
         .expect("query")
-        .expect("seed 98316");
+        .expect("legacy unhydrated 98316");
     assert_eq!(raw_seed.order_mythic, 0);
     assert_eq!(raw_seed.rarity, "common");
 
@@ -1462,7 +1530,7 @@ fn test_live_mtga_and_three_layer_card_resolution() {
         .expect("find real dfc_grp_id");
     println!("Picked real alt_grp_id={alt_grp_id}, dfc_grp_id={dfc_grp_id}");
 
-    let tmp = TempDir::new().expect("tempdir");
+    let tmp = test_tempdir();
     let seed_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("resources")
         .join("seed");

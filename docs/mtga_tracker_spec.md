@@ -50,7 +50,7 @@ mtga-tracker/
 │   ├── Cargo.toml
 │   ├── tauri.conf.json               # 配置 overlay/dashboard 双窗口与 assetProtocol 图片目录授权
 │   ├── resources/
-│   │   └── seed/                     # 内置初始种子缓存（zh_sets_cache.json 等，首次启动秒级建库）
+│   │   └── seed/                     # 轻量名称映射 seed（zh_cards_cache/zh_sets_cache，不含规则文本）
 │   ├── tests/
 │   │   └── log_replay.rs             # 离线 Player.log 回放回归测试脚手架（防 MTGA 版本更新破坏解析）
 │   └── src/
@@ -316,7 +316,7 @@ mtga-tracker/
 
 ### 6.2 三层优先卡牌与中英双语资源管线（含内置 Seed 缓存）
 
-* **内置 Seed 种子（`src-tauri/resources/seed/`）**：打包 `zh_sets_cache.json` 等初始数据，首次启动秒级导入 SQLite。
+* **内置 Seed 种子（`src-tauri/resources/seed/`）**：仅打包**轻量中文卡牌名与系列名映射**（`zh_cards_cache.json` / `zh_sets_cache.json`，约 78KB），首次启动秒级导入 SQLite；不包含卡图、官方规则文本或完整卡库（规则文本由三层建库运行时补全，见 `docs/THIRD-PARTY-NOTICES.md`）。
 
 * **Layer 1：MTGA 本地只读 SQLite（`Raw_CardDatabase_*.mtga`）+ 可选 BepInEx 汉化库**：`?mode=ro` 读取 `Cards`、`Localizations_enUS`、`Enums (SubType)`，**必建 `AltToBasePrintings` 异画映射**，提取 **`Order_MythicToCommon` 与 `Order_ColorOrder`**；探测到 BepInEx 时读取 `Localizations_jaJP` 作为离线中文基线。
 
@@ -670,9 +670,9 @@ export interface MatchOverlayState {
 
 * 实现 SQLite 初始化（`schema.sql`）、内置 `seed/` 导入、MTGA `Raw_CardDatabase_*.mtga` 只读解析（含 `AltToBasePrintings`、`Order_MythicToCommon/Order_ColorOrder` 与 BepInEx 探测）、`mtgch.com/api/v2` 客户端、Scryfall 兜底、分层图片缓存与 `run_health_check`。
 
-* **验收状态**：`phase1_pipeline.rs` 11 passed (+ 1 real MTGA `--ignored` live passed)；详细交接与文件索引见 `mtga-tracker/HANDOFF.md`。
+* **验收状态**：以 git tags 与 `HANDOFF.md` 为准；历史测试明细见 Phase 1 审查记录（`reviews/` 只读）。
 
-### Phase 2：融合风格悬浮窗全套 UI 与 Win32 高 DPI 穿透（Mock 驱动）[✅ 已完成并双审放行（待实机终验后进 P3）]
+### Phase 2：融合风格悬浮窗全套 UI 与 Win32 高 DPI 穿透（Mock 驱动）[✅ 已完成并验收]
 
 * 基于 `src/mock/`（30 张真实 `ECL` 实卡，含 5 张 DFC）构造完整对局与轮抓 Mock 数据，**不启动 MTGA 即可独立调试全部悬浮窗 UI**，支持跨窗口中英界面/卡图切换（`app:preferences_changed`）与 `overlay` 实卡图渐进水合。
 
@@ -680,15 +680,17 @@ export interface MatchOverlayState {
 
 * 实现 Windows Per-Monitor DPI 归一化、30Hz 光标轮询悬停、微交互热区自动启停穿透、焦点跟随与 `Alt+L` 编辑/校准模式。
 
-* **验收状态**：`phase2_overlay.rs` 5 passed；`tsc --noEmit && vite build` 与 `python -m unittest discover -s tests -v` 全绿；已通过独立只读审校 Round 2 `Go`。进入 Phase 3 前需用户实机复测 `pnpm.cmd tauri dev` 目测无误。
+* **验收状态**：以 git tags 与 `HANDOFF.md` 为准（跑 `pnpm run check:all`、`cargo test` 取实际结果）；历史审查记录见 `reviews/`（只读）。
 
-### Phase 3：MTGA `Player.log` 实时尾追、GRE 状态机与离线回放测试 [⏳ 待施工]
+### Phase 3：MTGA `Player.log` 实时尾追、GRE 状态机与离线回放测试 [✅ 已完成并验收（见 git tags）]
 
 * 实现 Rust 日志尾追、重启截断检测、`ConnectResp` 时序保护与 `AnnotationType_ObjectIdChanged` 血缘去重；接通己方剩余牌库、超几何抽牌率、对手已出牌、手牌/放逐区、先手/后手判定与胜负归档。
 
 * 编写 `src-tauri/tests/log_replay.rs` 离线日志回放回归测试。
 
 * **验收标准**：离线回放测试全绿，实测对局抓牌、出牌、切区与对局结束重置零计数漂移。
+
+* **验收状态**：Phase 3 全链路已验收（3a–3f；3g/3h 已回退），实时进度见 git tags 与 GitHub Issues/PR。
 
 ### Phase 4：限制赛免费战术引擎（17Lands + 多因素威胁 + 独立互动挂件 + 轮抓/现开落库） [⏳ 待施工]
 

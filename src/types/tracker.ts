@@ -243,7 +243,7 @@ export interface MatchLiveSnapshot {
     total: number;
     colors: Record<string, number>;
   };
-  lastResult: "win" | "loss" | "";
+  lastResult: "win" | "loss" | "draw" | "";
 }
 
 export interface MatchOverlayState {

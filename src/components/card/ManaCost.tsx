@@ -25,9 +25,17 @@ export function ManaCost({ manaCost, size = "xs" }: ManaCostProps) {
   const iconClass = size === "sm" ? "text-[13px]" : "text-[11px]";
 
   return (
-    <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums leading-none">
+    <span
+      role="img"
+      aria-label={manaCost}
+      className="inline-flex shrink-0 items-center gap-0.5 tabular-nums leading-none"
+    >
       {tokens.map((sym, idx) => (
-        <i key={`${sym}-${idx}`} className={`ms ms-cost ms-${sym} ${iconClass}`} />
+        <i
+          key={`${sym}-${idx}`}
+          aria-hidden="true"
+          className={`ms ms-cost ms-${sym} ${iconClass}`}
+        />
       ))}
     </span>
   );

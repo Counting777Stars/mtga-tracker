@@ -66,7 +66,6 @@ export function OverlayApp() {
   const setActiveScene = useLayoutStore((s) => s.setActiveScene);
   const setPreviewBackdrop = useLayoutStore((s) => s.setPreviewBackdrop);
   const setGameRect = useLayoutStore((s) => s.setGameRect);
-  const setCursorPos = useLayoutStore((s) => s.setCursorPos);
   const hydrateLayoutFromBackend = useLayoutStore(
     (s) => s.hydrateLayoutFromBackend
   );
@@ -141,10 +140,15 @@ export function OverlayApp() {
       return;
     }
     // 界面语言（locale）变化不在此依赖内：切 locale 绝不触发任何卡图请求。
-    void useDraftStore.getState().hydrateMockCards(preferredArtLang);
+    // #49：仅在真正需要时水合——隐藏悬浮窗启动不再无脑拉 draft/match mock 卡图。
+    if (activeScene === "draft") {
+      void useDraftStore.getState().hydrateMockCards(preferredArtLang);
+    }
     if (hydratedArtLangRef.current === null) {
       hydratedArtLangRef.current = preferredArtLang;
-      void useMatchStore.getState().hydrateMockCards(preferredArtLang);
+      if (dataMode === "mock") {
+        void useMatchStore.getState().hydrateMockCards(preferredArtLang);
+      }
       return;
     }
     if (hydratedArtLangRef.current === preferredArtLang) {
@@ -152,8 +156,11 @@ export function OverlayApp() {
     }
     // 卡牌语言切换：对当前对局已见 id 只重取一次（不涉及 locale）。
     hydratedArtLangRef.current = preferredArtLang;
+    if (dataMode === "mock") {
+      void useMatchStore.getState().hydrateMockCards(preferredArtLang);
+    }
     void useMatchStore.getState().refreshCardsForLang(preferredArtLang);
-  }, [prefsHydrated, preferredArtLang]);
+  }, [prefsHydrated, preferredArtLang, activeScene, dataMode]);
 
   useEffect(() => {
     const syncLocalViewport = () => {
@@ -173,7 +180,6 @@ export function OverlayApp() {
     const unlistenPromises = [
       onGameRect((ev) => setGameRect(ev)),
       onCursorPos((ev) => {
-        setCursorPos(ev);
         if (ev.visible) {
           hitTestHoverAtPoint(ev.x, ev.y);
         } else {
@@ -219,6 +225,11 @@ export function OverlayApp() {
           if (ev.scene === "match") {
             useMatchStore.getState().setDataMode("mock");
             void useMatchStore
+              .getState()
+              .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
+          } else if (ev.scene === "draft") {
+            // #49：切到轮抓场景时才水合 draft mock 卡牌。
+            void useDraftStore
               .getState()
               .hydrateMockCards(useSettingsStore.getState().preferredArtLang);
           }
@@ -304,7 +315,6 @@ export function OverlayApp() {
     applyOverlayLayoutFromEvent,
     applyPreferencesFromEvent,
     setActiveScene,
-    setCursorPos,
     setEditMode,
     setGameRect,
     setPreviewBackdrop,

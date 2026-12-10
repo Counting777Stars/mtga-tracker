@@ -9,14 +9,6 @@
     "core:window:allow-hide",
     "core:window:allow-set-focus",
     "core:event:default",
-    "dialog:allow-open",
-    {
-      "identifier": "shell:allow-open",
-      "allow": [
-        { "url": "https://accounts.google.com/**" },
-        { "url": "https://mtgch.com/**" },
-        { "url": "https://www.17lands.com/**" }
-      ]
-    }
+    "dialog:allow-open"
   ]
 }

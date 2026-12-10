@@ -20,6 +20,10 @@ use crate::log_parser::events::{
     GameObject, GameState, GreBatch, LogEvent, MatchResultEntry, ObjectIdChange, RoomEvent, Zone,
 };
 
+use super::boundary::{
+    classify_outcome, completion_key, match_id_changed, MatchBoundaryTracker, MatchOutcome,
+};
+
 use super::format::{classify_event_format, extract_set_code};
 use super::opp_tracker::{OppLiveInstance, OpponentCardTracker};
 
@@ -77,50 +81,6 @@ pub struct MatchState {
     pub completed_match: Option<CompletedMatch>,
 }
 
-impl MatchState {
-    pub fn my_deck_total(&self) -> i32 {
-        self.my_initial_deck.values().copied().sum()
-    }
-
-    pub fn my_hand_count(&self) -> i32 {
-        sum_zone(&self.my_zones, "hand")
-    }
-
-    pub fn my_graveyard_count(&self) -> i32 {
-        sum_zone(&self.my_zones, "graveyard")
-    }
-
-    pub fn my_exile_count(&self) -> i32 {
-        sum_zone(&self.my_zones, "exile")
-    }
-
-    pub fn my_command_count(&self) -> i32 {
-        sum_zone(&self.my_zones, "command")
-    }
-
-    /// Cards still inside the library, falling back to `deck - outside` when the GRE stream
-    /// has not produced a library zone yet.
-    pub fn effective_library_count(&self) -> i32 {
-        self.my_library_count
-            .unwrap_or_else(|| self.my_deck_total() - self.my_outside_library.values().copied().sum::<i32>())
-    }
-
-    /// Remaining copies per grpId (initial deck minus every card seen outside the library).
-    pub fn remaining_deck(&self) -> BTreeMap<i32, i32> {
-        let mut remaining = self.my_initial_deck.clone();
-        for (grp_id, outside) in &self.my_outside_library {
-            if let Some(count) = remaining.get_mut(grp_id) {
-                *count = (*count - outside).max(0);
-            }
-        }
-        remaining
-    }
-}
-
-fn sum_zone(zones: &BTreeMap<String, BTreeMap<i32, i32>>, key: &str) -> i32 {
-    zones.get(key).map(|m| m.values().copied().sum()).unwrap_or(0)
-}
-
 fn counts(cards: &[i32]) -> BTreeMap<i32, i32> {
     let mut map = BTreeMap::new();
     for card in cards.iter().copied().filter(|card| *card > 0) {
@@ -145,6 +105,7 @@ pub struct MatchEngine {
     last_game_over_game: Option<i32>,
     last_game_meta: Option<(i32, Option<bool>, i32)>,
     summary_emitted: bool,
+    boundary: MatchBoundaryTracker,
     pending_completed: Vec<CompletedMatch>,
     last_emitted: Option<MatchState>,
 }
@@ -172,6 +133,7 @@ impl MatchEngine {
             last_game_over_game: None,
             last_game_meta: None,
             summary_emitted: false,
+            boundary: MatchBoundaryTracker::new(),
             pending_completed: Vec::new(),
             last_emitted: None,
         }
@@ -202,21 +164,29 @@ impl MatchEngine {
     fn handle_room(&mut self, room: &RoomEvent) -> Option<MatchState> {
         if room.state_type == "MatchGameRoomStateType_MatchCompleted" {
             let was_active = self.state.active;
-            let mut result = self.extract_match_result(&room.final_results);
-            if result.is_empty() && !self.state.last_result.is_empty() {
-                result = self.state.last_result.clone();
-            }
-            if !result.is_empty() {
-                self.state.last_result = result.clone();
-                if !self.summary_emitted {
-                    if let Some((g, op, t)) = self.last_game_meta {
-                        self.state.game_number = g;
-                        self.state.on_play = op;
-                        self.state.turn_number = t;
-                    }
-                    self.state.completed_match = Some(self.build_completed_summary(&result));
-                    self.summary_emitted = true;
+            // 用户拍板：无胜者/和棋记 draw，不再回退上一局 last_result，也不再丢整局。
+            let outcome = self.extract_match_outcome(&room.final_results);
+            let result = outcome.as_result_str().to_string();
+            self.state.last_result = result.clone();
+            let key = self
+                .current_match_id
+                .as_deref()
+                .map(|id| completion_key(id, &result));
+            let duplicate = key
+                .as_ref()
+                .map(|key| self.boundary.is_duplicate(key))
+                .unwrap_or(false);
+            if !self.summary_emitted && !duplicate {
+                if let Some((g, op, t)) = self.last_game_meta {
+                    self.state.game_number = g;
+                    self.state.on_play = op;
+                    self.state.turn_number = t;
                 }
+                if let Some(key) = key {
+                    self.boundary.record(key);
+                }
+                self.state.completed_match = Some(self.build_completed_summary(&result));
+                self.summary_emitted = true;
             }
             self.state.active = false;
             self.pending_connect_deck = false;
@@ -230,11 +200,21 @@ impl MatchEngine {
             return None;
         }
 
+        let id_changed =
+            match_id_changed(self.current_match_id.as_deref(), room.match_id.as_deref());
         if room.players.is_empty() {
+            // 缺 reservedPlayers 时也不能丢 matchId 边界（#14-B5）：换局仍要重置状态。
+            if id_changed {
+                self.state.active = false;
+                self.summary_emitted = false;
+                self.begin_new_game(true);
+                self.current_match_id = room.match_id.clone();
+                self.room_initialized = true;
+            }
             return None;
         }
 
-        if !self.state.active || self.summary_emitted {
+        if !self.state.active || self.summary_emitted || id_changed {
             let same_match = match (&self.current_match_id, &room.match_id) {
                 (Some(prev), Some(next)) => prev == next,
                 _ => self.room_initialized,
@@ -243,7 +223,11 @@ impl MatchEngine {
             self.summary_emitted = false;
             self.last_game_over_game = None;
             self.last_game_meta = None;
-            if self.pending_connect_deck {
+            if id_changed {
+                // active 期间 matchId 变化：新局必须完整重置（#5/#14-B5）。
+                self.begin_new_game(true);
+                self.pending_connect_deck = false;
+            } else if self.pending_connect_deck {
                 // ConnectResp landed first: keep the deck message and the seat lock.
                 self.begin_new_game(false);
                 self.clear_match_identity();
@@ -390,16 +374,32 @@ impl MatchEngine {
 
                 if game_state.match_state == "MatchState_MatchComplete" {
                     if !self.summary_emitted {
-                        let result = self.extract_match_result(&game_state.results);
+                        let outcome = self.extract_match_outcome(&game_state.results);
+                        let result = outcome.as_result_str().to_string();
                         self.state.game_number = effective_game;
                         self.state.turn_number = effective_turns;
                         self.state.on_play = effective_on_play;
-                        let mut summary = None;
-                        if !result.is_empty() {
-                            self.state.last_result = result.clone();
-                            summary = Some(self.build_completed_summary(&result));
-                            self.summary_emitted = true;
+                        self.state.last_result = result.clone();
+                        // 完成去重键：GRE 先到、room 后到（或反向）只产一次摘要。
+                        let key = self
+                            .current_match_id
+                            .as_deref()
+                            .map(|id| completion_key(id, &result));
+                        let duplicate = key
+                            .as_ref()
+                            .map(|key| self.boundary.is_duplicate(key))
+                            .unwrap_or(false);
+                        if let Some(key) = &key {
+                            if !duplicate {
+                                self.boundary.record(key.clone());
+                            }
                         }
+                        let summary = if duplicate {
+                            None
+                        } else {
+                            Some(self.build_completed_summary(&result))
+                        };
+                        self.summary_emitted = true;
                         self.last_game_meta =
                             Some((effective_game, effective_on_play, effective_turns));
                         self.state.active = false;
@@ -528,37 +528,13 @@ impl MatchEngine {
         }
     }
 
-    fn extract_match_result(&self, results: &[MatchResultEntry]) -> String {
-        let mut chosen: Option<i32> = None;
-        for entry in results {
-            let Some(winning_team) = entry.winning_team_id else {
-                continue;
-            };
-            if entry.scope == "MatchScope_Match" {
-                chosen = Some(winning_team);
-                break;
-            }
-            if chosen.is_none() && entry.scope == "MatchScope_Game" {
-                chosen = Some(winning_team);
-            }
-        }
-
-        let Some(winning_team) = chosen else {
-            return String::new();
-        };
+    fn extract_match_outcome(&self, results: &[MatchResultEntry]) -> MatchOutcome {
         let my_team = self
             .seat_to_team
             .get(&self.state.my_seat_id)
             .copied()
             .unwrap_or(self.state.my_seat_id);
-        if my_team <= 0 {
-            return String::new();
-        }
-        if winning_team == my_team {
-            "win".to_string()
-        } else {
-            "loss".to_string()
-        }
+        classify_outcome(results, my_team)
     }
 
     fn build_completed_summary(&self, result: &str) -> CompletedMatch {

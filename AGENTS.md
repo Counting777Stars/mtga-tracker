@@ -66,7 +66,17 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— Tauri v2
 - **短期分支**（合完即删）：`feat/<issue>-<slug>` / `fix/<issue>-<slug>` / `hotfix/<issue>-<slug>`，从 `develop` 拉出（hotfix 从 `main`），推送后提 **PR 到 `develop`**（关联 `Refs #N` / `Closes #N`）；hotfix 修完同时合回 `main` 与 `develop`。
 - **合并**：`gh pr merge --merge --delete-branch`（保留 `--no-ff` 合并节点，可 `git revert -m 1` 整块回退）。
 - **分支保护**（已启用）：`main`/`develop` 需 PR、禁止 force push/删除、管理员同样受限；**不设 Require approvals**（双 Agent 同账号无法自审，设了会死锁），审查 Go 以 Issue/PR 评论留痕为准。
-- 迁移完成前保留 `neon/exchange` 分支；删除前历史指针 `16a5f06` 已记入归档 README 与 Issue #15。
+- `neon/exchange` 分支已于 2026-12-09 删除；历史指针 `16a5f06` 已记入归档 README 与 Issue #15。
+
+### 发版前文档校准（硬性：Release PR 必检）
+
+每次 `develop → main` 打 `v0.x.y` tag 前，Release PR 必须完成：
+
+1. 按「文档权威表（SSOT）」核对 `README.md`、`HANDOFF.md` 与本文件的**活跃欠账/阶段状态**；
+2. 活跃文档不得出现易腐数字（命令数/测试数/行数/构建体积）；出现即删除或改指向取数命令；
+3. 文档内仓库路径必须真实存在（由 `tools/rules/doc_refs_guard.py` 的 `DOC-001` 自动检查，P2 FAIL）；
+4. tag/版本号引用与实际 `git tag` 一致；
+5. 由 Neon 审查 Release PR 时一并把关。
 
 ### ADR 与历史归档
 
@@ -94,10 +104,23 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— Tauri v2
 | `_junk/` | 确定无用 | 能 |
 | `tools/` | `check_layout.py` 目录体检 + `arch_guard.py` 架构审查（规则 `arch_rules.json`、插件 `rules/`） | 不能 |
 
+## 文档权威表（SSOT）与数字纪律
+
+| 文档 | 唯一职责 | 禁止内容 |
+|---|---|---|
+| `README.md` | 仓库门面：快速开始、高层阶段表、入口链接、许可证 | 具体文件清单、测试数量、行数、体积 |
+| `HANDOFF.md` | **唯一工程交接快照**：架构、模块职责、接口分类、验收命令 | 会随提交变化的精确数字（命令数/测试数/行数/体积）；精确数字一律写「查 `generate_handler!` / 跑验收命令」 |
+| `AGENTS.md` | 协作协议、红线、目录/路由、活跃欠账、文档权威表 | 已关闭里程碑的详细记录（压缩为单行索引）；重复的发布记录 |
+| `docs/mtga_tracker_spec.md` | 长期产品/架构蓝图；§9 只保留粗粒度阶段标牌 | 逐项进展/待施工/待终验细节（指向 `HANDOFF.md` 与 git tags） |
+| `docs/adr/` | 长期架构决策记录（Accepted/Superseded） | 与实现无关的临时进展 |
+| `reviews/`、`docs/archive/phase3-exchange/` | 历史审查/交换记录（只读冻结） | 新内容（一律进 GitHub Issues/PR） |
+
+**数字纪律**：活跃文档出现「N 条命令 / N 项测试 / N 行 / 构建体积」即视为漂移；要么删除，要么只写取数命令（如 `cargo test` 或 `src-tauri/src/lib.rs` 的 `generate_handler!`）。规划中的路径必须用通配符/模板表示，禁止引用不存在的具体路径。
+
 ## 硬规则（红线）
 
 1. **100% 严格只读**：只允许尾追官方 `Player.log`、以 `?mode=ro` 打开 `.mtga`。禁止读写游戏内存、注入、模拟鼠标/键盘。
-2. **不打包 WotC 资产**：不随包分发官方卡库、卡图、版权字体；必须保留 17Lands (CC BY 4.0)、mtgch.com / magic-cards-zhs (CC BY-SA 4.0) 署名。
+2. **不打包 WotC 资产**：不随包分发官方卡库、卡图、版权字体；**唯一例外**：内置 seed 仅允许首启缓存的中英卡牌名/系列名映射最小子集（不含卡图、规则文本或完整卡库）。必须保留 17Lands (CC BY 4.0)、mtgch.com / magic-cards-zhs (CC BY-SA 4.0) 与 Mana 字体 (SIL OFL 1.1) 署名（`docs/THIRD-PARTY-NOTICES.md`）。
 3. **Rust 不依赖 Python**：`src-tauri` 运行时不得调用任何 Python 进程或旧仓库代码。
 4. **不落个人路径**：禁止硬编码盘符/用户名；路径一律从 `AppPaths` 推导。
 5. **禁止文件名版本号**：不要 `_v2` / `_final` / `_bak`，历史交给 git。
@@ -150,6 +173,9 @@ python tools\debug_phase3f_verify.py .
 | Win32 穿透、DPI、热区 | `src-tauri/src/overlay/`（见 ADR-001） |
 | SQLite 表结构与迁移 | `src-tauri/src/db/` |
 | 架构红线 / 文件行数封顶 | `tools/arch_rules.json`（插件放 `tools/rules/`） |
+| 文档死链检查（活跃文档路径） | `tools/rules/doc_refs_guard.py`（DOC-001，P2 FAIL；自测 `python tools/rules/doc_refs_guard.py`） |
+| 应用标识 / `%APPDATA%` 迁移 | `src-tauri/src/migration.rs`、`src-tauri/tauri.conf.json`、`src-tauri/app.manifest` |
+| 字体合规 / 构建产物断言 | `config/vite.config.ts`（PostCSS 剔除 MPlantin/裁剪 Mana）、`tools/check_dist_assets.py`、`docs/THIRD-PARTY-NOTICES.md` |
 | 协作流程 / 架构决策 | GitHub Issues + `docs/adr/` |
 | 历史审查记录 | `reviews/`（只读）、`docs/archive/phase3-exchange/`（只读） |
 
@@ -157,13 +183,11 @@ python tools\debug_phase3f_verify.py .
 
 与 `layout.json` 的 `debt` 保持同步。
 
-- **Phase 3 状态**：3b/3c 已完成；3d-1/3d-2/3d-3 已完成（3d-3 外观自定义 + Dashboard 四导航 + 开发者模式收纳，Issue #20 已验收关闭，tag `v0.3.1-phase3d3`）；3e/3f 已完成（脚本 6/6，实机回归随 3d-3 验收一并覆盖）；3g/3h 已回退（2026-12-08，tag `rollback-phase3g-3h`，回退到 `25e3439`）；Phase 3a 审查 Round 1 为 **Hold**，修复已完成，待 Round 7 复验放行。
-- **调试台体系发布（2026-12-10 用户验收通过）**：Issue #28 A1/A2（第 5 导航调试台 + 共享场景/步进器 + 内存事件流 + 脱敏诊断包）与 Issue #31（导出目录默认/自定义 + Rust 落盘 + 打开文件夹 + 设置页「导出与文件」分区）已合入 `develop`，并随 `main` tag **`v0.3.2-devtools`** 发布；Issue #23/#28/#31 均已验收关闭。
-- **延期待办（2026-12-09 用户确认）**：Dashboard 四个子栏目的具体信息架构与视觉细节，待 Phase 4（17Lands/轮抓）与 Phase 5（战绩/组牌/账号）功能落地后集中敲定。`v0.3.2-devtools` 已交付：调试台（Issue #28，A1 `d849706` / A2 `dcb0b8d`）与导出目录（Issue #31，`fc6be6b` + 修正 `42294e8`）均验收关闭；`Issue #23` 对局调试面板已随 #28 收口关闭。
-- **已验收关闭（2026-12-10，用户实机验收「未发现明显问题」）**：Issue #28（调试台 A1/A2：`d849706`、`dcb0b8d`）、Issue #31（导出目录：`fc6be6b`、`42294e8`，Rust `export.rs` + 设置页分区）；随 `main` tag `v0.3.2-devtools` 发布。
-- **已验收关闭（2026-12-09，Neon PR-B 审查确认，旧 exchange 通道待关项一并收口）**：Batch 2C-2（`5d88150`）、UX-1（`6d50587`）、UX-2（`c4bbd37`）、IMG-1（`1baca89`）、IMG-2（`b880d67`）、FIX-OPP-COUNT（`696862a` + 前端 `e8c16f7` + 诊断降级 `5042264`）。
+- **当前阶段**：Phase 1/2/3 已验收，发布标签见 `git tag`（`v0.3.0-workflow-v2`、`v0.3.1-phase3d3`、`v0.3.2-devtools`、**`v0.3.3-hardening`**）；`v0.3.3-hardening`（2026-12-10）为历史 Issue 清理与稳定性/合规加固：修复 #1–#14 中全部真实缺陷（含真实完赛 fixture #8）、#39 P0 合规（字体/能力/seed 路线 B/NOTICE）、#40 标识迁移、#41 比赛边界与日志连续性、#49 Tier 1 收尾；Phase 3a 历史审查记录冻结于 `reviews/`（只读）；3g/3h 已回退（tag `rollback-phase3g-3h`）。
+- **延期待办**：Dashboard 四个子栏目的信息架构与视觉细节待 Phase 4（17Lands/轮抓）与 Phase 5（战绩/组牌/账号）落地后集中敲定。
+- **Phase 4 前置约束**：`engine/match_state.rs` 已接近行数封顶（上限见 `tools/arch_rules.json` 的 `baseline_caps`，只降不增）；17Lands 评分、`threat_eval`、诡计评估等新逻辑必须落在独立模块，禁止向该文件追加行数。
+- **架构欠账**：`arch_guard` 现存 0 FAIL、1 条既有 WARN（`PORT-001`）与 `baseline_caps` 内的 SIZE-002 DEBT（见 `tools/arch_rules.json`，只降不增；具体数字以 `python tools\arch_guard.py .` 输出为准）。
 - **非 seed 卡卡图**：IMG-1/IMG-2 已修复；后续若再出现缺图，先按 ADR-002 的取证口径排查，不并发加新源。
-- Python 参考实现与 FastAPI 后端未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
-- `arch_guard` 现存 0 FAIL；3 条 `SIZE-002`（`match_state.rs` 930/960、`manager.rs` 832/910、`mtga_db.rs` 706/720）在 `baseline_caps` 封顶内，只降不增。
-- **Phase 4 前置约束**：`engine/match_state.rs` 为 **930/960**（临时诊断已降级为 `debug!`）；新逻辑（17Lands 评分、`threat_eval`、诡计评估）必须落在独立模块，禁止再向该文件追加行数。
-- **协作架构 v2**：PR-A（Issue #15）已合入 `main`（`a840c39`）：归档 exchange + ADR-001..003；PR-B（本文件改写 + 退役 `tools/neon_watch.py` + `reviews/` 只读说明）合入 `develop` 后再合 `main`，随后删除 `neon/exchange` 分支。
+- **Python 参考实现与 FastAPI 后端**：未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
+- **协作架构 v2**：PR-A/PR-B 均已合入 `main`；`neon/exchange` 已删除（2026-12-09），历史指针 `16a5f06` 见归档 README 与 Issue #15。
+- **历史里程碑索引**：Batch 2C-2、UX-1/UX-2、IMG-1/IMG-2、FIX-OPP-COUNT、Issue #23/#28/#31、#35 文档防漂移、#38–#41 历史复核与三阶段加固、#42–#50 Tier 1 收尾等均已验收关闭；详细记录见 GitHub Issues/Releases 与 `reviews/`（只读），不在此展开。

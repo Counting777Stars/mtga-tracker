@@ -170,7 +170,24 @@
           "message": "overlay 窗口遵循最小权限原则，禁止授予 shell:allow-open"
         }
       ],
-      "hint": "仅在 dashboard 窗口的 capabilities/default.json 中按域名白名单授予 shell:allow-open。"
+      "hint": "前端如需外链，应改用 tauri-plugin-opener 并在 tauri.conf.json 的 plugins 中声明 scope；Rust 后端托盘打开目录无需前端 capability，不要授予 shell:allow-open。"
+    },
+    {
+      "id": "SEC-005-dashboard-no-unscoped-shell-open",
+      "phase": "all",
+      "severity": "P1",
+      "enabled": true,
+      "type": "json_assert",
+      "file": "src-tauri/capabilities/default.json",
+      "assertions": [
+        {
+          "path": "permissions",
+          "op": "not_contains",
+          "value": "shell:allow-open",
+          "message": "dashboard 未配置 plugins.shell.open scope 时禁止授予 shell:allow-open（capability 的 allow 不参与 open URL 校验，属纸面白名单）"
+        }
+      ],
+      "hint": "前端如需外链，应改用 tauri-plugin-opener 并在 tauri.conf.json 的 plugins 中声明 scope；Rust 后端托盘打开目录无需前端 capability。"
     },
     {
       "id": "RUST-001-no-unwrap-in-parser-or-engine",

@@ -484,8 +484,12 @@ fn real_player_log_fragment_replays() {
 
 #[test]
 fn watcher_replay_rebuilds_state_after_truncation() {
-    let dir = std::env::temp_dir().join(format!("mtga-log-replay-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&dir);
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join("tmp")
+        .join("tests")
+        .join(format!("mtga-log-replay-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("create target/tmp/tests/log-replay dir");
     let path = dir.join("Player.log");
 
     let connect = connect_line(1, vec![98501; 60], vec![], vec![]);
@@ -1409,3 +1413,208 @@ fn completed_match_carries_room_match_id_and_drains_once() {
         "completion queue is consumed exactly once"
     );
 }
+
+#[test]
+fn draw_is_recorded_and_never_reuses_previous_result() {
+    let players = [(1, 1, "Me", "Ladder"), (2, 2, "Opp", "Ladder")];
+    let mut engine = MatchEngine::new();
+
+    // 第一场：正常胜利，制造 last_result="win"。
+    feed(
+        &mut engine,
+        &room_line_with_id(&players, "MatchGameRoomStateType_Playing", "m-win"),
+    );
+    feed(&mut engine, &connect_line(1, vec![98501; 40], vec![], vec![]));
+    let win = feed(
+        &mut engine,
+        &gre_line(GreArgs {
+            seat: 1,
+            turn: 3,
+            stage: "GameStage_GameOver",
+            match_state: "MatchState_MatchComplete",
+            results: Some(json!([{ "scope": "MatchScope_Match", "winningTeamId": 1 }])),
+            ..Default::default()
+        }),
+    )
+    .expect("win must emit summary");
+    assert_eq!(
+        win.completed_match.expect("win summary").result,
+        "win"
+    );
+
+    // 第二场：无胜者（和棋/断线异常）→ draw，且不得回退上一局 last_result。
+    feed(
+        &mut engine,
+        &room_line_with_id(&players, "MatchGameRoomStateType_Playing", "m-draw"),
+    );
+    feed(&mut engine, &connect_line(1, vec![98501; 40], vec![], vec![]));
+    let draw = feed(
+        &mut engine,
+        &gre_line(GreArgs {
+            seat: 1,
+            turn: 6,
+            stage: "GameStage_GameOver",
+            match_state: "MatchState_MatchComplete",
+            results: Some(json!([{ "scope": "MatchScope_Match" }])),
+            ..Default::default()
+        }),
+    )
+    .expect("draw must emit a summary instead of dropping the match");
+    let summary = draw.completed_match.expect("draw summary");
+    assert_eq!(summary.result, "draw");
+    assert_eq!(summary.match_id.as_deref(), Some("m-draw"));
+
+    // room 侧完成帧没有 final_results 时也不得把上一局 win 写回来。
+    feed(
+        &mut engine,
+        &room_line_with_id(&players, "MatchGameRoomStateType_Playing", "m-draw-room"),
+    );
+    feed(&mut engine, &connect_line(1, vec![98501; 40], vec![], vec![]));
+    let room_draw = feed(
+        &mut engine,
+        &room_line_with_id(
+            &players,
+            "MatchGameRoomStateType_MatchCompleted",
+            "m-draw-room",
+        ),
+    )
+    .expect("room draw must emit summary");
+    assert_eq!(
+        room_draw.completed_match.expect("room draw summary").result,
+        "draw"
+    );
+}
+
+#[test]
+fn active_match_id_change_resets_cross_match_state() {
+    let players = [(1, 1, "Me", "Ladder"), (2, 2, "Opp", "Ladder")];
+    let mut engine = MatchEngine::new();
+
+    feed(
+        &mut engine,
+        &room_line_with_id(&players, "MatchGameRoomStateType_Playing", "m-a"),
+    );
+    feed(&mut engine, &connect_line(1, vec![98501; 40], vec![], vec![]));
+    feed(
+        &mut engine,
+        &gre_line(GreArgs {
+            seat: 1,
+            turn: 2,
+            zones: json!([library_zone(11, 1, 500, 30)]),
+            ..Default::default()
+        }),
+    );
+    assert_eq!(engine.match_id(), Some("m-a"));
+    assert!(!engine.state().my_initial_deck.is_empty());
+    assert!(!engine.state().my_zones.is_empty());
+
+    // active 期间直接收到新 matchId 的 room Playing（边界帧缺失场景）：必须完整重置。
+    feed(
+        &mut engine,
+        &room_line_with_id(&players, "MatchGameRoomStateType_Playing", "m-b"),
+    );
+    assert_eq!(engine.match_id(), Some("m-b"));
+    assert!(
+        engine.state().my_initial_deck.is_empty(),
+        "cross-match deck must be cleared"
+    );
+    assert!(
+        engine.state().my_zones.is_empty(),
+        "cross-match zones must be cleared"
+    );
+
+    // 新局完成摘要必须归属 m-b。
+    feed(&mut engine, &connect_line(1, vec![98502; 30], vec![], vec![]));
+    let done = feed(
+        &mut engine,
+        &gre_line(GreArgs {
+            seat: 1,
+            turn: 2,
+            stage: "GameStage_GameOver",
+            match_state: "MatchState_MatchComplete",
+            results: Some(json!([{ "scope": "MatchScope_Match", "winningTeamId": 1 }])),
+            ..Default::default()
+        }),
+    )
+    .expect("new match completion must emit");
+    assert_eq!(
+        done.completed_match.expect("summary").match_id.as_deref(),
+        Some("m-b")
+    );
+    assert_eq!(engine.drain_completed_matches().len(), 1);
+}
+
+/// #8：真实 `Player.log` 完赛窗口回放——验证完赛帧形状与归档口径不再只依赖手写 JSON。
+///
+/// fixture 由用户 2026-12-10 实机对局提取并脱敏（玩家名 → Test*、UUID → 全零、
+/// session/user/match id → REDACTED_ID/全零），原始日志不入库。
+#[test]
+fn real_match_end_fixture_replays_completion() {
+    let raw = include_str!("fixtures/player_log_match_end.log");
+
+    // fixture 脱敏自检：UUID 全零、玩家名统一 Test*。
+    for slice in raw.as_bytes().windows(36) {
+        if slice[8] == b'-'
+            && slice[13] == b'-'
+            && slice[18] == b'-'
+            && slice[23] == b'-'
+            && slice
+                .iter()
+                .enumerate()
+                .all(|(idx, &b)| matches!(idx, 8 | 13 | 18 | 23) || b.is_ascii_hexdigit())
+        {
+            assert_eq!(
+                slice, b"00000000-0000-0000-0000-000000000000",
+                "non-zero UUID leaked into match-end fixture"
+            );
+        }
+    }
+    for line in raw.lines() {
+        if let Some(event) = parse_line(line) {
+            if let LogEvent::Room(room) = &event {
+                for player in &room.players {
+                    assert!(
+                        player.player_name == "TestPlayer"
+                            || player.player_name == "TestOpponent",
+                        "unredacted player name in fixture"
+                    );
+                }
+            }
+        }
+    }
+
+    let mut engine = MatchEngine::new();
+    let mut completions = Vec::new();
+    for line in raw.lines() {
+        if let Some(event) = parse_line(line) {
+            engine.feed(&event);
+        }
+        completions.extend(engine.drain_completed_matches());
+    }
+
+    assert_eq!(
+        completions.len(),
+        1,
+        "real match-end fixture must produce exactly one completion, got {completions:?}"
+    );
+    let completed = &completions[0];
+    assert!(completed.match_id.is_some(), "match_id must be captured");
+    assert!(
+        matches!(completed.result.as_str(), "win" | "loss"),
+        "unexpected result: {}",
+        completed.result
+    );
+    assert_eq!(completed.turns, 8, "real fixture turn count");
+    assert_eq!(completed.opponent_name, "TestOpponent");
+    assert_eq!(completed.format_key, "constructed.ai_bot");
+    assert!(
+        !completed.initial_deck.is_empty(),
+        "ConnectResp deck must be captured"
+    );
+    assert!(!engine.state().active, "engine must leave active state");
+    assert!(
+        engine.match_id().is_none(),
+        "match id must be cleared after completion"
+    );
+}
+

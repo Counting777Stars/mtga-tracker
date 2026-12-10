@@ -16,7 +16,18 @@ use mtga_tracker_lib::overlay::manager::{
 };
 use mtga_tracker_lib::overlay::win32::StubOverlayPlatform;
 use mtga_tracker_lib::traits::OverlayPlatform;
-use tempfile::TempDir;
+
+/// 测试临时目录统一落在 `src-tauri/target/tmp`（已 gitignore），不依赖系统 %TEMP%。
+fn test_tempdir() -> tempfile::TempDir {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join("tmp")
+        .join("tests");
+    std::fs::create_dir_all(&root).expect("create target/tmp/tests");
+    tempfile::Builder::new()
+        .tempdir_in(root)
+        .expect("create tempdir in target/tmp")
+}
 
 #[test]
 fn test_click_through_four_state_matrix_and_hotzones() {
@@ -228,7 +239,7 @@ fn test_draft_pack_alignment_across_16_9_16_10_and_21_9() {
 
 #[test]
 fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
-    let tmp = TempDir::new().expect("tempdir");
+    let tmp = test_tempdir();
     let db = Database::open(&tmp.path().join("phase2.sqlite")).expect("open db");
 
     let def_cal = load_draft_calibration(&db).expect("load default cal");

@@ -4,18 +4,20 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— **Tauri 
 
 严格只读：只尾追官方 `Player.log` 与以 `?mode=ro` 打开 `.mtga` 卡库，不碰游戏内存、不修改游戏文件、不模拟任何操作。
 
-> 本项目与 Wizards of the Coast LLC 无关，不包含官方卡图、卡库或版权字体；卡牌名称与规则文本版权归 WotC 所有。
+> 本项目与 Wizards of the Coast LLC 无关，不包含官方卡图、版权字体或官方规则文本；内置 seed 仅含**有限的卡牌中英名称与系列名映射**（不含卡图/规则文本/完整卡库），卡牌名称与规则文本版权归 WotC 所有。第三方许可见 [THIRD-PARTY-NOTICES.md](docs/THIRD-PARTY-NOTICES.md)。
 
 ## 现状
 
 | 阶段 | 状态 |
 |---|---|
-| Phase 1 三层混合建库（seed / .mtga / mtgch / Scryfall） | ✅ 放行 |
-| Phase 2 悬浮窗 UI + Win32 高 DPI 穿透 | ✅ 放行（2026-12-07 实机终验） |
-| Phase 3 实时对局（`Player.log` 尾追 + GRE 状态机 + 悬浮窗信息） | 🚧 主链路可用；外观/客户端重构（3d-3）待做；近期一组交互改动（3g/3h）因实机回归已回退 |
-| Phase 4–6 17Lands 评分 / 威胁评估 / 账号与打包 | ⏳ 待施工 |
+| Phase 1 三层混合建库（seed / .mtga / mtgch / Scryfall） | ✅ 已验收 |
+| Phase 2 悬浮窗 UI + Win32 高 DPI 穿透 | ✅ 已验收 |
+| Phase 3 实时对局（`Player.log` 尾追 + GRE 状态机 + 悬浮窗）与 Dashboard/调试台/导出 | ✅ 已验收（发布标签见 [Tags](https://github.com/Counting777Stars/mtga-tracker/tags)） |
+| Phase 4 限制赛战术引擎（17Lands 评分 / 威胁评估） | ⏳ 待施工 |
+| Phase 5 [Pro] 账号中心 / 轮抓选牌 / 三栏组牌 | ⏳ 待施工 |
+| Phase 6 轮抓复盘 / 战绩 / 双语打包 | ⏳ 待施工 |
 
-> 这是个人项目，仍在快速迭代；实机行为以最新提交为准。问题与设计讨论记录在 `reviews/`。
+> 个人项目快速迭代中；实机行为以 `develop` 最新提交为准。需求、缺陷与审查记录统一走 GitHub Issues/PR；长期架构决策见 [docs/adr/](docs/adr/)。
 
 ## 开发
 
@@ -42,10 +44,12 @@ cargo test -- --nocapture       # Rust 全量测试
 
 ## 文档
 
-- [HANDOFF.md](HANDOFF.md) —— 进度、模块索引、施工记录与下一步
-- [docs/mtga_tracker_spec.md](docs/mtga_tracker_spec.md) —— 完整施工蓝图
-- [AGENTS.md](AGENTS.md) —— 工程契约与红线
-- [reviews/](reviews/) —— 阶段审查单与交换记录
+- [HANDOFF.md](HANDOFF.md) —— 唯一工程交接快照（架构、模块职责、接口分类、命令）
+- [AGENTS.md](AGENTS.md) —— 工程契约、红线、目录约定与**文档权威表（SSOT）**
+- [docs/mtga_tracker_spec.md](docs/mtga_tracker_spec.md) —— 长期产品与架构蓝图
+- [docs/adr/](docs/adr/) —— 长期架构决策记录（ADR）
+- GitHub Issues/PR —— 需求、缺陷、独立审查与发布记录
+- [reviews/](reviews/) —— Phase 3 历史审查记录（**只读冻结**，不再新增）
 
 ## 许可证
 
@@ -56,6 +60,9 @@ cargo test -- --nocapture       # Rust 全量测试
 
 ## 署名
 
+- Mana 图标字体（mana-font）—— SIL OFL 1.1（字体）/ MIT（CSS），版权 Andrew Gioia
 - 17Lands Public Datasets —— CC BY 4.0
-- 大学院废墟 mtgch.com / magic-cards-zhs —— CC BY-SA 4.0
+- 大学院废墟 mtgch.com / magic-cards-zhs —— CC BY-SA 4.0（seed 中文名/系列名子集）
 - Magic: The Gathering Arena 为 Wizards of the Coast LLC 版权
+
+完整许可与再分发说明见 [THIRD-PARTY-NOTICES.md](docs/THIRD-PARTY-NOTICES.md) 与 [`docs/licenses/`](docs/licenses/)。

@@ -65,7 +65,8 @@ export function mergeHydratedCard(base: CardMeta, fetched: CardMeta): CardMeta {
     localFrontImgPath: fetched.localFrontImgPath,
     localBackImgPath: fetched.localBackImgPath,
     frontImgLang: fetched.frontImgLang,
-    limitedRating: base.limitedRating ?? fetched.limitedRating,
+    // #9：真实评分优先；mock 预填值只在没有真实数据时兜底（Phase 4 将拆到独立 rating store）。
+    limitedRating: fetched.limitedRating ?? base.limitedRating,
   };
 }
 
@@ -748,9 +749,10 @@ export function createMockMatchState(): MatchOverlayState {
 
 export function sortPackCardsMtgaOrder(cards: DraftPickCandidate[]): DraftPickCandidate[] {
   const byScoreDesc = [...cards].sort((a, b) => b.score - a.score);
-  const rankByArena = new Map<number, number>();
+  // #10：按对象引用而非 arenaId 折叠，同名牌重复时 rank 仍唯一。
+  const rankByRef = new Map<DraftPickCandidate, number>();
   byScoreDesc.forEach((item, idx) => {
-    rankByArena.set(item.card.arenaId, idx + 1);
+    rankByRef.set(item, idx + 1);
   });
 
   // Real MTGA `.mtga` `Order_MythicToCommon` is ascending (`0=Mythic, 1=Rare, 2=Uncommon, 3=Common, 4=Land`).
@@ -767,7 +769,7 @@ export function sortPackCardsMtgaOrder(cards: DraftPickCandidate[]): DraftPickCa
     .map((item, idx) => ({
       ...item,
       gridIndex: idx,
-      rank: rankByArena.get(item.card.arenaId) ?? idx + 1,
+      rank: rankByRef.get(item) ?? idx + 1,
     }));
 }
 
