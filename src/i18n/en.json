@@ -141,6 +141,22 @@
       "removal": "Potential removal",
       "counter": "Counterspell",
       "flash": "Flash"
+    },
+    "threatSection": {
+      "title": "Threats & Open Mana",
+      "manual": "Manual",
+      "auto": "Auto",
+      "collapsedTricks": "{{count}} tricks",
+      "manaToggle": "{{color}} mana {{count}}",
+      "decrease": "Decrease open mana",
+      "increase": "Increase open mana",
+      "threatsHeading": "Threat monitor",
+      "tricksHeading": "Open-mana interactions",
+      "noThreats": "No high threats",
+      "noTricks": "No castable interactions",
+      "trick": "Interaction",
+      "attribution": "Ratings from 17Lands cache",
+      "attributionLocal": "Local heuristic (17Lands ratings not synced)"
     }
   },
   "health": {
