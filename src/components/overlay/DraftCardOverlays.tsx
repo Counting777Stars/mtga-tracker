@@ -203,7 +203,7 @@ export function DraftCardOverlays() {
 
         return (
           <DraftPackCardSlot
-            key={`draft-slot-${candidate.card.arenaId}`}
+            key={`draft-slot-${candidate.gridIndex}`}
             candidate={candidate}
             rect={rect}
             frameClass={frameClass}

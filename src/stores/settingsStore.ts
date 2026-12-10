@@ -2,11 +2,13 @@ import { create } from "zustand";
 import i18n from "@/i18n";
 import { setDevtoolsTelemetryEnabled } from "@/lib/devtoolsTelemetry";
 import { getAppPreferences, setAppPreferences } from "@/lib/tauri";
-import type { AppPreferences, Locale } from "@/types/tracker";
+import type { AppError, AppPreferences, Locale } from "@/types/tracker";
 
 let localPrefsRev = 0;
 let pendingSaveCount = 0;
 let saveQueue: Promise<void> = Promise.resolve();
+/** 最近一次后端确认的偏好快照，用于保存失败回滚。 */
+let lastPersistedPrefs: AppPreferences | null = null;
 
 interface SettingsState {
   locale: Locale;
@@ -14,6 +16,8 @@ interface SettingsState {
   showOverlayOnStart: boolean;
   developerMode: boolean;
   hydrated: boolean;
+  lastSaveError: AppError | null;
+  clearLastSaveError: () => void;
   hydratePreferences: () => Promise<AppPreferences>;
   applyPreferencesFromEvent: (prefs: AppPreferences) => void;
   setLocale: (locale: Locale) => void;
@@ -24,17 +28,20 @@ interface SettingsState {
 
 function enqueuePreferencePersist(
   readLatest: () => AppPreferences,
-  applyCanonical: (prefs: AppPreferences) => void
+  applyCanonical: (prefs: AppPreferences) => void,
+  onError: (error: unknown) => void
 ) {
   pendingSaveCount += 1;
   saveQueue = saveQueue
     .then(async () => {
       const snapshot = readLatest();
       const saved = await setAppPreferences(snapshot);
+      lastPersistedPrefs = saved;
       applyCanonical(saved);
     })
-    .catch(() => {
-      // Errors are surfaced on explicit user actions; keep queue flowing.
+    .catch((error: unknown) => {
+      // #11：保存失败不再静默吞掉——保留队尾、回滚乐观值并暴露错误给 UI。
+      onError(error);
     })
     .finally(() => {
       pendingSaveCount = Math.max(0, pendingSaveCount - 1);
@@ -55,6 +62,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       void i18n.changeLanguage(prefs.locale);
     }
     setDevtoolsTelemetryEnabled(prefs.developerMode ?? false);
+    lastPersistedPrefs = prefs;
     set({
       locale: prefs.locale,
       preferredArtLang: prefs.preferredArtLang,
@@ -65,19 +73,38 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
   };
 
   const persistCurrent = () => {
-    enqueuePreferencePersist(buildPrefs, (saved) => {
-      if (pendingSaveCount <= 1) {
-        if (i18n.language !== saved.locale) {
-          void i18n.changeLanguage(saved.locale);
+    enqueuePreferencePersist(
+      buildPrefs,
+      (saved) => {
+        if (pendingSaveCount <= 1) {
+          if (i18n.language !== saved.locale) {
+            void i18n.changeLanguage(saved.locale);
+          }
+          set({
+            locale: saved.locale,
+            preferredArtLang: saved.preferredArtLang,
+            showOverlayOnStart: saved.showOverlayOnStart ?? false,
+            developerMode: saved.developerMode ?? false,
+            lastSaveError: null,
+          });
         }
-        set({
-          locale: saved.locale,
-          preferredArtLang: saved.preferredArtLang,
-          showOverlayOnStart: saved.showOverlayOnStart ?? false,
-          developerMode: saved.developerMode ?? false,
-        });
+      },
+      (error) => {
+        // 回滚到后端最后确认的偏好，并暴露错误（由 Dashboard ErrorBanner 渲染）。
+        if (lastPersistedPrefs) {
+          applyPrefs(lastPersistedPrefs);
+        }
+        const appError =
+          error && typeof error === "object" && "code" in error
+            ? (error as AppError)
+            : {
+                code: "UNKNOWN",
+                message: error instanceof Error ? error.message : String(error),
+                retryable: true,
+              };
+        set({ lastSaveError: appError });
       }
-    });
+    );
   };
 
   return {
@@ -86,6 +113,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     showOverlayOnStart: false,
     developerMode: false,
     hydrated: false,
+    lastSaveError: null,
+
+    clearLastSaveError: () => set({ lastSaveError: null }),
 
     hydratePreferences: async () => {
       const startRev = localPrefsRev;
@@ -106,6 +136,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       if (pendingSaveCount > 0) {
         return;
       }
+      localPrefsRev += 1;
       applyPrefs(prefs);
     },
 

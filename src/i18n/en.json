@@ -387,5 +387,12 @@
       "failed": "Export failed",
       "dismiss": "Dismiss"
     }
+  },
+  "sets": {
+    "ECL": "Lorwyn Eclipsed",
+    "DSK": "Duskmourn",
+    "FDN": "Foundations",
+    "BLB": "Bloomburrow",
+    "MH3": "Modern Horizons 3"
   }
 }
