@@ -259,6 +259,47 @@ fn lands_and_tokens_are_not_threats() {
 }
 
 #[test]
+fn intrinsic_flying_detection_ignores_removal_text() {
+    let flier = profile(70050, "Flier", &["creature"], "common", Some(2), Some(2), "{1}{U}", "Flying.");
+    assert!(flier.has_intrinsic_flying());
+    let flier_with_keywords = profile(
+        70051,
+        "Flier Keywords",
+        &["creature"],
+        "rare",
+        Some(3),
+        Some(3),
+        "{2}{U}",
+        "Flying, vigilance",
+    );
+    assert!(flier_with_keywords.has_intrinsic_flying());
+    let removal = profile(
+        70052,
+        "Removal",
+        &["instant"],
+        "common",
+        None,
+        None,
+        "{1}{W}",
+        "Destroy target creature with flying.",
+    );
+    assert!(!removal.has_intrinsic_flying());
+    let anthem = profile(
+        70053,
+        "Anthem",
+        &["enchantment"],
+        "uncommon",
+        None,
+        None,
+        "{2}{W}",
+        "Creatures you control with flying get +1/+1.",
+    );
+    assert!(!anthem.has_intrinsic_flying());
+    let no_text = profile(70054, "Vanilla", &["creature"], "common", Some(2), Some(2), "{1}{G}", "");
+    assert!(!no_text.has_intrinsic_flying());
+}
+
+#[test]
 fn scores_are_clamped_and_tiered() {
     assert_eq!(tier_for_score(99), "S");
     assert_eq!(tier_for_score(85), "S");

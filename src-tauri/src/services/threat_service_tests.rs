@@ -223,6 +223,39 @@ fn invalidate_reloads_ratings_for_new_rows() {
 }
 
 #[test]
+fn constructed_matches_keep_meta_format_key_without_limited_items() {
+    let db = Arc::new(seed_db());
+    let service = ThreatService::new(Arc::clone(&db));
+    let mut constructed = state();
+    constructed.set_code = String::new();
+    constructed.format_category = "constructed".to_string();
+    constructed.format_key = "constructed.play".to_string();
+    constructed.opponent_cards.clear();
+    constructed.opponent_played_cards.clear();
+
+    let prediction = service.predict(&constructed, &ManualOpenManaPayload::default(), Some("m"));
+    assert_eq!(prediction.meta_format_key.as_deref(), Some("standard"));
+    assert!(prediction.items.is_empty());
+    assert_eq!(prediction.ratings_source, "local_heuristic");
+}
+
+#[test]
+fn invalidate_after_sync_does_not_re_alert_an_existing_bomb() {
+    let db = Arc::new(seed_db());
+    let service = ThreatService::new(Arc::clone(&db));
+    let first = service.predict(&state(), &ManualOpenManaPayload::default(), Some("m"));
+    assert!(first.bomb_alert.is_some());
+
+    service.invalidate();
+    let after_sync = service.predict(&state(), &ManualOpenManaPayload::default(), Some("m"));
+    assert!(
+        after_sync.bomb_alert.is_none(),
+        "same-game bomb must not be re-alerted after a ratings cache reload"
+    );
+    assert!(!after_sync.items.is_empty());
+}
+
+#[test]
 fn service_never_blocks_on_network() {
     // Sanity guard: predict() only touches SQLite; it must complete synchronously.
     let db = Arc::new(seed_db());

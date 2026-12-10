@@ -84,8 +84,16 @@ impl ThreatService {
         match_id: Option<&str>,
     ) -> ThreatPredictionSnapshot {
         let now_ms = Utc::now().timestamp_millis();
-        if !state.active || state.set_code.trim().is_empty() {
+        if !state.active {
             return ThreatPredictionSnapshot::empty(now_ms);
+        }
+        let meta_key = meta_format_key(&state.format_key).map(str::to_string);
+        if state.set_code.trim().is_empty() {
+            // Constructed/Brawl matches have no limited set: keep the 4B format key but
+            // do not touch the DB or produce limited items.
+            let mut snapshot = ThreatPredictionSnapshot::empty(now_ms);
+            snapshot.meta_format_key = meta_key;
+            return snapshot;
         }
 
         let mut cache = match self.cache.lock() {
@@ -106,8 +114,7 @@ impl ThreatService {
             cache.bomb = None;
         }
 
-        let open_mana = if manual.enabled {
-            OpenMana {
+        let open_mana = if manual.enabled {            OpenMana {
                 total: u32::from(manual.total),
                 colors: manual
                     .colors
@@ -128,7 +135,6 @@ impl ThreatService {
             }
         };
 
-        let meta_key = meta_format_key(&state.format_key).map(str::to_string);
         let mut snapshot = evaluate(state, &cache.context, &open_mana, meta_key, now_ms);
         self.update_bomb_alert(&mut cache, &mut snapshot, now_ms);
         snapshot
@@ -177,7 +183,9 @@ impl ThreatService {
         cache.set_code = set_code.to_string();
         cache.loaded = true;
         cache.bomb = None;
-        cache.alerted.clear();
+        // `alerted` is intentionally NOT cleared here: reloading after a ratings sync
+        // must not re-alert a bomb that is already on the battlefield. Per-game reset
+        // is handled by the `game_key` change above.
     }
 
     fn update_bomb_alert(

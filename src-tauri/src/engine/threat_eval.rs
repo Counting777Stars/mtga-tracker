@@ -47,6 +47,20 @@ impl CardProfile {
     fn has_text(&self, needle: &str) -> bool {
         self.en_text.to_ascii_lowercase().contains(needle)
     }
+
+    /// Intrinsic flying only: the keyword sentence itself (`Flying.` / `Flying, vigilance`).
+    /// Avoids false positives such as `Destroy target creature with flying.` or
+    /// `creatures with flying get +1/+1` (spec §6.1 warning).
+    pub fn has_intrinsic_flying(&self) -> bool {
+        self.en_text
+            .to_ascii_lowercase()
+            .split(['\n', '.'])
+            .any(|sentence| {
+                sentence
+                    .trim_start_matches(|ch: char| ch.is_whitespace() || ch == ',' || ch == ';')
+                    .starts_with("flying")
+            })
+    }
 }
 
 /// Cached 17Lands metrics for one card.
@@ -152,7 +166,7 @@ pub fn score_threat(card: &CardProfile, rating: Option<&RatingProfile>) -> (i32,
                 });
             }
         }
-        if card.has_text("flying") {
+        if card.has_intrinsic_flying() {
             score += 8.0;
             reasons.push(ThreatPredictionReason {
                 key: "overlay.threatReasons.flying".to_string(),
@@ -185,7 +199,7 @@ pub fn score_threat(card: &CardProfile, rating: Option<&RatingProfile>) -> (i32,
             score += ((stats - 8.0) * 0.8).min(6.0);
         }
     }
-    if card.has_text("flying") && rating.is_some() {
+    if card.has_intrinsic_flying() && rating.is_some() {
         score += 3.0;
         reasons.push(ThreatPredictionReason {
             key: "overlay.threatReasons.flying".to_string(),

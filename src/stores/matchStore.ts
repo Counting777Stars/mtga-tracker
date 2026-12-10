@@ -19,6 +19,7 @@ import {
   MOCK_LIMITED_TRICKS_POOL,
 } from "@/mock/mockData";
 import { recordDevtoolsEvent } from "@/lib/devtoolsTelemetry";
+import { applyBombDismissal, liveBombKey } from "@/lib/bombAlert";
 import { scenarioArenaIds } from "@/mock/matchScenarios";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type {
@@ -78,6 +79,9 @@ const translate = (
 /** 当前牌库视图偏好；派生函数在所有 set 回调外读取，避免逐个调用点加参数。 */
 let currentDeckView: MatchDeckViewPrefs = { ...DEFAULT_DECK_VIEW };
 
+/** Phase 4A-2：live 炸弹提示被用户关闭后的 key（`arenaId:untilMs`）；新炸弹 key 不同会重新显示。 */
+let dismissedBombKey: string | null = null;
+
 /**
  * live 模式尚未收到任何快照时的空态（不回落 Mock，否则开机首帧会误显 30 张假牌）。
  * `inMatch: false` 会让 Overlay 只渲染「等待 MTGA 对局开始…」胶囊。
@@ -117,11 +121,17 @@ function deriveMatchState(
   cardCache: Record<number, CardMeta>
 ): MatchOverlayState {
   if (dataMode === "live") {
-    return adaptLiveSnapshotToOverlayState(
+    const adapted = adaptLiveSnapshotToOverlayState(
       liveSnapshot ?? EMPTY_LIVE_SNAPSHOT,
       cardCache,
       translate,
       currentDeckView
+    );
+    return applyBombDismissal(
+      adapted,
+      "live",
+      liveSnapshot,
+      dismissedBombKey
     );
   }
   return mockState;
@@ -237,22 +247,30 @@ function collectMockArenaIds(
   return collectValidIds(ids);
 }
 
+/** 单帧快照里需要水合的 arenaId（含 Phase 4A-2 预测的威胁/互动/炸弹卡）。 */
+export function collectSnapshotArenaIds(snapshot: MatchLiveSnapshot): number[] {
+  const ids: number[] = [];
+  for (const count of snapshot.playerDeck) ids.push(count.arenaId);
+  for (const count of snapshot.opponentPlayed) ids.push(count.arenaId);
+  for (const entry of snapshot.playerGraveyard) ids.push(entry.arenaId);
+  for (const entry of snapshot.playerExile) ids.push(entry.arenaId);
+  for (const entry of snapshot.opponentGraveyard) ids.push(entry.arenaId);
+  for (const entry of snapshot.opponentExile) ids.push(entry.arenaId);
+  ids.push(...snapshot.opponentRevealedHandGrpIds);
+  ids.push(...snapshot.opponentOpenManaLandGrpIds);
+  const prediction = snapshot.threatPrediction;
+  if (prediction) {
+    for (const item of prediction.items) ids.push(item.arenaId);
+    if (prediction.bombAlert) ids.push(prediction.bombAlert.arenaId);
+  }
+  return collectValidIds(ids);
+}
+
 /** 当前对局「已见」的 arenaId：live 优先用最新快照，否则回退到 mock 数据。 */
 function collectSeenArenaIds(state: MatchStoreState): number[] {
-  const ids: number[] = [];
   const snapshot = state.dataMode === "live" ? state.liveSnapshot : null;
   if (snapshot) {
-    for (const count of snapshot.playerDeck) ids.push(count.arenaId);
-    for (const count of snapshot.opponentPlayed) ids.push(count.arenaId);
-    ids.push(...snapshot.opponentRevealedHandGrpIds);
-    ids.push(...snapshot.opponentOpenManaLandGrpIds);
-    // Phase 4A-2：预测里的威胁/互动/炸弹卡也要水合（否则只显示占位卡）。
-    const prediction = snapshot.threatPrediction;
-    if (prediction) {
-      for (const item of prediction.items) ids.push(item.arenaId);
-      if (prediction.bombAlert) ids.push(prediction.bombAlert.arenaId);
-    }
-    return collectValidIds(ids);
+    return collectSnapshotArenaIds(snapshot);
   }
   return collectMockArenaIds(state.mockState, state.tricksPool);
 }
@@ -586,9 +604,18 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
   },
 
   dismissBombAlert: () => {
-    // Phase 4A-2：live 模式的炸弹提示由后端 `bombAlert` 窗口期控制，这里不能
-    // 切换 dataMode（否则会把实时悬浮窗打回 Mock）。Mock 模式才本地清空。
-    if (get().dataMode !== "mock") {
+    // Phase 4A-2：live 模式的炸弹提示由后端 `bombAlert` 窗口期控制；这里只记录
+    // 「本窗口已关闭」并重算派生态，绝不能切换 dataMode（否则会把实时悬浮窗打回 Mock）。
+    if (get().dataMode === "live") {
+      dismissedBombKey = liveBombKey(get().liveSnapshot);
+      set((state) => ({
+        matchState: deriveMatchState(
+          "live",
+          state.liveSnapshot,
+          state.mockState,
+          state.cardCache
+        ),
+      }));
       return;
     }
     const current = get().mockState;

@@ -51,7 +51,10 @@ import {
   computeSafe16By9Viewport,
   useLayoutStore,
 } from "@/stores/layoutStore";
-import { useMatchStore } from "@/stores/matchStore";
+import {
+  collectSnapshotArenaIds,
+  useMatchStore,
+} from "@/stores/matchStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { CalibrationState } from "@/types/tracker";
 
@@ -199,14 +202,7 @@ export function OverlayApp() {
       onMatchUpdate((snapshot) => {
         const store = useMatchStore.getState();
         store.applyMatchUpdate(snapshot);
-        store.ensureCards([
-          ...snapshot.playerDeck.map((count) => count.arenaId),
-          ...snapshot.playerGraveyard.map((entry) => entry.arenaId),
-          ...snapshot.playerExile.map((entry) => entry.arenaId),
-          ...snapshot.opponentPlayed.map((count) => count.arenaId),
-          ...snapshot.opponentRevealedHandGrpIds,
-          ...snapshot.opponentOpenManaLandGrpIds,
-        ]);
+        store.ensureCards(collectSnapshotArenaIds(snapshot));
       }),
       onCardsImagesHydrated((items) => {
         useMatchStore.getState().hydrateCards(items);
@@ -287,14 +283,7 @@ export function OverlayApp() {
       .then((snapshot) => {
         const store = useMatchStore.getState();
         store.applyMatchUpdate(snapshot);
-        store.ensureCards([
-          ...snapshot.playerDeck.map((count) => count.arenaId),
-          ...snapshot.playerGraveyard.map((entry) => entry.arenaId),
-          ...snapshot.playerExile.map((entry) => entry.arenaId),
-          ...snapshot.opponentPlayed.map((count) => count.arenaId),
-          ...snapshot.opponentRevealedHandGrpIds,
-          ...snapshot.opponentOpenManaLandGrpIds,
-        ]);
+        store.ensureCards(collectSnapshotArenaIds(snapshot));
       })
       .catch(() => undefined);
 
