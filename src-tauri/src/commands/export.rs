@@ -249,6 +249,15 @@ pub async fn open_export_dir(
 mod tests {
     use super::*;
 
+    fn export_tmp_root() -> PathBuf {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join("tests");
+        std::fs::create_dir_all(&root).expect("create target/tmp/tests");
+        root
+    }
+
     #[test]
     fn sanitize_strips_path_traversal_and_invalid_chars() {
         assert_eq!(sanitize_file_name("../../etc/passwd"), "passwd.json");
@@ -269,7 +278,7 @@ mod tests {
 
     #[test]
     fn save_to_dir_creates_directory_and_writes_file() {
-        let dir = std::env::temp_dir().join(format!(
+        let dir = export_tmp_root().join(format!(
             "mtga-export-test-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -287,7 +296,7 @@ mod tests {
 
     #[test]
     fn resolve_within_dir_rejects_outside_paths() {
-        let root = std::env::temp_dir().join(format!(
+        let root = export_tmp_root().join(format!(
             "mtga-export-within-{}-{}",
             std::process::id(),
             std::time::SystemTime::now()
@@ -299,7 +308,7 @@ mod tests {
         let inside = root.join("a.json");
         std::fs::write(&inside, "x").expect("write");
         assert!(resolve_within_dir(&root, &inside).is_some());
-        let outside = std::env::temp_dir().join("mtga-export-outside.json");
+        let outside = export_tmp_root().join(format!("mtga-export-outside-{}.json", std::process::id()));
         std::fs::write(&outside, "x").expect("write outside");
         assert!(resolve_within_dir(&root, &outside).is_none());
         let _ = std::fs::remove_dir_all(&root);

@@ -171,6 +171,26 @@ fn read_windows_registry_str(_use_hkcu: bool, _subkey: &str, _value_name: &str) 
     None
 }
 
+/// 本机实际存在的盘符（禁止硬编码 C–F，AGENTS 红线 4）。
+///
+/// 使用 `GetLogicalDrives` 位掩码；非 Windows 返回空（本项目仅支持 Windows 目标）。
+#[cfg(windows)]
+fn logical_drive_letters() -> Vec<char> {
+    use windows::Win32::Storage::FileSystem::GetLogicalDrives;
+
+    // SAFETY: GetLogicalDrives 无参数、无失败副作用；返回值位 0..25 对应 A..Z。
+    let mask = unsafe { GetLogicalDrives() };
+    (0..26u32)
+        .filter(|bit| mask & (1u32 << bit) != 0)
+        .map(|bit| (b'A' + bit as u8) as char)
+        .collect()
+}
+
+#[cfg(not(windows))]
+fn logical_drive_letters() -> Vec<char> {
+    Vec::new()
+}
+
 fn steam_root_candidates() -> Vec<PathBuf> {
     let mut roots: Vec<PathBuf> = Vec::new();
     let reg_queries = [
@@ -183,7 +203,7 @@ fn steam_root_candidates() -> Vec<PathBuf> {
             roots.push(PathBuf::from(found));
         }
     }
-    for drive in ["C", "D", "E", "F"] {
+    for drive in logical_drive_letters() {
         roots.push(PathBuf::from(format!("{drive}:\\Program Files (x86)\\Steam")));
         roots.push(PathBuf::from(format!("{drive}:\\Program Files\\Steam")));
         roots.push(PathBuf::from(format!("{drive}:\\Steam")));
@@ -232,7 +252,7 @@ pub fn find_mtga_install_dir(override_dir: Option<&Path>) -> Option<PathBuf> {
         }
     }
 
-    for drive in ["C", "D", "E", "F"] {
+    for drive in logical_drive_letters() {
         candidates.push(PathBuf::from(format!(
             "{drive}:\\Program Files\\Wizards of the Coast\\MTGA"
         )));
@@ -397,5 +417,21 @@ pub fn run_health_check_sync(
         bepinex_detected: bepinex_db.is_some(),
         player_log_found: player_log.is_some(),
         detailed_logs_enabled,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detected_drive_letters_are_valid_uppercase_ascii() {
+        let mut drives = logical_drive_letters();
+        drives.sort_unstable();
+        drives.dedup();
+        for drive in drives {
+            assert!(drive.is_ascii_uppercase(), "unexpected drive letter: {drive}");
+            assert!(matches!(drive, 'A'..='Z'), "out of range: {drive}");
+        }
     }
 }

@@ -247,7 +247,18 @@ mod tests {
     use crate::engine::{MatchState, OpponentPlayed};
     use crate::models::{ManualOpenManaPayload, MatchLiveCardCount, MatchLiveSnapshot};
     use std::collections::BTreeMap;
-    use tempfile::TempDir;
+
+/// 测试临时目录统一落在 `src-tauri/target/tmp`（已 gitignore），不依赖系统 %TEMP%。
+fn snapshot_tempdir() -> tempfile::TempDir {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("target")
+        .join("tmp")
+        .join("tests");
+    std::fs::create_dir_all(&root).expect("create target/tmp/tests");
+    tempfile::Builder::new()
+        .tempdir_in(root)
+        .expect("create tempdir in target/tmp")
+}
 
     fn frame(deck: Vec<(i64, i32)>, played: Vec<i64>) -> MatchLiveSnapshot {
         let card = |arena_id: i64, remaining: i32| MatchLiveCardCount {
@@ -315,7 +326,7 @@ mod tests {
 
     #[test]
     fn opponent_played_keeps_graveyard_and_exile_entries() {
-        let tmp = TempDir::new().expect("tempdir");
+        let tmp = snapshot_tempdir();
         let db = Database::open(&tmp.path().join("snapshot.sqlite")).expect("open db");
         let mut state = MatchState::default();
         state.opponent_played_cards = vec![

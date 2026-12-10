@@ -119,6 +119,18 @@ fn copy_dir_all(source: &Path, target: &Path) -> io::Result<()> {
 mod tests {
     use super::*;
 
+    /// 测试临时目录隔离到 `src-tauri/target/tmp/tests`（不依赖系统 %TEMP%）。
+    fn migration_tempdir() -> tempfile::TempDir {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("target")
+            .join("tmp")
+            .join("tests");
+        fs::create_dir_all(&root).expect("create target/tmp/tests");
+        tempfile::Builder::new()
+            .tempdir_in(root)
+            .expect("create tempdir in target/tmp")
+    }
+
     fn write_file(path: &Path, content: &str) {
         if let Some(parent) = path.parent() {
             fs::create_dir_all(parent).expect("mkdir");
@@ -128,14 +140,14 @@ mod tests {
 
     #[test]
     fn no_legacy_when_source_missing() {
-        let tmp = tempfile::TempDir::new().expect("tempdir");
+        let tmp = migration_tempdir();
         let outcome = migrate_dirs(&tmp.path().join("missing"), &tmp.path().join("new"));
         assert_eq!(outcome, MigrationOutcome::NoLegacy);
     }
 
     #[test]
     fn skips_when_target_non_empty() {
-        let tmp = tempfile::TempDir::new().expect("tempdir");
+        let tmp = migration_tempdir();
         let source = tmp.path().join("old");
         let target = tmp.path().join("new");
         write_file(&source.join("db.sqlite"), "old");
@@ -151,7 +163,7 @@ mod tests {
 
     #[test]
     fn migrates_or_copies_nested_tree() {
-        let tmp = tempfile::TempDir::new().expect("tempdir");
+        let tmp = migration_tempdir();
         let source = tmp.path().join("old");
         let target = tmp.path().join("new");
         write_file(&source.join("mtga_tracker.sqlite"), "db");
@@ -183,7 +195,7 @@ mod tests {
 
     #[test]
     fn empty_target_is_not_treated_as_migrated() {
-        let tmp = tempfile::TempDir::new().expect("tempdir");
+        let tmp = migration_tempdir();
         let source = tmp.path().join("old");
         let target = tmp.path().join("new");
         write_file(&source.join("db.sqlite"), "db");
@@ -202,7 +214,7 @@ mod tests {
 
     #[test]
     fn failed_when_rename_and_copy_both_fail() {
-        let tmp = tempfile::TempDir::new().expect("tempdir");
+        let tmp = migration_tempdir();
         let source = tmp.path().join("old");
         write_file(&source.join("db.sqlite"), "db");
         // 以普通文件作为 target 的父目录，rename/copy 都会失败。
