@@ -96,6 +96,39 @@ pub struct LimitedRating {
     pub grade: Option<String>,
 }
 
+/// Phase 4A：17Lands 评分缓存里单个赛制的状态（DevTools 只读观察）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LimitedRatingsFormatStatus {
+    pub format: String,
+    pub cards: i64,
+    pub fetched_at: Option<i64>,
+    pub stale: bool,
+}
+
+/// Phase 4A：17Lands 评分缓存状态。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LimitedRatingsStatus {
+    pub set_code: String,
+    pub ttl_seconds: i64,
+    pub in_flight: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    pub formats: Vec<LimitedRatingsFormatStatus>,
+}
+
+/// Phase 4A：`sync_limited_set` 的结果。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LimitedRatingsSyncResult {
+    pub set_code: String,
+    pub formats_synced: Vec<String>,
+    pub rows: i64,
+    pub skipped: bool,
+    pub fetched_at: i64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct CardMeta {

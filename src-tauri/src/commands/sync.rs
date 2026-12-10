@@ -2,7 +2,9 @@ use tauri::State;
 
 use crate::db::repo;
 use crate::error::AppError;
-use crate::models::{CardMeta, DbStats, SyncSummary};
+use crate::models::{
+    CardMeta, DbStats, LimitedRatingsStatus, LimitedRatingsSyncResult, SyncSummary,
+};
 use crate::state::AppState;
 
 #[tauri::command]
@@ -33,5 +35,27 @@ pub async fn lookup_card(
     state
         .sync_service
         .resolve_card(arena_id, &lang, fetch)
+        .await
+}
+
+/// Phase 4A：17Lands 限制赛评分缓存状态（只读，不触发网络）。
+#[tauri::command]
+pub async fn get_limited_ratings_status(
+    state: State<'_, AppState>,
+    set_code: String,
+) -> Result<LimitedRatingsStatus, AppError> {
+    state.limited_ratings.status(&set_code).await
+}
+
+/// Phase 4A：拉取并合并某 set 的 17Lands 评分（串行、单飞、7 天 TTL）。
+#[tauri::command]
+pub async fn sync_limited_set(
+    state: State<'_, AppState>,
+    set_code: String,
+    force: Option<bool>,
+) -> Result<LimitedRatingsSyncResult, AppError> {
+    state
+        .limited_ratings
+        .sync_set(&set_code, force.unwrap_or(false))
         .await
 }

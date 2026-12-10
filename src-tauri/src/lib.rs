@@ -26,14 +26,16 @@ use tracing::{info, warn};
 
 use crate::commands::{
     dispatch_overlay_mock_control, exit_app, get_app_preferences, get_db_stats,
-    get_draft_calibration, get_live_match_snapshot, get_match_deck_view,
+    get_draft_calibration, get_live_match_snapshot, get_limited_ratings_status,
+    get_match_deck_view,
     get_export_dir, get_overlay_appearance, get_overlay_layout,
     lookup_card, lookup_cards_batch, open_export_dir, run_health_check, save_draft_calibration,
     save_export_file,
     save_overlay_appearance, save_overlay_layout,
     set_app_preferences, set_export_dir, set_interactive_hotzones, set_manual_open_mana,
     set_match_deck_view,
-    set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window, sync_local_and_mtgch,
+    set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window, sync_limited_set,
+    sync_local_and_mtgch,
     toggle_overlay_window,
 };
 use crate::config::AppPaths;
@@ -46,7 +48,7 @@ use crate::overlay::manager::{
 };
 use crate::overlay::poll_loop::spawn_overlay_polling_loop;
 use crate::overlay::win32::create_overlay_platform;
-use crate::services::MatchService;
+use crate::services::{LimitedRatingsService, MatchService};
 use crate::state::AppState;
 use crate::sync::CardSyncService;
 use crate::traits::{InferenceProvider, LocalHeuristicInferenceProvider, OverlayPlatform};
@@ -170,6 +172,9 @@ pub fn run() {
 
             let sync_service =
                 Arc::new(CardSyncService::new(paths.clone(), Arc::clone(&db)).map_err(|e| e.message)?);
+            // Phase 4A-1：17Lands 评分缓存服务（不自动联网；由命令/后续阶段触发）。
+            let limited_ratings =
+                Arc::new(LimitedRatingsService::new(Arc::clone(&db)).map_err(|e| e.message)?);
             let inference_provider: Arc<dyn InferenceProvider> =
                 Arc::new(LocalHeuristicInferenceProvider);
 
@@ -263,6 +268,7 @@ pub fn run() {
                 paths,
                 db,
                 sync_service,
+                limited_ratings,
                 overlay_platform,
                 overlay_controller,
                 inference_provider,
@@ -275,6 +281,8 @@ pub fn run() {
             run_health_check,
             get_db_stats,
             sync_local_and_mtgch,
+            get_limited_ratings_status,
+            sync_limited_set,
             lookup_card,
             lookup_cards_batch,
             get_live_match_snapshot,
