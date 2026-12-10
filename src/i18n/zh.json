@@ -60,7 +60,7 @@
     "simulateDraw": "模拟抓牌扫光",
     "triggerBomb": "触发 S/A 高威胁预警",
     "resetMock": "重置 Mock 数据",
-    "followFocus": "离开 MTGA 窗口时自动隐藏",
+    "followFocus": "离开 MTGA / 本应用窗口时自动隐藏",
     "browserPreview": "浏览器独立预览：",
     "playerDeckTitle": "己方牌库",
     "libraryCount": "余 {{count}} 张",
@@ -287,7 +287,7 @@
     "behavior": {
       "title": "行为",
       "followFocus": "焦点跟随",
-      "followFocusHint": "MTGA 聚焦时自动显示，失焦后隐藏。",
+      "followFocusHint": "MTGA / 本应用聚焦时自动显示，离开后隐藏。",
       "showOverlayOnStart": "启动显示悬浮窗",
       "showOverlayOnStartHint": "开启后启动即显示悬浮窗（默认关闭）。",
       "locale": "界面语言",
