@@ -20,6 +20,7 @@ interface DraggableOverlayPanelProps {
 
 export function DraggableOverlayPanel({
   panelKey,
+  title,
   widthPx,
   zIndexClass = "z-10",
   compactFrame = false,
@@ -108,8 +109,45 @@ export function DraggableOverlayPanel({
     void persistAllLayout();
   };
 
+  // #49 a11y：编辑态支持方向键微调（Shift 加速），复用与拖拽相同的锚点/持久化路径。
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (!isEditMode) {
+      return;
+    }
+    const step = e.shiftKey ? 10 : 1;
+    const delta: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const move = delta[e.key];
+    if (!move) {
+      return;
+    }
+    e.preventDefault();
+    const nextX = Math.max(
+      8,
+      Math.min((gameRect.width || 1280) - widthPx - 8, clampedX + move[0])
+    );
+    const nextY = Math.max(
+      8,
+      Math.min((gameRect.height || 720) - 44, clampedY + move[1])
+    );
+    setPanelAnchor(panelKey, {
+      x: Math.round(nextX),
+      y: Math.round(nextY),
+    });
+    onMoved?.();
+    void persistAllLayout();
+  };
+
   return (
     <section
+      role="group"
+      aria-label={title}
+      tabIndex={isEditMode ? 0 : -1}
+      onKeyDown={handleKeyDown}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}

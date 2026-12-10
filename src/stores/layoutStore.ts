@@ -12,7 +12,6 @@ import {
 let calibrationDebounceTimer: number | null = null;
 let localLayoutRev = 0;
 import type {
-  CursorPosEvent,
   DraftFrameHighlightMode,
   DraftGridCalibration,
   DraftLayoutMode,
@@ -105,14 +104,12 @@ interface LayoutStoreState {
   activeScene: OverlayMockScene;
   previewBackdrop: boolean;
   gameRect: GameRectEvent;
-  cursorPos: CursorPosEvent;
   draftCalibration: DraftGridCalibration;
   overlayLayout: OverlayLayoutConfig;
   setEditMode: (isEditMode: boolean, syncBackend?: boolean) => void;
   setActiveScene: (scene: OverlayMockScene) => void;
   setPreviewBackdrop: (enabled: boolean) => void;
   setGameRect: (rect: GameRectEvent) => void;
-  setCursorPos: (pos: CursorPosEvent) => void;
   setDraftLayoutMode: (mode: DraftLayoutMode) => void;
   setFrameHighlightMode: (mode: DraftFrameHighlightMode) => void;
   updateActiveDraftParam: (
@@ -137,7 +134,6 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
   activeScene: "match",
   previewBackdrop: !isTauriRuntime(),
   gameRect: initialGameRect(),
-  cursorPos: { x: -1, y: -1, visible: false },
   draftCalibration: createDefaultDraftCalibration(),
   overlayLayout: createDefaultOverlayLayout(),
 
@@ -151,7 +147,6 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
   setActiveScene: (activeScene) => set({ activeScene }),
   setPreviewBackdrop: (previewBackdrop) => set({ previewBackdrop }),
   setGameRect: (gameRect) => set({ gameRect }),
-  setCursorPos: (cursorPos) => set({ cursorPos }),
 
   setDraftLayoutMode: (mode) => {
     localLayoutRev += 1;
