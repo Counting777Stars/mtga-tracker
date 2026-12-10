@@ -39,6 +39,8 @@ export function DashboardApp() {
   const setLocale = useSettingsStore((s) => s.setLocale);
   const setPreferredArtLang = useSettingsStore((s) => s.setPreferredArtLang);
   const showOverlayOnStart = useSettingsStore((s) => s.showOverlayOnStart);
+  const lastSaveError = useSettingsStore((s) => s.lastSaveError);
+  const clearLastSaveError = useSettingsStore((s) => s.clearLastSaveError);
   const developerMode = useSettingsStore((s) => s.developerMode);
   const setShowOverlayOnStart = useSettingsStore((s) => s.setShowOverlayOnStart);
   const hydratePreferences = useSettingsStore((s) => s.hydratePreferences);
@@ -205,6 +207,11 @@ export function DashboardApp() {
 
         <main className="min-w-0 flex-1 space-y-6">
           {errorState && <ErrorBanner error={errorState} />}
+          {lastSaveError && (
+            <div onClick={clearLastSaveError} role="presentation">
+              <ErrorBanner error={lastSaveError} />
+            </div>
+          )}
 
           {activePage === "home" && (
             <HomePage

@@ -265,6 +265,13 @@ export const useLayoutStore = create<LayoutStoreState>((set, get) => ({
     ]);
   },
 
-  applyDraftCalibrationFromEvent: (cal) => set({ draftCalibration: cal }),
-  applyOverlayLayoutFromEvent: (layout) => set({ overlayLayout: layout }),
+  applyDraftCalibrationFromEvent: (cal) => {
+    localLayoutRev += 1;
+    set({ draftCalibration: cal });
+  },
+  applyOverlayLayoutFromEvent: (layout) => {
+    // #14-4：跨窗口事件也要 bump 本地版本号，避免慢水合覆盖较新事件。
+    localLayoutRev += 1;
+    set({ overlayLayout: layout });
+  },
 }));

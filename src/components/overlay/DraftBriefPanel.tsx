@@ -8,22 +8,13 @@ import type { ManaColor } from "@/types/tracker";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 
 const WUBRG: ManaColor[] = ["W", "U", "B", "R", "G"];
-const SET_NAME_ZH: Record<string, string> = {
-  ECL: "洛温：暗影笼罩",
-  DSK: "暮光骇境",
-  FDN: "基石",
-  BLB: "斑隆洛",
-  MH3: "摩登新篇3",
-};
 
 export function DraftBriefPanel() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const draftState = useDraftStore((s) => s.draftState);
   const code = draftState.setCode ?? "MTG";
-  const setLabel =
-    i18n.language.startsWith("zh") && SET_NAME_ZH[code]
-      ? `${SET_NAME_ZH[code]} (${code})`
-      : code;
+  const translated = t(`sets.${code}`, { defaultValue: "" });
+  const setLabel = translated ? `${translated} (${code})` : code;
 
   const top3 = useMemo(
     () =>
@@ -86,9 +77,9 @@ export function DraftBriefPanel() {
             {t("overlay.topRecommendations")}
           </div>
           {top3.map((cand) => (
-            <div key={`brief-top-${cand.card.arenaId}`} className="space-y-0.5">
+            <div key={`brief-top-${cand.card.arenaId}-${cand.gridIndex}`} className="space-y-0.5">
               <CardBar
-                hoverId={`brief-top-${cand.card.arenaId}`}
+                hoverId={`brief-top-${cand.card.arenaId}-${cand.gridIndex}`}
                 card={cand.card}
                 context="draft"
                 draftCandidate={cand}
