@@ -179,4 +179,42 @@ describe("matchAdapter threat prediction mapping", () => {
     expect(state.limitedTricks).toHaveLength(0);
     expect(state.recentBombAlert).toBeNull();
   });
+
+  it("sorts tricks by CMC then name (not by score)", () => {
+    const cheap = { ...card(201, "Zeta Cheap"), cmc: 1 };
+    const expensive = { ...card(202, "Alpha Expensive"), cmc: 4 };
+    const state = adaptLiveSnapshotToOverlayState(
+      snapshot({
+        schemaVersion: 1,
+        generatedAtMs: Date.now(),
+        ratingsSource: "local_heuristic",
+        items: [
+          {
+            kind: "trick",
+            arenaId: 202,
+            score: 90,
+            tier: "S",
+            timing: "open_mana",
+            sourceKind: "limited_set",
+            reasons: [],
+          },
+          {
+            kind: "trick",
+            arenaId: 201,
+            score: 40,
+            tier: "C",
+            timing: "open_mana",
+            sourceKind: "limited_set",
+            reasons: [],
+          },
+        ],
+        archetypeCandidates: [],
+      }),
+      { 201: cheap, 202: expensive },
+      translate
+    );
+    expect(state.limitedTricks.map((trick) => trick.card.arenaId)).toEqual([
+      201, 202,
+    ]);
+  });
 });

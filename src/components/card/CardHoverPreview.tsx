@@ -294,6 +294,11 @@ export function CardHoverPreview() {
               {trickTags && trickTags.length > 0 && (
                 <span className="text-accent-trick">{trickTags.join(" · ")}</span>
               )}
+              {threatItem && threatItem.reasons.length > 0 && (
+                <div className="w-full text-[10px] leading-snug text-text-secondary">
+                  {threatItem.reasons.join(" · ")}
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -13,7 +13,7 @@ use crate::engine::threat_types::{
     ThreatPredictionItem, ThreatPredictionReason, ThreatPredictionSnapshot, THREAT_SCHEMA_VERSION,
 };
 
-pub const MAX_THREAT_ITEMS: usize = 5;
+pub const MAX_THREAT_ITEMS: usize = 8;
 pub const MAX_TRICK_ITEMS: usize = 5;
 
 /// Card metadata needed by the scorer (built from `cards` rows by the service).
