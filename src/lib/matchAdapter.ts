@@ -1,5 +1,6 @@
 import type {
   CardMeta,
+  CombatTrickCandidate,
   DeckCardEntry,
   DeckSortKey,
   ManaColor,
@@ -7,6 +8,9 @@ import type {
   MatchLiveCardCount,
   MatchLiveSnapshot,
   MatchOverlayState,
+  ThreatItem,
+  ThreatPredictionReason,
+  ThreatPredictionSnapshot,
 } from "@/types/tracker";
 
 /**
@@ -21,7 +25,7 @@ import type {
  */
 export type MatchAdapterTranslate = (
   key: string,
-  options?: { defaultValue?: string }
+  options?: { defaultValue?: string; value?: number }
 ) => string;
 
 type CardCache = Record<number, CardMeta>;
@@ -224,6 +228,117 @@ function createEmptyManaColors(): Record<ManaColor, number> {
   return { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
 }
 
+function translateReasons(
+  reasons: ThreatPredictionReason[],
+  t: MatchAdapterTranslate
+): string[] {
+  return reasons.map((reason) =>
+    t(reason.key, {
+      defaultValue: reason.key,
+      ...(typeof reason.value === "number" ? { value: reason.value } : {}),
+    })
+  );
+}
+
+function ptTextOf(power?: number, toughness?: number): string {
+  if (typeof power !== "number" || typeof toughness !== "number") {
+    return "";
+  }
+  return `${power}/${toughness}`;
+}
+
+/** Phase 4A-2：Rust 轻量预测信封 → 既有 `ThreatItem`（仅 threat 类）。 */
+function buildPredictionThreats(
+  prediction: ThreatPredictionSnapshot | undefined,
+  cardCache: CardCache,
+  t: MatchAdapterTranslate
+): ThreatItem[] {
+  if (!prediction) {
+    return [];
+  }
+  const threats: ThreatItem[] = [];
+  for (const item of prediction.items) {
+    if (item.kind !== "threat") {
+      continue;
+    }
+    const card = cardCache[item.arenaId];
+    if (!card) {
+      continue;
+    }
+    const zone =
+      item.zone === "stack" || item.zone === "revealed_hand"
+        ? item.zone
+        : "battlefield";
+    threats.push({
+      instanceId: item.instanceId ?? item.arenaId,
+      card,
+      zone,
+      tier: item.tier,
+      threatScore: item.score,
+      ptText: ptTextOf(item.power, item.toughness),
+      isTapped: item.isTapped ?? false,
+      isToken: false,
+      count: Math.max(1, item.count ?? 1),
+      reasons: translateReasons(item.reasons, t),
+    });
+  }
+  return threats;
+}
+
+/** Phase 4A-2：开放费用互动候选（`kind === "trick"`）。 */
+function buildPredictionTricks(
+  prediction: ThreatPredictionSnapshot | undefined,
+  cardCache: CardCache,
+  t: MatchAdapterTranslate
+): CombatTrickCandidate[] {
+  if (!prediction) {
+    return [];
+  }
+  const tricks: CombatTrickCandidate[] = [];
+  for (const item of prediction.items) {
+    if (item.kind !== "trick") {
+      continue;
+    }
+    const card = cardCache[item.arenaId];
+    if (!card) {
+      continue;
+    }
+    tricks.push({
+      card,
+      tags: translateReasons(item.reasons, t),
+    });
+  }
+  return tricks;
+}
+
+/** Phase 4A-2：后端权威 `bombAlert`（窗口期内保留，避免每帧重复提示）。 */
+function buildPredictionBombAlert(
+  prediction: ThreatPredictionSnapshot | undefined,
+  cardCache: CardCache,
+  t: MatchAdapterTranslate
+): ThreatItem | null {
+  const bomb = prediction?.bombAlert;
+  if (!bomb || (prediction?.bombAlertUntilMs ?? 0) <= Date.now()) {
+    return null;
+  }
+  const card = cardCache[bomb.arenaId];
+  if (!card) {
+    return null;
+  }
+  return {
+    instanceId: bomb.instanceId ?? bomb.arenaId,
+    card,
+    zone: "battlefield",
+    tier: bomb.tier,
+    threatScore: bomb.score,
+    ptText: ptTextOf(bomb.power, bomb.toughness),
+    isTapped: bomb.isTapped ?? false,
+    isToken: false,
+    count: Math.max(1, bomb.count ?? 1),
+    reasons: translateReasons(bomb.reasons, t),
+  };
+}
+
 function buildManualOpenMana(
   manual: MatchLiveSnapshot["manualOpenMana"]
 ): MatchOverlayState["opponentOpenMana"] {
@@ -297,12 +412,15 @@ export function adaptLiveSnapshotToOverlayState(
     opponentGraveyard: buildZoneEntries(snapshot.opponentGraveyard, cardCache),
     opponentExile: buildZoneEntries(snapshot.opponentExile, cardCache),
     opponentHandSlots: buildOpponentHandSlots(snapshot, cardCache),
-    // Phase 4 之前：威胁 / 诡计 / 炸弹预警由适配层统一取空。
-    opponentThreats: [],
+    opponentThreats: buildPredictionThreats(snapshot.threatPrediction, cardCache, t),
     opponentOpenMana: snapshot.manualOpenMana.enabled
       ? buildManualOpenMana(snapshot.manualOpenMana)
       : buildAutoOpenMana(snapshot, cardCache),
-    limitedTricks: [],
-    recentBombAlert: null,
+    limitedTricks: buildPredictionTricks(snapshot.threatPrediction, cardCache, t),
+    recentBombAlert: buildPredictionBombAlert(
+      snapshot.threatPrediction,
+      cardCache,
+      t
+    ),
   };
 }

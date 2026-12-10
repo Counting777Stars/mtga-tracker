@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::engine::threat_types::ThreatPredictionSnapshot;
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum CardRarity {
@@ -526,6 +528,9 @@ pub struct MatchLiveSnapshot {
     pub opponent_open_mana_colors: BTreeMap<String, u32>,
     pub manual_open_mana: ManualOpenManaPayload,
     pub last_result: String,
+    /// Phase 4A-2/ADR-004: lightweight threat/tricks prediction envelope.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub threat_prediction: Option<ThreatPredictionSnapshot>,
 }
 
 /// One-shot `overlay:calibration_state` payload emitted while the overlay is in edit mode.

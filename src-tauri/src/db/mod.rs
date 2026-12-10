@@ -1,6 +1,7 @@
 pub mod limited_ratings_repo;
 pub mod match_repo;
 pub mod repo;
+pub mod threat_repo;
 
 #[cfg(test)]
 mod repo_tests;

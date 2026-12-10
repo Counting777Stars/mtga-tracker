@@ -69,8 +69,11 @@ interface MatchStoreState {
   resetAutoMana: () => void;
 }
 
-const translate = (key: string, options?: { defaultValue?: string }): string =>
-  i18n.t(key, { defaultValue: options?.defaultValue });
+const translate = (
+  key: string,
+  options?: { defaultValue?: string; value?: number }
+): string =>
+  i18n.t(key, { defaultValue: options?.defaultValue, value: options?.value });
 
 /** 当前牌库视图偏好；派生函数在所有 set 回调外读取，避免逐个调用点加参数。 */
 let currentDeckView: MatchDeckViewPrefs = { ...DEFAULT_DECK_VIEW };
@@ -243,6 +246,12 @@ function collectSeenArenaIds(state: MatchStoreState): number[] {
     for (const count of snapshot.opponentPlayed) ids.push(count.arenaId);
     ids.push(...snapshot.opponentRevealedHandGrpIds);
     ids.push(...snapshot.opponentOpenManaLandGrpIds);
+    // Phase 4A-2：预测里的威胁/互动/炸弹卡也要水合（否则只显示占位卡）。
+    const prediction = snapshot.threatPrediction;
+    if (prediction) {
+      for (const item of prediction.items) ids.push(item.arenaId);
+      if (prediction.bombAlert) ids.push(prediction.bombAlert.arenaId);
+    }
     return collectValidIds(ids);
   }
   return collectMockArenaIds(state.mockState, state.tricksPool);
@@ -577,6 +586,11 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
   },
 
   dismissBombAlert: () => {
+    // Phase 4A-2：live 模式的炸弹提示由后端 `bombAlert` 窗口期控制，这里不能
+    // 切换 dataMode（否则会把实时悬浮窗打回 Mock）。Mock 模式才本地清空。
+    if (get().dataMode !== "mock") {
+      return;
+    }
     const current = get().mockState;
     const nextMockState: MatchOverlayState = {
       ...current,

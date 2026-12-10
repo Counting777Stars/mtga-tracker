@@ -1,4 +1,9 @@
-import type { MatchLiveCardCount, MatchLiveSnapshot } from "@/types/tracker";
+import type {
+  MatchLiveCardCount,
+  MatchLiveSnapshot,
+  ThreatPredictionItem,
+  ThreatPredictionSnapshot,
+} from "@/types/tracker";
 
 /**
  * Phase A2：调试台共享对局场景库（Dashboard 与 Overlay 双端 import 同一模块）。
@@ -75,6 +80,51 @@ function buildSnapshot(overrides: Partial<MatchLiveSnapshot>): MatchLiveSnapshot
   };
 }
 
+/** Phase 4A-2：调试台 Mock 预测信封（真实 arenaId + i18n key，无网络/无评分库）。 */
+function mockPrediction(
+  items: ThreatPredictionItem[],
+  bomb?: ThreatPredictionItem
+): ThreatPredictionSnapshot {
+  const now = Date.now();
+  return {
+    schemaVersion: 1,
+    generatedAtMs: now,
+    ratingsSource: "local_heuristic",
+    items,
+    archetypeCandidates: [],
+    ...(bomb ? { bombAlert: bomb, bombAlertUntilMs: now + 60_000 } : {}),
+  };
+}
+
+function mockThreat(
+  arenaId: number,
+  zone: "battlefield" | "revealed_hand",
+  score: number,
+  tier: "S" | "A" | "B",
+  power: number,
+  toughness: number,
+  count: number
+): ThreatPredictionItem {
+  return {
+    kind: "threat",
+    arenaId,
+    score,
+    tier,
+    timing: "now",
+    sourceKind: "limited_set",
+    zone,
+    instanceId: arenaId,
+    isTapped: false,
+    count,
+    power,
+    toughness,
+    reasons: [
+      { key: "overlay.threatReasons.bigStats", value: power + toughness },
+      { key: "overlay.threatReasons.rarityRare" },
+    ],
+  };
+}
+
 const EMPTY_SNAPSHOT: MatchLiveSnapshot = {
   ...buildSnapshot({}),
   inMatch: false,
@@ -142,6 +192,9 @@ export function buildScenarioSnapshot(id: string): MatchLiveSnapshot | null {
         opponentOpenManaTotal: 1,
         opponentOpenManaLandGrpIds: [CARD.plains],
         opponentOpenManaColors: { W: 1 },
+        threatPrediction: mockPrediction([
+          mockThreat(CARD.charmedStray, "battlefield", 56, "B", 1, 1, 1),
+        ]),
       });
     case "standard_turn":
       return buildSnapshot({
@@ -151,6 +204,13 @@ export function buildScenarioSnapshot(id: string): MatchLiveSnapshot | null {
         opponentOpenManaTotal: 2,
         opponentOpenManaLandGrpIds: [CARD.plains],
         opponentOpenManaColors: { W: 2 },
+        threatPrediction: mockPrediction(
+          [
+            mockThreat(CARD.charmedStray, "battlefield", 56, "B", 1, 1, 1),
+            mockThreat(CARD.hallowedPriest, "battlefield", 78, "A", 2, 2, 1),
+          ],
+          mockThreat(CARD.hallowedPriest, "battlefield", 78, "A", 2, 2, 1)
+        ),
       });
     case "sacred_cat_bounce":
       // 圣堂猫回手：played 1 + 已亮手牌 1，前端合并应为 ×1（FIX-OPP-COUNT 口径）。
@@ -200,6 +260,15 @@ export function scenarioArenaIds(snapshot: MatchLiveSnapshot): number[] {
   }
   for (const id of snapshot.opponentOpenManaLandGrpIds) {
     ids.add(id);
+  }
+  const prediction = snapshot.threatPrediction;
+  if (prediction) {
+    for (const item of prediction.items) {
+      ids.add(item.arenaId);
+    }
+    if (prediction.bombAlert) {
+      ids.add(prediction.bombAlert.arenaId);
+    }
   }
   return [...ids];
 }

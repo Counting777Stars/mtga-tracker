@@ -48,7 +48,7 @@ use crate::overlay::manager::{
 };
 use crate::overlay::poll_loop::spawn_overlay_polling_loop;
 use crate::overlay::win32::create_overlay_platform;
-use crate::services::{LimitedRatingsService, MatchService};
+use crate::services::{LimitedRatingsService, MatchService, ThreatService};
 use crate::state::AppState;
 use crate::sync::CardSyncService;
 use crate::traits::{InferenceProvider, LocalHeuristicInferenceProvider, OverlayPlatform};
@@ -175,6 +175,8 @@ pub fn run() {
             // Phase 4A-1：17Lands 评分缓存服务（不自动联网；由命令/后续阶段触发）。
             let limited_ratings =
                 Arc::new(LimitedRatingsService::new(Arc::clone(&db)).map_err(|e| e.message)?);
+            // Phase 4A-2：威胁/开放费用互动预测缓存（只读 SQLite，跟随对局线程）。
+            let threat_service = Arc::new(ThreatService::new(Arc::clone(&db)));
             let inference_provider: Arc<dyn InferenceProvider> =
                 Arc::new(LocalHeuristicInferenceProvider);
 
@@ -196,6 +198,7 @@ pub fn run() {
                 Arc::clone(&db),
                 Arc::clone(&shutdown),
                 player_log,
+                Arc::clone(&threat_service),
             ));
             match_service.start();
 
@@ -269,6 +272,7 @@ pub fn run() {
                 db,
                 sync_service,
                 limited_ratings,
+                threat_service,
                 overlay_platform,
                 overlay_controller,
                 inference_provider,

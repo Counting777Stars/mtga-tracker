@@ -54,8 +54,12 @@ pub async fn sync_limited_set(
     set_code: String,
     force: Option<bool>,
 ) -> Result<LimitedRatingsSyncResult, AppError> {
-    state
+    let result = state
         .limited_ratings
         .sync_set(&set_code, force.unwrap_or(false))
-        .await
+        .await?;
+    // Phase 4A-2：同步成功后失效威胁缓存并立即重发一帧，当前对局换成新评分。
+    state.threat_service.invalidate();
+    state.match_service.broadcast_now();
+    Ok(result)
 }

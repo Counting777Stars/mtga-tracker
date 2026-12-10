@@ -129,7 +129,19 @@
     "deckFilterOther": "其他",
     "deckFilterNonland": "非地",
     "deckFilterEmpty": "该分类暂无牌",
-    "openAppearance": "外观设置"
+    "openAppearance": "外观设置",
+    "threatReasons": {
+      "rating": "17Lands GIH {{value}}%",
+      "rarityMythic": "神话稀有",
+      "rarityRare": "稀有",
+      "bigStats": "身材压制",
+      "flying": "飞行威胁",
+      "bomb": "炸弹级威胁",
+      "instantInteraction": "瞬间互动",
+      "removal": "潜在去除",
+      "counter": "反击",
+      "flash": "闪现"
+    }
   },
   "health": {
     "title": "运行环境健康检查",
@@ -351,7 +363,7 @@
       "ratingsFetched": "更新于 {{time}}",
       "ratingsSkipped": "缓存仍在 7 天有效期内，已跳过网络请求。",
       "ratingsSynced": "已同步 {{formats}} 个格式 / {{rows}} 行。",
-      "ratingsHint": "数据源 17Lands（CC BY 4.0）；此槽位仅展示缓存状态，对局内威胁评分与互动区在 4A-2 / 4A-3 落地。"
+      "ratingsHint": "数据源 17Lands：站点评分按 Usage Guidelines 使用（公开数据集 CC BY 4.0）；对局内威胁评分已接入（4A-2），互动区在 4A-3 落地。"
     },
     "telemetry": {
       "title": "交互与事件流",
