@@ -489,7 +489,7 @@ fn watcher_replay_rebuilds_state_after_truncation() {
         .join("tmp")
         .join("tests")
         .join(format!("mtga-log-replay-{}", std::process::id()));
-    let _ = std::fs::create_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("create target/tmp/tests/log-replay dir");
     let path = dir.join("Player.log");
 
     let connect = connect_line(1, vec![98501; 60], vec![], vec![]);
