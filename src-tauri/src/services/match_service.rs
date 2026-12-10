@@ -20,6 +20,7 @@ use crate::log_parser::watcher::{PlayerLogWatcher, PollBatch};
 use crate::models::{ManualOpenManaPayload, MatchLiveSnapshot};
 
 use super::match_snapshot::build_snapshot;
+use super::threat_service::ThreatService;
 
 const POLL_INTERVAL_MS: u64 = 250;
 
@@ -33,6 +34,8 @@ pub struct MatchService {
     last_state: Mutex<Option<MatchState>>,
     last_match_id: Mutex<Option<String>>,
     last_snapshot: Mutex<Option<MatchLiveSnapshot>>,
+    /// Phase 4A-2: per-set card/rating cache + limited threat scoring (no network I/O).
+    threat: Arc<ThreatService>,
 }
 
 impl MatchService {
@@ -41,6 +44,7 @@ impl MatchService {
         db: Arc<Database>,
         shutdown: Arc<AtomicBool>,
         log_path: PathBuf,
+        threat: Arc<ThreatService>,
     ) -> Self {
         Self {
             app,
@@ -51,6 +55,7 @@ impl MatchService {
             last_state: Mutex::new(None),
             last_match_id: Mutex::new(None),
             last_snapshot: Mutex::new(None),
+            threat,
         }
     }
 
@@ -169,13 +174,16 @@ impl MatchService {
             .lock()
             .ok()
             .and_then(|guard| guard.clone());
+        let manual = self.manual_open_mana();
+        let threat_prediction = Some(self.threat.predict(state, &manual, match_id.as_deref()));
         let snapshot = build_snapshot(
             &self.db,
             state,
             &remaining,
             match_id,
-            self.manual_open_mana(),
+            manual,
             previous.as_ref(),
+            threat_prediction,
         );
         if let Ok(mut guard) = self.last_snapshot.lock() {
             *guard = Some(snapshot.clone());

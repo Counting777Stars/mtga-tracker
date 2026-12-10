@@ -8,11 +8,10 @@
 //! module only keeps the ratings table warm and answers status queries.
 
 use std::collections::{HashMap, HashSet};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use chrono::Utc;
-use tokio::sync::Mutex;
 use tracing::info;
 
 use crate::db::{limited_ratings_repo, Database};
@@ -38,9 +37,25 @@ const REQUEST_SPACING: Duration = Duration::from_millis(350);
 pub struct LimitedRatingsService {
     db: Arc<Database>,
     client: SeventeenLandsClient,
+    /// Sets currently being synced. `std::sync::Mutex` is enough because the guard is
+    /// never held across an `.await`; `SyncGuard` removes the key on drop (cancel-safe).
     in_flight: Mutex<HashSet<String>>,
     /// `set_code -> (failed_at, sanitized message)` for status display + retry throttle.
     last_failure: RwLock<HashMap<String, (i64, String)>>,
+}
+
+/// RAII single-flight guard: removes the in-flight key even if the sync task is dropped.
+struct SyncGuard<'a> {
+    service: &'a LimitedRatingsService,
+    set_code: String,
+}
+
+impl Drop for SyncGuard<'_> {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.service.in_flight.lock() {
+            guard.remove(&self.set_code);
+        }
+    }
 }
 
 impl LimitedRatingsService {
@@ -58,7 +73,11 @@ impl LimitedRatingsService {
         let set = normalize_set_code(set_code)?;
         let counts = limited_ratings_repo::counts_by_format(&self.db, &set)?;
         let now = Utc::now().timestamp();
-        let in_flight = self.in_flight.lock().await.contains(&set);
+        let in_flight = self
+            .in_flight
+            .lock()
+            .map(|guard| guard.contains(&set))
+            .unwrap_or(false);
         let last_error = self
             .last_failure
             .read()
@@ -100,19 +119,8 @@ impl LimitedRatingsService {
         force: bool,
     ) -> Result<LimitedRatingsSyncResult, AppError> {
         let set = normalize_set_code(set_code)?;
-        {
-            let mut guard = self.in_flight.lock().await;
-            if !guard.insert(set.clone()) {
-                return Err(AppError::new(
-                    "RATINGS_SYNC_IN_FLIGHT",
-                    format!("17Lands sync for set {set} is already running"),
-                    true,
-                ));
-            }
-        }
-
+        let _guard = self.begin_sync(&set)?;
         let result = self.sync_inner(&set, force).await;
-        self.in_flight.lock().await.remove(&set);
         match &result {
             Ok(_) => {
                 if let Ok(mut guard) = self.last_failure.write() {
@@ -126,6 +134,26 @@ impl LimitedRatingsService {
             }
         }
         result
+    }
+
+    /// Acquires the single-flight slot; the returned guard releases it on drop.
+    fn begin_sync(&self, set: &str) -> Result<SyncGuard<'_>, AppError> {
+        let mut guard = self
+            .in_flight
+            .lock()
+            .map_err(|e| AppError::new("SYNC_STATE_POISONED", e.to_string(), true))?;
+        if !guard.insert(set.to_string()) {
+            return Err(AppError::new(
+                "RATINGS_SYNC_IN_FLIGHT",
+                format!("17Lands sync for set {set} is already running"),
+                true,
+            ));
+        }
+        drop(guard);
+        Ok(SyncGuard {
+            service: self,
+            set_code: set.to_string(),
+        })
     }
 
     async fn sync_inner(
@@ -178,17 +206,17 @@ impl LimitedRatingsService {
 
         let start_date = start_date_for(&filters, set);
         let end_date = utc_today();
-        if !force {
-            if let Some(days) = days_since(&start_date, &end_date) {
-                if days < EMBARGO_DAYS {
-                    return Err(AppError::new(
-                        "RATINGS_SET_EMBARGOED",
-                        format!(
-                            "set {set} is within the 17Lands {EMBARGO_DAYS}-day embargo ({days} days since limited release)"
-                        ),
-                        true,
-                    ));
-                }
+        // 17Lands embargo is a hard product/compliance rule: `force` only bypasses TTL
+        // and the failure throttle, never the 12-day window (Neon review, PR #54).
+        if let Some(days) = days_since(&start_date, &end_date) {
+            if days < EMBARGO_DAYS {
+                return Err(AppError::new(
+                    "RATINGS_SET_EMBARGOED",
+                    format!(
+                        "set {set} is within the 17Lands {EMBARGO_DAYS}-day embargo ({days} days since limited release)"
+                    ),
+                    true,
+                ));
             }
         }
         let name_to_arena = limited_ratings_repo::card_ids_by_name_for_set(&self.db, set)?;

@@ -122,6 +122,25 @@ pub fn classify_event_format(event_name: &str, has_commander: bool) -> FormatCla
     }
 }
 
+/// Maps a runtime `format_key` to the frozen 4B Meta-data source key (ADR-004).
+///
+/// `constructed.ladder` / `constructed.play` / `constructed.traditional_bo3` are the
+/// Arena Standard queues; Alchemy (to be retired), AI-bot matches and unknown formats
+/// deliberately return `None` so no Meta prediction is shown for them.
+pub fn meta_format_key(format_key: &str) -> Option<&'static str> {
+    match format_key.trim() {
+        "constructed.play" | "constructed.ladder" | "constructed.traditional_bo3" => {
+            Some("standard")
+        }
+        "constructed.explorer" | "constructed.pioneer" => Some("pioneer"),
+        "constructed.historic" => Some("historic"),
+        "constructed.timeless" => Some("timeless"),
+        "brawl.standard" => Some("standard_brawl"),
+        "brawl.historic" => Some("historic_brawl"),
+        _ => None,
+    }
+}
+
 /// Extracts the set code from names such as `PremierDraft_ECL_20261129` or
 /// `ArenaDirect_MKM_20260101`.
 pub fn extract_set_code(event_name: &str) -> Option<String> {
@@ -190,6 +209,24 @@ mod tests {
             classify_event_format("Friendly_Brawl_Standard", true).key,
             "brawl.historic"
         );
+    }
+
+    #[test]
+    fn meta_format_key_covers_the_4b_whitelist_only() {
+        assert_eq!(meta_format_key("constructed.play"), Some("standard"));
+        assert_eq!(meta_format_key("constructed.ladder"), Some("standard"));
+        assert_eq!(meta_format_key("constructed.traditional_bo3"), Some("standard"));
+        assert_eq!(meta_format_key("constructed.explorer"), Some("pioneer"));
+        assert_eq!(meta_format_key("constructed.pioneer"), Some("pioneer"));
+        assert_eq!(meta_format_key("constructed.historic"), Some("historic"));
+        assert_eq!(meta_format_key("constructed.timeless"), Some("timeless"));
+        assert_eq!(meta_format_key("brawl.standard"), Some("standard_brawl"));
+        assert_eq!(meta_format_key("brawl.historic"), Some("historic_brawl"));
+        assert_eq!(meta_format_key("constructed.alchemy"), None);
+        assert_eq!(meta_format_key("constructed.ai_bot"), None);
+        assert_eq!(meta_format_key("brawl.generic"), None);
+        assert_eq!(meta_format_key("limited.premier_draft"), None);
+        assert_eq!(meta_format_key("unknown"), None);
     }
 
     #[test]

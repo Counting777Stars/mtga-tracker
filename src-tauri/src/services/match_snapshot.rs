@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::db::{repo, Database};
+use crate::engine::threat_types::ThreatPredictionSnapshot;
 use crate::engine::MatchState;
 use crate::models::{ManualOpenManaPayload, MatchLiveCardCount, MatchLiveSnapshot};
 
@@ -20,6 +21,7 @@ pub fn build_snapshot(
     match_id: Option<String>,
     manual: ManualOpenManaPayload,
     previous: Option<&MatchLiveSnapshot>,
+    threat_prediction: Option<ThreatPredictionSnapshot>,
 ) -> MatchLiveSnapshot {
     let library = state.effective_library_count().max(0);
     let deck_ids: Vec<i64> = remaining.keys().map(|id| i64::from(*id)).collect();
@@ -83,6 +85,7 @@ pub fn build_snapshot(
         opponent_open_mana_colors: opponent_mana_colors(db, &state.opponent_open_mana_grp_ids),
         manual_open_mana: manual,
         last_result: state.last_result.clone(),
+        threat_prediction,
     };
     apply_just_changed(&mut snapshot, previous);
     snapshot
@@ -122,7 +125,7 @@ fn apply_just_changed(snapshot: &mut MatchLiveSnapshot, previous: Option<&MatchL
 /// Basic lands are matched by name; every other land is inferred from its `en_text` mana
 /// production (`Add {U}`, `Add one mana of any color`, ...). Heuristic by design: an unknown land
 /// contributes nothing and is logged at debug level.
-fn opponent_mana_colors(
+pub(crate) fn opponent_mana_colors(
     db: &Database,
     land_ids: &[i32],
 ) -> std::collections::BTreeMap<String, u32> {
@@ -293,6 +296,7 @@ fn snapshot_tempdir() -> tempfile::TempDir {
             opponent_open_mana_colors: Default::default(),
             manual_open_mana: ManualOpenManaPayload::default(),
             last_result: String::new(),
+            threat_prediction: None,
         }
     }
 
@@ -340,6 +344,7 @@ fn snapshot_tempdir() -> tempfile::TempDir {
             &BTreeMap::new(),
             None,
             ManualOpenManaPayload::default(),
+            None,
             None,
         );
         let ids: Vec<i64> = snapshot.opponent_played.iter().map(|c| c.arena_id).collect();

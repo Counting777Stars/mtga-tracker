@@ -210,6 +210,52 @@ export interface LimitedRatingsSyncResult {
   fetchedAt: number;
 }
 
+/** Phase 4A-2 / ADR-004：威胁/互动预测的轻量契约（4B 只增可选字段）。 */
+export interface ThreatPredictionReason {
+  /** i18n key（`overlay.threatReasons.*`）。 */
+  key: string;
+  /** 数值参数（如 GIH WR 百分比）。 */
+  value?: number;
+}
+
+export interface ThreatPredictionItem {
+  kind: "threat" | "trick";
+  arenaId: number;
+  score: number;
+  tier: "S" | "A" | "B" | "C";
+  timing: "now" | "open_mana" | "next_turn";
+  sourceKind: "limited_set" | "constructed_meta" | "brawl_staples";
+  zone?: "battlefield" | "stack" | "revealed_hand" | "command" | "exile" | "graveyard";
+  instanceId?: number;
+  isTapped?: boolean;
+  count?: number;
+  power?: number;
+  toughness?: number;
+  isSideboard?: boolean;
+  inclusionRate?: number;
+  reasons: ThreatPredictionReason[];
+}
+
+export interface ArchetypeCandidate {
+  id: string;
+  name: string;
+  metaShare: number;
+  confidence: number;
+}
+
+export interface ThreatPredictionSnapshot {
+  schemaVersion: number;
+  generatedAtMs: number;
+  ratingsSource: "17lands" | "local_heuristic" | string;
+  metaFormatKey?: string;
+  opponentCommanderGrpId?: number;
+  items: ThreatPredictionItem[];
+  archetypeCandidates: ArchetypeCandidate[];
+  selectedArchetypeId?: string;
+  bombAlert?: ThreatPredictionItem;
+  bombAlertUntilMs?: number;
+}
+
 export interface BuiltDeckSuggestion {
   archetypeLabel: string;
   colors: ManaColor[];
@@ -270,6 +316,8 @@ export interface MatchLiveSnapshot {
     colors: Record<string, number>;
   };
   lastResult: "win" | "loss" | "draw" | "";
+  /** Phase 4A-2 / ADR-004：Rust 权威预测信封；4A 只填 items/bombAlert。 */
+  threatPrediction?: ThreatPredictionSnapshot;
 }
 
 export interface MatchOverlayState {
