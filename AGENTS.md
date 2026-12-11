@@ -200,7 +200,7 @@ python tools\rules\fixture_redaction_guard.py
 | GitHub 查询（可信作者过滤） | `tools/owner_query.py`（非可信作者只输出计数、不输出正文；见「开源仓库安全守则」） |
 | 构筑/争锋 Meta 静态快照（Phase 4B-1） | `tools/meta_pipeline/`、`src-tauri/src/sync/meta_snapshot.rs`、`services/meta_service.rs`、`db/meta_repo.rs`、`src/components/dashboard/MetaSnapshotPanel.tsx` |
 | 构筑原型推断/构筑威胁/争锋指挥官（Phase 4B-2） | `src-tauri/src/engine/archetype_matcher.rs`、`src-tauri/src/engine/constructed_threats.rs`、`src-tauri/src/engine/opp_tracker.rs`、`services/threat_service.rs`、`services/match_service.rs`、`services/meta_service.rs`（懒拉单赛制） |
-| 非限制赛基本记牌器（Phase 4B-3 暂缓） | `src/components/overlay/OpponentPanel.tsx`；非限制赛不渲染构筑/争锋预测 UI，`ThreatTricksSection` 仅保留限制赛；后续套牌识别/典型构筑远景另开 RFC |
+| 非限制赛基本记牌器（Phase 4B-3 已收口） | `src/components/overlay/OpponentPanel.tsx`；非限制赛不渲染构筑/争锋预测 UI，`ThreatTricksSection` 仅保留限制赛；后续套牌识别/典型构筑远景另开 RFC |
 | fixture 脱敏扫描（路径/邮箱/token/真实 UUID） | `tools/rules/fixture_redaction_guard.py`（REDACT-001，P1 FAIL；自测 `python tools/rules/fixture_redaction_guard.py`） |
 | 应用标识 / `%APPDATA%` 迁移 | `src-tauri/src/migration.rs`、`src-tauri/tauri.conf.json`、`src-tauri/app.manifest` |
 | 字体合规 / 构建产物断言 | `config/vite.config.ts`（PostCSS 剔除 MPlantin/裁剪 Mana）、`tools/check_dist_assets.py`、`docs/THIRD-PARTY-NOTICES.md` |
@@ -211,15 +211,15 @@ python tools\rules\fixture_redaction_guard.py
 
 与 `layout.json` 的 `debt` 保持同步。
 
-- **当前阶段**：Phase 1/2/3 已验收，发布标签见 `git tag`（`v0.3.0-workflow-v2`、`v0.3.1-phase3d3`、`v0.3.2-devtools`、**`v0.3.3-hardening`**）；`v0.3.3-hardening`（2026-12-10）为历史 Issue 清理与稳定性/合规加固：修复 #1–#14 中全部真实缺陷（含真实完赛 fixture #8）、#39 P0 合规（字体/能力/seed 路线 B/NOTICE）、#40 标识迁移、#41 比赛边界与日志连续性、#49 Tier 1 收尾；Phase 3a 历史审查记录冻结于 `reviews/`（只读）；3g/3h 已回退（tag `rollback-phase3g-3h`）。
-- **延期待办**：Dashboard 四个子栏目的信息架构与视觉细节待 Phase 4B（Meta）与 Phase 5（战绩/组牌/账号）落地后集中敲定。
+- **当前阶段**：Phase 1/2/3 已验收，`v0.4.0-phase4` 里程碑已收口（Phase 4A 限制赛战术引擎 + Phase 4B Meta 快照/原型推断后端/非限制赛基本记牌器边界；完整套牌识别作为远景后置）；发布标签见 `git tag`（`v0.3.0-workflow-v2`、`v0.3.1-phase3d3`、`v0.3.2-devtools`、`v0.3.3-hardening`、`v0.4.0-phase4`）。`v0.4.0-phase4` 前的 `v0.3.3-hardening`（2026-12-10）为历史 Issue 清理与稳定性/合规加固：修复 #1–#14 中全部真实缺陷（含真实完赛 fixture #8）、#39 P0 合规（字体/能力/seed 路线 B/NOTICE）、#40 标识迁移、#41 比赛边界与日志连续性、#49 Tier 1 收尾；Phase 3a 历史审查记录冻结于 `reviews/`（只读）；3g/3h 已回退（tag `rollback-phase3g-3h`）。
+- **延期待办**：Dashboard 四个子栏目的信息架构与视觉细节待 Phase 5（战绩/组牌/账号）落地后集中敲定。
 - **Phase 4A/4B 边界与前置约束**：4A 只做限制赛（17Lands 评分、威胁/开放费用互动、轮抓落库），4B 才做全赛制 Meta 与构筑/争锋预测（契约与数据源见 ADR-004）。`engine/match_state.rs` 行数只降不增（上限见 `tools/arch_rules.json` 的 `baseline_caps`）；`threat_eval`、费用解析、17Lands 同步等新逻辑必须落在独立模块，禁止向该文件追加行数。
-- **4A 进度与阻塞**：4A-1/2/3 已合入并完成独立代码审查；#57/#58 实机反馈修复已合入，等待用户实机复核。4A-4 已用真实 TRK Quick Draft 42 抓脱敏 fixture 实现幂等落库（parser→tracker→`draft_repo`，schema v2 唯一索引）；仅覆盖 Quick Draft（`BotDraft`），Premier Draft / Sealed 无真实样本，保持 sample-gated。
-- **4B 进度（#96 Mutual Go）**：4B-1（PR #100）已合并并经用户实机验收；4B-2（PR #101）已合并——`archetype_matcher` Meta 权重 Top-3、`constructed_threats`、`opp_tracker` 粘性指挥官、对局内单赛制懒拉。**4B-3 暂缓**：用户决定非限制赛只保留基本记牌器功能，不展示构筑/争锋预测 UI；限制赛 `ThreatTricksSection` 保持原有行为。构筑威胁 UI 已回退；完整套牌识别/典型构筑作为远景目标后置，未合入。
+- **4A 进度与阻塞**：4A-1/2/3 已合入并完成独立代码审查与实机复核；#57/#58 实机反馈修复已合入。4A-4 已用真实 TRK Quick Draft 42 抓脱敏 fixture 实现幂等落库（parser→tracker→`draft_repo`，schema v2 唯一索引）；仅覆盖 Quick Draft（`BotDraft`），Premier Draft / Sealed 无真实样本，保持 sample-gated。Phase 4A 随 `v0.4.0-phase4` 收口。
+- **4B 进度（#96 Mutual Go，已收口）**：4B-1（PR #100）已合并并经用户实机验收；4B-2（PR #101）已合并——`archetype_matcher` Meta 权重 Top-3、`constructed_threats`、`opp_tracker` 粘性指挥官、对局内单赛制懒拉。**4B-3 收缩为「非限制赛只保留基本记牌器」**：不展示构筑/争锋预测 UI，限制赛 `ThreatTricksSection` 保持原有行为。构筑威胁 UI 已回退；完整套牌识别/典型构筑作为远景目标后置，未合入。Issue #96 已关闭。
 - **架构欠账**：`arch_guard` 现存 0 FAIL、1 条既有 WARN（`PORT-001`）与 `baseline_caps` 内的 SIZE-002 DEBT（见 `tools/arch_rules.json`，只降不增；具体数字以 `python tools\arch_guard.py .` 输出为准）。
 - **非 seed 卡卡图**：IMG-1/IMG-2 已修复；后续若再出现缺图，先按 ADR-002 的取证口径排查，不并发加新源。
 - **Python 参考实现与 FastAPI 后端**：未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - **协作架构 v2**：PR-A/PR-B 均已合入 `main`；`neon/exchange` 已删除（2026-12-09），历史指针 `16a5f06` 见归档 README 与 Issue #15。
 - **安全守则（#84）**：AGENTS 安全小节 + owner 查询 helper + `REDACT-001` fixture 守卫已落地并进门禁；外部 Fork 的 Actions 审批（`Require approval for all outside collaborators`）由用户在 GitHub Settings 开启，属待用户操作项。
-- **调试台历史回放（#82）**：PR 82-1/82-2 均已合入 `develop`（回放 Tab + 真实悬浮窗联动 + 抢占）；#82 实机验收反馈（#87：启动历史门控/分页/默认播控/手牌分区/战场与坟场放逐展示）修复已合入；#89 折叠/滚动统一（`OverlaySection` + 锁定态整列表滚轮热区）已实施，待独立审查与用户复测。
+- **调试台历史回放（#82）**：PR 82-1/82-2 均已合入 `develop`（回放 Tab + 真实悬浮窗联动 + 抢占）；#82 实机验收反馈（#87：启动历史门控/分页/默认播控/手牌分区/战场与坟场放逐展示）修复已合入；#89 折叠/滚动统一（`OverlaySection` + 锁定态整列表滚轮热区）已实施并通过独立审查/用户复测。
 - **历史里程碑索引**：Batch 2C-2、UX-1/UX-2、IMG-1/IMG-2、FIX-OPP-COUNT、Issue #23/#28/#31、#35 文档防漂移、#38–#41 历史复核与三阶段加固、#42–#50 Tier 1 收尾等均已验收关闭；详细记录见 GitHub Issues/Releases 与 `reviews/`（只读），不在此展开。

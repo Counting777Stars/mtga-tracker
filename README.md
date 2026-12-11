@@ -13,12 +13,12 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— **Tauri 
 | Phase 1 三层混合建库（seed / .mtga / mtgch / Scryfall） | ✅ 已验收 |
 | Phase 2 悬浮窗 UI + Win32 高 DPI 穿透 | ✅ 已验收 |
 | Phase 3 实时对局（`Player.log` 尾追 + GRE 状态机 + 悬浮窗）与 Dashboard/调试台/导出 | ✅ 已验收（发布标签见 [Tags](https://github.com/Counting777Stars/mtga-tracker/tags)） |
-| Phase 4A 限制赛战术引擎（17Lands 评分 / 威胁与开放费用互动 / 轮抓落库） | 🚧 施工中（4A-1/2/3 已合入；4A-4 待实机复核） |
-| Phase 4B 全赛制 Meta 原型识别与构筑/争锋威胁预测 | 🚧 施工中（4B-1/4B-2 已合并；4B-3 暂缓，非限制赛仅保留基本记牌器） |
+| Phase 4A 限制赛战术引擎（17Lands 评分 / 威胁与开放费用互动 / 轮抓落库） | ✅ 已验收（随 `v0.4.0-phase4` 收口） |
+| Phase 4B 全赛制 Meta 原型识别与构筑/争锋威胁预测 | ✅ 已收口（Meta 快照管线/缓存 + 原型推断后端；非限制赛暂保留基本记牌器，完整套牌识别为远景） |
 | Phase 5 [Pro] 账号中心 / 轮抓选牌 / 三栏组牌 | ⏳ 待施工 |
 | Phase 6 轮抓复盘 / 战绩 / 双语打包 | ⏳ 待施工 |
 
-> 个人项目快速迭代中；实机行为以 `develop` 最新提交为准。需求、缺陷与审查记录统一走 GitHub Issues/PR；长期架构决策见 [docs/adr/](docs/adr/)。
+> 当前发布：`v0.4.0-phase4`（Phase 4 里程碑）。个人项目快速迭代中；实机行为以 `develop` 最新提交为准。需求、缺陷与审查记录统一走 GitHub Issues/PR；长期架构决策见 [docs/adr/](docs/adr/)。
 
 ## 开发
 
