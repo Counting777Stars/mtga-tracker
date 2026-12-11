@@ -7,6 +7,7 @@ pub mod log_parser;
 pub mod logging;
 pub mod migration;
 pub mod models;
+pub mod models_prefs;
 pub mod overlay;
 pub mod services;
 pub mod state;
@@ -201,6 +202,7 @@ pub fn run() {
                 Arc::clone(&db),
                 Arc::clone(&shutdown),
                 player_log,
+                paths.app_data_dir.join("replays"),
                 Arc::clone(&threat_service),
             ));
             match_service.start();

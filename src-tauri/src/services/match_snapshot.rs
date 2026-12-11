@@ -60,6 +60,21 @@ pub fn build_snapshot(
     revealed.sort_unstable();
     revealed.dedup();
 
+    let player_hand: Vec<MatchLiveCardCount> = state
+        .my_zones
+        .get("hand")
+        .map(|hand| {
+            hand.iter()
+                .map(|(arena_id, count)| MatchLiveCardCount {
+                    arena_id: i64::from(*arena_id),
+                    initial_count: *count,
+                    remaining_count: *count,
+                    draw_probability: 0.0,
+                    just_changed: None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let mut snapshot = MatchLiveSnapshot {
         in_match: state.active,
         match_id,
@@ -73,6 +88,7 @@ pub fn build_snapshot(
         player_library_count: library,
         player_lands_remaining,
         player_deck,
+        player_hand,
         opponent_played,
         player_graveyard: own_zone_cards(state.my_zones.get("graveyard")),
         player_exile: own_zone_cards(state.my_zones.get("exile")),
@@ -284,6 +300,7 @@ fn snapshot_tempdir() -> tempfile::TempDir {
             player_library_count: 40,
             player_lands_remaining: 17,
             player_deck: deck.into_iter().map(|(id, left)| card(id, left)).collect(),
+            player_hand: Vec::new(),
             opponent_played: played.into_iter().map(|id| card(id, 0)).collect(),
             player_graveyard: Vec::new(),
             player_exile: Vec::new(),

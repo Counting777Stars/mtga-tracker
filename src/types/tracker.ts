@@ -7,6 +7,11 @@ export interface AppPreferences {
   showOverlayOnStart: boolean;
   /** 新对局自动唤醒悬浮窗（默认开；尊重手动隐藏/编辑态/前台判定） */
   autoShowOnMatch: boolean;
+  /** Issue #82：自动归档脱敏对局日志（默认开） */
+  replayAutoArchive?: boolean;
+  replayArchiveDir?: string | null;
+  replayMaxMatches?: number;
+  replayMaxBytes?: number;
   /** 开发者模式（默认关；仅收纳 Mock/诊断 UI，不是安全边界） */
   developerMode: boolean;
 }
@@ -303,6 +308,8 @@ export interface MatchLiveSnapshot {
   playerLibraryCount: number;
   playerLandsRemaining: number;
   playerDeck: MatchLiveCardCount[];
+  /** Issue #82：己方手牌（回放/调试消费；旧载荷可能缺省） */
+  playerHand?: MatchLiveCardCount[];
   opponentPlayed: MatchLiveCardCount[];
   playerGraveyard: MatchLiveCardCount[];
   playerExile: MatchLiveCardCount[];
