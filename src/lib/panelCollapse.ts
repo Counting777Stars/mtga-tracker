@@ -1,26 +1,65 @@
 /**
- * Issue #65 / #69：Overlay 面板折叠状态（本地持久化）。
+ * Issue #65 / #69 / #89：Overlay 面板折叠状态（本地持久化）。
  *
- * - `playerDeck`：玩家侧整块面板折叠（#65 PR-A 行为不变）；
- * - `opponentThreat` / `opponentDeck`：对手侧的威胁分析+互动 / 牌库信息两个独立子区；
+ * - `playerDeck` / `opponentThreat` / `opponentDeck`：既有子区键，行为保持不变；
+ * - #89 新增回放子区：`playerHand/playerBattlefield/playerGraveyard/playerExile` 与
+ *   `opponentHand/opponentBattlefield/opponentGraveyard/opponentExile`；
+ * - 默认展开：手牌/牌库/战场/威胁；默认折叠：双方坟场/放逐；
  * - 旧版本 `opponent` 键在读取时忽略，零 schema/IPC 变更。
  */
 export const PANEL_COLLAPSE_STORAGE_KEY = "mtga_tracker_panel_collapsed_v1";
 
 export type CollapsiblePanelKey =
   | "playerDeck"
+  | "playerHand"
+  | "playerBattlefield"
+  | "playerGraveyard"
+  | "playerExile"
   | "opponentThreat"
-  | "opponentDeck";
+  | "opponentDeck"
+  | "opponentHand"
+  | "opponentBattlefield"
+  | "opponentGraveyard"
+  | "opponentExile";
 export type PanelCollapseState = Record<CollapsiblePanelKey, boolean>;
 
 const DEFAULT_STATE: PanelCollapseState = {
   playerDeck: false,
+  playerHand: false,
+  playerBattlefield: false,
+  playerGraveyard: true,
+  playerExile: true,
   opponentThreat: false,
   opponentDeck: false,
+  opponentHand: false,
+  opponentBattlefield: false,
+  opponentGraveyard: true,
+  opponentExile: true,
 };
+
+const COLLAPSIBLE_KEYS: CollapsiblePanelKey[] = [
+  "playerDeck",
+  "playerHand",
+  "playerBattlefield",
+  "playerGraveyard",
+  "playerExile",
+  "opponentThreat",
+  "opponentDeck",
+  "opponentHand",
+  "opponentBattlefield",
+  "opponentGraveyard",
+  "opponentExile",
+];
 
 type ReadonlyStorage = Pick<Storage, "getItem">;
 type WritableStorage = Pick<Storage, "getItem" | "setItem">;
+
+function readCollapsed(
+  record: Record<string, unknown>,
+  key: CollapsiblePanelKey
+): boolean {
+  return record[key] === true;
+}
 
 export function loadPanelCollapseState(
   storage?: ReadonlyStorage | null
@@ -38,11 +77,14 @@ export function loadPanelCollapseState(
       return { ...DEFAULT_STATE };
     }
     const record = parsed as Record<string, unknown>;
-    return {
-      playerDeck: record.playerDeck === true,
-      opponentThreat: record.opponentThreat === true,
-      opponentDeck: record.opponentDeck === true,
-    };
+    const next = { ...DEFAULT_STATE };
+    for (const key of COLLAPSIBLE_KEYS) {
+      // 未持久化过的键沿用默认值（坟场/放逐默认折叠），已持久化的以用户选择为准。
+      if (key in record) {
+        next[key] = readCollapsed(record, key);
+      }
+    }
+    return next;
   } catch {
     return { ...DEFAULT_STATE };
   }
@@ -71,9 +113,5 @@ export function savePanelCollapseState(
 export function isCollapsiblePanel(
   panel: string
 ): panel is CollapsiblePanelKey {
-  return (
-    panel === "playerDeck" ||
-    panel === "opponentThreat" ||
-    panel === "opponentDeck"
-  );
+  return (COLLAPSIBLE_KEYS as string[]).includes(panel);
 }
