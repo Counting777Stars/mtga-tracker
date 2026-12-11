@@ -19,6 +19,8 @@ import type {
   ManualOpenManaPayload,
   MatchDeckViewPrefs,
   MatchLiveSnapshot,
+  MetaSnapshotStatus,
+  MetaSnapshotSyncResult,
   MockControlEvent,
   ExportDirInfo,
   OverlayAppearance,
@@ -102,6 +104,36 @@ export async function syncLimitedSet(
     setCode: setCode.trim().toUpperCase(),
     force,
   });
+}
+
+/** Phase 4B-1：构筑 Meta 静态快照缓存状态（只读，不联网）。 */
+export async function getMetaSnapshotStatus(): Promise<MetaSnapshotStatus | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<MetaSnapshotStatus>("get_meta_snapshot_status");
+}
+
+/** Phase 4B-1：拉取并合并构筑赛制 Meta 静态快照（7 天 TTL，`force` 忽略 TTL）。 */
+export async function syncMetaSnapshot(
+  force?: boolean
+): Promise<MetaSnapshotSyncResult | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<MetaSnapshotSyncResult>("sync_meta_snapshot", {
+    force: force ?? null,
+  });
+}
+
+/** Phase 4B-1：设置自定义快照 URL（`null` = 恢复默认数据源）。 */
+export async function setMetaSnapshotUrl(
+  url: string | null
+): Promise<MetaSnapshotStatus | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<MetaSnapshotStatus>("set_meta_snapshot_url", { url });
 }
 
 export async function lookupCard(

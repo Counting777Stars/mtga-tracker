@@ -1,6 +1,7 @@
 pub mod draft;
 pub mod export;
 pub mod match_cmd;
+pub mod meta;
 pub mod overlay;
 pub mod replay;
 pub mod settings;
@@ -13,6 +14,9 @@ pub use self::export::{
 };
 pub use self::match_cmd::{
     get_live_match_snapshot, get_match_deck_view, lookup_cards_batch, set_match_deck_view,
+};
+pub use self::meta::{
+    get_meta_snapshot_status, set_meta_snapshot_url, sync_meta_snapshot,
 };
 pub use self::overlay::{
     dispatch_overlay_mock_control, get_draft_calibration, get_overlay_layout,

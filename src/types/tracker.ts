@@ -219,6 +219,38 @@ export interface LimitedRatingsSyncResult {
   fetchedAt: number;
 }
 
+/** Phase 4B-1：构筑 Meta 静态快照中单个赛制的缓存状态（DevTools 只读观察）。 */
+export interface MetaSnapshotFormatStatus {
+  /** `standard | pioneer | historic | historic_brawl | timeless` */
+  format: string;
+  /** `direct | proxy | none`；无缓存时可为 `""` 或 `"none"`。 */
+  quality: string;
+  generatedAt: number | null;
+  fetchedAt: number | null;
+  sampleSize: number;
+  stale: boolean;
+  sourceUrl: string | null;
+  schemaVersion: number | null;
+}
+
+/** Phase 4B-1：构筑 Meta 静态快照缓存状态（ADR-004 §4 离线快照）。 */
+export interface MetaSnapshotStatus {
+  ttlSeconds: number;
+  checkedAt: number | null;
+  inFlight: boolean;
+  lastError: string | null;
+  customUrl: string | null;
+  formats: MetaSnapshotFormatStatus[];
+}
+
+/** Phase 4B-1：`sync_meta_snapshot` 结果。 */
+export interface MetaSnapshotSyncResult {
+  synced: string[];
+  skipped: boolean;
+  errors: string[];
+  checkedAt: number | null;
+}
+
 /** Phase 4A-2 / ADR-004：威胁/互动预测的轻量契约（4B 只增可选字段）。 */
 export interface ThreatPredictionReason {
   /** i18n key（`overlay.threatReasons.*`）。 */

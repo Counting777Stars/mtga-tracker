@@ -468,7 +468,8 @@
       "limited": "限制赛调试",
       "replay": "历史回放",
       "telemetry": "事件流",
-      "diagnostics": "系统与卡库"
+      "diagnostics": "系统与卡库",
+      "meta": "构筑 Meta"
     },
     "controls": {
       "showOverlay": "显示悬浮窗",
@@ -511,6 +512,59 @@
       "ratingsSkipped": "缓存仍在 7 天有效期内，已跳过网络请求。",
       "ratingsSynced": "已同步 {{formats}} 个格式 / {{rows}} 行。",
       "ratingsHint": "数据源 17Lands：站点评分按 Usage Guidelines 使用（公开数据集 CC BY 4.0）；对局内威胁评分已接入（4A-2），互动区在 4A-3 落地。"
+    },
+    "meta": {
+      "title": "构筑 Meta 快照",
+      "desc": "数据源：MTGTop8 与 magic.gg / melee.gg 官方赛事牌表的离线聚合静态快照（每周生成，不含原始牌表/卡图）；本地缓存 7 天 TTL，过期仍可按 stale 只读使用。",
+      "refresh": "刷新状态",
+      "sync": "立即更新",
+      "force": "强制更新",
+      "inFlight": "同步中…",
+      "unavailable": "仅桌面端可用",
+      "empty": "暂无快照状态（仅桌面端可读取）。",
+      "checkedAt": "上次检查：{{time}}",
+      "ttl": "缓存 TTL：{{days}} 天",
+      "lastError": "最近错误：{{message}}",
+      "loadError": "读取 Meta 快照状态失败：{{message}}",
+      "syncError": "Meta 快照更新失败：{{message}}",
+      "saveUrlError": "保存自定义快照 URL 失败：{{message}}",
+      "synced": "已更新 {{formats}} 个赛制。",
+      "skipped": "缓存仍在 TTL 内，已跳过网络请求。",
+      "syncErrors": "{{count}} 个赛制更新失败：{{errors}}",
+      "urlSaved": "已保存自定义快照 URL，将在下次更新时生效。",
+      "urlReset": "已恢复默认数据源。",
+      "customUrl": "自定义快照 URL",
+      "customUrlPlaceholder": "https://…/meta/standard.json（留空使用默认源）",
+      "saveUrl": "保存",
+      "resetUrl": "恢复默认",
+      "hint": "仅显式触发更新；失败不覆盖既有缓存。默认分发顺序：jsDelivr → GitHub Release → 本地缓存；自定义 URL 作为兜底。",
+      "formats": {
+        "standard": "标准",
+        "pioneer": "先驱",
+        "historic": "史迹",
+        "historic_brawl": "史迹争锋",
+        "timeless": "永恒"
+      },
+      "quality": {
+        "direct": "直接",
+        "proxy": "参考",
+        "none": "暂无数据源",
+        "unknown": "未知"
+      },
+      "columns": {
+        "format": "赛制",
+        "quality": "数据质量",
+        "state": "状态",
+        "generated": "生成时间",
+        "fetched": "拉取时间",
+        "sampleSize": "样本数",
+        "sourceUrl": "来源 URL"
+      },
+      "state": {
+        "fresh": "有效",
+        "stale": "已过期",
+        "empty": "无数据"
+      }
     },
     "telemetry": {
       "title": "交互与事件流",

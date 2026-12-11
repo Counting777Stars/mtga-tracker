@@ -1,6 +1,6 @@
 # ADR-004：Phase 4 威胁预测契约、内嵌互动区与 Meta/评分数据源
 
-- 状态：Accepted（Mutual Go：Issue #53，2026-12-10）
+- 状态：Accepted（Mutual Go：Issue #53，2026-12-10；4B-1 修订：Issue #96，2026-12-11）
 - 日期：2026-12-10
 - 关联：Issue #53 / Phase 4A-1 首个实施 PR（`feat/53-4a1-seventeen-lands`）
 - 影响层级：Tier 2（IPC 契约、数据源与合规、UI 信息架构）
@@ -72,6 +72,16 @@ Phase 4 拆成 4A（限制赛免费战术引擎）与 4B（全赛制 Meta 原型
 - 生成：独立 `meta-data` 分支 + 每周 GitHub Actions，产出**每赛制一个** JSON（`schemaVersion`/`generatedAt`/`source`/`license`/`attribution` + 聚合统计；不含原始牌表、卡图或规则文本）。
 - 分发：`cdn.jsdelivr.net` 主源 → GitHub Release asset 兜底 → 本地 SQLite 7 天缓存（过期仍可用 stale）→ 高级设置「自定义快照 URL」兜底；默认不打进安装包。
 - 赛道身份：`format_key → metaFormatKey` 映射（Standard/Pioneer/Historic/Timeless/Standard Brawl/Historic Brawl；Alchemy/AI Bot/unknown 不出预测）在 4A-2 一并落定，禁止在 4B 重新发明。
+
+### 4B-1 修订（2026-12-11，Issue #96 Mutual Go；U2 覆盖本文件第 4 节的 6 赛制表述）
+
+- **赛制与质量**：最终覆盖 5 个键——`standard` / `pioneer`（合并 Explorer）/ `historic`（`quality: "direct"`）、`historic_brawl`（`quality: "proxy"`，sample-gated）、`timeless`（`quality: "none"`，仅占位；合规数据源见 Issue #97）。**删除 `standard_brawl`**：`engine::format::meta_format_key("brawl.standard")` 返回 `None`；`alchemy` / AI Bot / unknown 继续不出预测。
+- **数据源**：自动管线**仅抓 MTGTop8**（robots 允许、`Crawl-delay: 5`）；`magic.gg` / `melee.gg` 因 ToS 禁止自动抓取，不进入自动路径。管线只做聚合统计（原型占比、卡名纳入率、主备牌、样本量），不抓 Scryfall、不输出卡牌颜色/类型/角色；客户端用本地 `cards` 表解析/过滤并丢弃未命中卡。
+- **快照 schema v1**：`meta/manifest.json` 带每赛制 `generatedAt/sizeBytes/schemaVersion/quality/sampleSize`；每赛制 JSON 带顶层 `schemaVersion/format/generatedAt/source/license/attribution/quality/sampleSize`，构筑赛制带 `archetypes[]`（`signatureCards/mainboardCards/sideboardCards` 均为 `nameEn + inclusionRate[+avgCopies]`），争锋带 `staples[]`。发布用单 commit 原子更新全部文件；单赛制有效样本 <8 份保留上期快照，全部失败不推送。
+- **客户端同步协议**：启动静默检查仅拉 manifest（24h 内已检查或上次失败 24h 内不重试），仅当当前赛制无缓存或 manifest `generatedAt` 更新时才懒拉单文件；全局单飞、失败不覆盖有效缓存、stale 可用；manifest ≤64KB、单赛制 ≤2MB；`schemaVersion == 1` + `format` 校验；**不新增 `sha2` 等 crate**。手动「立即更新」忽略 24h 检查与失败退避，但同样不覆盖好缓存。自定义快照 URL 指向 manifest（http/https），作为最后兜底。4B-1 的 DevTools 显式更新会一次性拉取全部 5 个赛制用于验收；4B-2 起对局内按当前赛制触发单文件懒拉。
+- **分发修正**：jsDelivr **不代理 GitHub Release asset**，删除该兜底；默认主源 `cdn.jsdelivr.net/gh/Counting777Stars/mtga-tracker@meta-data/meta/manifest.json`，自定义 URL 与本地 stale 缓存兜底。jsDelivr branch 缓存 12h / 浏览器 7 天与 7 天 TTL 相容，UI 显示实际 `generatedAt`。
+- **SQLite/CI**：`PRAGMA user_version` 2 → 3，仅新增单表 `meta_snapshots(format_key, schema_version, generated_at, fetched_at, source_url, payload_json)`；manifest 检查时间与失败退避存 `app_settings`。`.github/workflows/meta-snapshot.yml` 每周生成，`permissions: contents: write`、`timeout-minutes: 45`、抓取预算 ≤280 请求、失败不发布；schedule 合入默认分支 `main` 后生效。
+- **本 ADR 原第 4 节的 6 赛制与 Release asset 兜底表述由本小节取代**；其余 4A 契约不变。
 
 ## Consequences（后果、红线、禁止事项）
 

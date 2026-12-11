@@ -5,6 +5,7 @@
     "AGENTS.md",
     "HANDOFF.md",
     ".gitignore",
+    ".github",
     "layout.json",
     "package.json",
     "tsconfig.json",

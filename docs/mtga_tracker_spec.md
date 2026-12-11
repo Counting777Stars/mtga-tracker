@@ -710,13 +710,15 @@ export interface MatchOverlayState {
 
 * **验收标准**：限制赛对手留费变化时内嵌互动区自动展开/收缩并刷新威胁；高威胁单卡触发高亮与微提示；17Lands 缓存可手动刷新且失败不污染旧数据；完整轮抓与现开牌池准确落库（需真实样本验证）。
 
-### Phase 4B：全赛制 Meta 原型识别与构筑/争锋威胁预测（4A 验收后接续）[⏳ 待施工]
+### Phase 4B：全赛制 Meta 原型识别与构筑/争锋威胁预测（4A 验收后接续）[🚧 4B-1 施工中]
 
-* 首批赛制：`Standard`、`Pioneer (Explorer)`、`Historic`、`Timeless`、`Standard Brawl`、`Historic Brawl`（不含 Alchemy）。
+* 最终赛制与质量：`Standard` / `Pioneer (Explorer)` / `Historic`（direct）、`Historic Brawl`（proxy，sample-gated）、`Timeless`（`quality: "none"` 占位，合规数据源见 Issue #97）；`Standard Brawl` 与 `Alchemy` 不出预测。
 
-* 数据源与托管：MTGTop8 + magic.gg / melee.gg 官方赛事牌表离线汇总 → 独立 `meta-data` 分支每周 GitHub Actions 生成每赛制静态 JSON → jsDelivr 主源 + GitHub Release 兜底 + 本地 7 天缓存 + 自定义 URL 兜底（不打包进安装包、客户端不直连抓取）。
+* 数据源与托管：**仅 MTGTop8** 离线聚合（自动管线遵守 robots `Crawl-delay: 5`，不抓 magic.gg/melee.gg）→ 独立 `meta-data` 分支每周 GitHub Actions 生成每赛制静态 JSON（schema v1）→ 客户端 manifest-first：jsDelivr 主源 + 本地 7 天缓存（stale 可用）+ 自定义 manifest URL 兜底；不打包进安装包、客户端不直连抓取（契约见 ADR-004 的 4B-1 修订）。
 
-* 能力：`archetype_matcher.rs` 原型 Top 1–3 + 置信度、BO3 G2/G3 备牌标注、下回合关键威胁/扫场预警、争锋按对手指挥官色组 + Staples 互动池预测（契约见 ADR-004）。
+* 交付拆分：4B-1 快照管线/缓存/DevTools 验收面板；4B-2 原型推断 `archetype_matcher.rs`、构筑/争锋威胁预测、BO3 备牌；4B-3 悬浮窗原型栏与正式设置入口。
+
+* 能力：原型 Top 1–3 + 置信度、BO3 G2/G3 备牌标注、下回合关键威胁/扫场预警、争锋按对手指挥官色组 + Staples 互动池预测（契约见 ADR-004）。
 
 ### Phase 5：\[Pro\] 账号认证中心、Ed25519 门控、轮抓选牌与三栏 40 张组牌 [⏳ 待施工]
 

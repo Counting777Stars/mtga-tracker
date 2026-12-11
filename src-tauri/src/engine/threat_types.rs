@@ -75,7 +75,8 @@ pub struct ThreatPredictionSnapshot {
     pub generated_at_ms: i64,
     /// `"17lands"` when cached ratings were used, `"local_heuristic"` otherwise.
     pub ratings_source: String,
-    /// 4B: `standard` / `pioneer` / `historic` / `timeless` / `standard_brawl` / `historic_brawl`.
+    /// 4B: `standard` / `pioneer` / `historic` / `historic_brawl` / `timeless`
+    /// (`standard_brawl` was removed by the 4B-1 final RFC).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub meta_format_key: Option<String>,
     /// 4B: reserved (4A always `None`).
