@@ -563,6 +563,10 @@ export interface ReplayFrameSummary {
   index: number;
   turn: number;
   label: string;
+  /** Issue #91：GRE turnInfo.phase（如 `Phase_Combat`），Room/完赛帧为空。 */
+  phase: string;
+  /** Issue #91：GRE turnInfo.step（如 `Step_DeclareAttack`），主阶段为空。 */
+  step: string;
 }
 
 export interface ReplayStartResult {
@@ -577,6 +581,9 @@ export interface ReplayFrame {
   frameTotal: number;
   turn: number;
   label: string;
+  /** Issue #91：真实阶段/步骤（枚举字符串；空表示无，前端做本地化与兜底）。 */
+  phase: string;
+  step: string;
   matchLabel: string;
   source: string;
   playing: boolean;

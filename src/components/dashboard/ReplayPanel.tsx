@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 
 import { isTauriRuntime } from "@/lib/tauri";
+import { replayPhaseOrFallback } from "@/lib/replayPhase";
 import { useReplayPanel } from "@/lib/useReplayPanel";
 import {
   formatArchiveBytes,
@@ -241,7 +242,12 @@ export function ReplayPanel({ onEnsureOverlayOpen }: ReplayPanelProps) {
               {frame
                 ? `${t("devtools.replay.turn", {
                     turn: frame.turn,
-                  })} · ${t("devtools.replay.eventLabel")}: ${frame.label}`
+                  })} · ${replayPhaseOrFallback(
+                    frame.phase,
+                    frame.step,
+                    frame.label,
+                    t
+                  )}`
                 : t("devtools.replay.noFrame")}
             </div>
           </div>
@@ -358,7 +364,13 @@ export function ReplayPanel({ onEnsureOverlayOpen }: ReplayPanelProps) {
         {frame && (
           <div className="mt-3 grid grid-cols-2 gap-2 text-[11px] text-text-secondary md:grid-cols-4">
             <div className="rounded-lg border border-hairline bg-card-bar/40 px-2 py-1">
-              {t("devtools.replay.frameLabel")}: T{frame.turn}
+              {t("devtools.replay.phaseLabel")}:{" "}
+              {replayPhaseOrFallback(
+                frame.phase,
+                frame.step,
+                frame.label,
+                t
+              )}
             </div>
             <div className="rounded-lg border border-hairline bg-card-bar/40 px-2 py-1">
               {t("devtools.replay.handDelta")}: +{handDelta.addedPlayer.length} /

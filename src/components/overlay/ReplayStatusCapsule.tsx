@@ -9,6 +9,7 @@ import {
 
 import { DraggableOverlayPanel } from "@/components/overlay/DraggableOverlayPanel";
 import { Hotzone } from "@/components/overlay/Hotzone";
+import { replayPhaseOrFallback } from "@/lib/replayPhase";
 import {
   replayStep,
   replayStop,
@@ -33,6 +34,10 @@ export function ReplayStatusCapsule() {
   const total = frame?.frameTotal ?? control?.frameTotal ?? 0;
   const turn = frame?.turn ?? 0;
   const playing = control?.playing ?? frame?.playing ?? false;
+  // Issue #91：显示真实阶段/步骤（战斗阶段 · 宣告攻击者），而非泛化的“本帧/GameState”。
+  const phaseLabel = frame
+    ? replayPhaseOrFallback(frame.phase, frame.step, frame.label, t)
+    : t("devtools.replay.phaseUnknown");
 
   const buttonClass =
     "inline-flex h-5 w-5 items-center justify-center rounded-full text-text-secondary transition-colors hover:bg-white/10 hover:text-text-primary";
@@ -41,7 +46,7 @@ export function ReplayStatusCapsule() {
     <DraggableOverlayPanel
       panelKey="waitingStatus"
       title={t("overlay.replay.capsule")}
-      widthPx={320}
+      widthPx={400}
       zIndexClass="z-20"
       compactFrame
       zeroPaddingWhenLocked
@@ -55,12 +60,23 @@ export function ReplayStatusCapsule() {
         <span className="rounded-full bg-accent-trick/20 px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-accent-trick">
           {t("overlay.replay.capsule")}
         </span>
-        <span className="tabular-nums">
-          {t("overlay.replay.turnFrame", {
-            turn,
-            index: index + 1,
-            total,
-          })}
+        <span className="shrink-0 tabular-nums">
+          {t("devtools.replay.turn", { turn })}
+        </span>
+        <span aria-hidden="true" className="shrink-0">
+          ·
+        </span>
+        <span
+          className="max-w-[160px] shrink truncate text-text-primary"
+          title={phaseLabel}
+        >
+          {phaseLabel}
+        </span>
+        <span aria-hidden="true" className="shrink-0">
+          ·
+        </span>
+        <span className="shrink-0 tabular-nums">
+          {index + 1}/{Math.max(total, 0)}
         </span>
         <span aria-hidden="true" className="mx-0.5 h-3 w-px bg-white/15" />
         <button
