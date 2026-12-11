@@ -1,6 +1,6 @@
 [package]
 name = "mtga-tracker"
-version = "0.1.0"
+version = "0.4.0"
 description = "MTGA Tracker & Limited Assistant"
 authors = ["MTGA-Coach Contributors"]
 edition = "2021"

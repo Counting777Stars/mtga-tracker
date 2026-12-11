@@ -698,7 +698,7 @@ export interface MatchOverlayState {
 
 * **验收状态**：Phase 3 全链路已验收（3a–3f；3g/3h 已回退），实时进度见 git tags 与 GitHub Issues/PR。
 
-### Phase 4A：限制赛战术引擎（17Lands 评分 + 威胁/开放费用互动 + 轮抓/现开落库）[🚧 施工中（4A-1）]
+### Phase 4A：限制赛战术引擎（17Lands 评分 + 威胁/开放费用互动 + 轮抓/现开落库）[✅ 已验收（v0.4.0-phase4）]
 
 * **4A-1 数据管线**：17Lands `filters` + `card_ratings/data` 拉取、字段归一化、多赛制合并缓存（`limited_ratings`，7 天 TTL/单飞/失败节流/12 天 embargo；显式触发，合规约束见 §6.3）。
 
@@ -710,7 +710,7 @@ export interface MatchOverlayState {
 
 * **验收标准**：限制赛对手留费变化时内嵌互动区自动展开/收缩并刷新威胁；高威胁单卡触发高亮与微提示；17Lands 缓存可手动刷新且失败不污染旧数据；完整轮抓与现开牌池准确落库（需真实样本验证）。
 
-### Phase 4B：全赛制 Meta 原型识别与构筑/争锋威胁预测（4A 验收后接续）[🚧 4B-3 暂缓]
+### Phase 4B：全赛制 Meta 原型识别与构筑/争锋威胁预测（4A 验收后接续）[✅ 已收口（v0.4.0-phase4）]
 
 * 最终赛制与质量：`Standard` / `Pioneer (Explorer)` / `Historic`（direct）、`Historic Brawl`（proxy，sample-gated）、`Timeless`（`quality: "none"` 占位，合规数据源见 Issue #97）；`Standard Brawl` 与 `Alchemy` 不出预测。
 
