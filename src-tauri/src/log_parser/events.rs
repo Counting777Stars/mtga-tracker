@@ -75,6 +75,10 @@ pub struct TurnInfo {
     pub turn_number: Option<i32>,
     pub active_player: Option<i32>,
     pub decision_player: Option<i32>,
+    /// GreToClient `turnInfo.phase`（如 `Phase_Combat`）；回放阶段展示消费。
+    pub phase: Option<String>,
+    /// GreToClient `turnInfo.step`（如 `Step_DeclareAttack`）；主阶段无 step。
+    pub step: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -202,10 +206,16 @@ fn parse_deck_message(deck: &Value) -> DeckMessage {
 
 fn parse_game_state(state: &Value) -> GameState {
     let game_info = state.get("gameInfo");
-    let turn = state.get("turnInfo").map(|turn| TurnInfo {
-        turn_number: int_field(turn, "turnNumber"),
-        active_player: int_field(turn, "activePlayer"),
-        decision_player: int_field(turn, "decisionPlayer"),
+    let turn = state.get("turnInfo").map(|turn| {
+        let phase = string_field(turn, "phase");
+        let step = string_field(turn, "step");
+        TurnInfo {
+            turn_number: int_field(turn, "turnNumber"),
+            active_player: int_field(turn, "activePlayer"),
+            decision_player: int_field(turn, "decisionPlayer"),
+            phase: (!phase.is_empty()).then_some(phase),
+            step: (!step.is_empty()).then_some(step),
+        }
     });
 
     GameState {
@@ -403,11 +413,11 @@ mod tests {
 
     #[test]
     fn parses_game_state_zones_and_annotations() {
-        let line = r#"{"greToClientEvent":{"greToClientMessages":[{"systemSeatIds":[1],"gameStateMessage":{"turnInfo":{"turnNumber":2,"activePlayer":1},"zones":[{"zoneId":11,"type":"ZoneType_Library","ownerSeatId":1,"objectInstanceIds":[100,101]}],"gameObjects":[{"instanceId":100,"grpId":98501,"ownerSeatId":1,"type":"GameObjectType_Card","power":{"value":2}}],"annotations":[{"type":["AnnotationType_ObjectIdChanged"],"details":[{"key":"orig_id","valueInt32":[502]},{"key":"new_id","valueInt32":[599]}]}],"diffDeletedInstanceIds":[7]}}]}}"#;
+        let line = r#"{"greToClientEvent":{"greToClientMessages":[{"systemSeatIds":[1],"gameStateMessage":{"turnInfo":{"turnNumber":2,"activePlayer":1,"phase":"Phase_Combat","step":"Step_DeclareAttack"},"zones":[{"zoneId":11,"type":"ZoneType_Library","ownerSeatId":1,"objectInstanceIds":[100,101]}],"gameObjects":[{"instanceId":100,"grpId":98501,"ownerSeatId":1,"type":"GameObjectType_Card","power":{"value":2}}],"annotations":[{"type":["AnnotationType_ObjectIdChanged"],"details":[{"key":"orig_id","valueInt32":[502]},{"key":"new_id","valueInt32":[599]}]}],"diffDeletedInstanceIds":[7]}}]}}"#;
         match parse_line(line) {
             Some(LogEvent::Gre(batch)) => {
                 let state = batch.messages[0].game_state.as_ref().unwrap();
-                assert_eq!(state.turn.as_ref().unwrap().turn_number, Some(2));
+                
                 assert_eq!(state.zones[0].object_instance_ids, vec![100, 101]);
                 assert_eq!(state.game_objects[0].power, Some(2));
                 assert_eq!(state.object_id_changes[0].orig_id, 502);

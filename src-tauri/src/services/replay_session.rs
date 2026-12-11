@@ -22,7 +22,7 @@ use tracing::{info, warn};
 use crate::db::Database;
 use crate::engine::MatchEngine;
 use crate::error::AppError;
-use crate::log_parser::events::parse_line;
+use crate::log_parser::events::{parse_line, LogEvent};
 use crate::models::{ManualOpenManaPayload, MatchLiveSnapshot};
 use crate::models_prefs::AppPreferences;
 use crate::overlay::manager::{load_app_preferences, store_app_preferences};
@@ -267,6 +267,8 @@ impl ReplayService {
                 index,
                 turn: frame.turn,
                 label: frame.label.clone(),
+                phase: frame.phase.clone(),
+                step: frame.step.clone(),
             })
             .collect();
         let session = Session {
@@ -506,9 +508,28 @@ impl ReplayService {
         let mut engine = MatchEngine::new();
         let session = shared.session.as_mut()?;
         let frame_meta = session.frames.get(frame_index)?.clone();
-        for line in &session.lines[..frame_meta.line_end.min(session.lines.len())] {
+        let lines = &session.lines;
+        let full_lines = frame_meta.line_end.saturating_sub(1).min(lines.len());
+        for line in &lines[..full_lines] {
             if let Some(event) = parse_line(line) {
                 engine.feed(&event);
+            }
+        }
+        // Issue #91：阶段帧可能指向行内第 N 条 GRE message（板面按该 message 截断重放）。
+        if frame_meta.line_end > 0 && frame_meta.line_end <= lines.len() {
+            if let Some(event) = parse_line(&lines[frame_meta.line_end - 1]) {
+                if frame_meta.message_end > 0 {
+                    if let LogEvent::Gre(mut batch) = event {
+                        batch
+                            .messages
+                            .truncate(frame_meta.message_end.min(batch.messages.len()));
+                        engine.feed(&LogEvent::Gre(batch));
+                    } else {
+                        engine.feed(&event);
+                    }
+                } else {
+                    engine.feed(&event);
+                }
             }
         }
         let state = engine.state();
@@ -532,6 +553,8 @@ impl ReplayService {
             frame_total: frames_len,
             turn: frame_meta.turn,
             label: frame_meta.label.clone(),
+            phase: frame_meta.phase.clone(),
+            step: frame_meta.step.clone(),
             match_label: session.match_label.clone(),
             source: session.source.clone(),
             playing: shared.playing,

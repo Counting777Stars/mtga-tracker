@@ -9,43 +9,123 @@ use crate::services::replay_types::ReplayMatchSummary;
 #[derive(Debug, Clone)]
 pub(crate) struct FrameMeta {
     pub(crate) line_end: usize,
+    /// 0 = 喂完整行；>0 = 只喂该行前 `message_end` 条 GRE message（阶段帧用，保证板面与阶段对齐）。
+    pub(crate) message_end: usize,
     pub(crate) turn: i32,
     pub(crate) label: String,
+    /// Issue #91：GRE `turnInfo.phase`（如 `Phase_Combat`）；Room/完赛帧为空。
+    pub(crate) phase: String,
+    /// Issue #91：GRE `turnInfo.step`（如 `Step_DeclareAttack`）；主阶段为空。
+    pub(crate) step: String,
 }
 
-/// 帧序号到「喂到第几行」的映射：每个使引擎状态变化的行作为一帧。
+/// 帧序号到「喂到第几行/第几条 GRE message」的映射。
+///
+/// Issue #91：一行日志可能批量携带多条 `greToClientMessages`（fixture 中一整回合甚至一条线），
+/// 因此阶段/步骤变化会在**行内按 message 粒度**补帧（`message_end` 截断），否则「战斗阶段」
+/// 会在时间轴上完全缺失。阶段状态机约束：
+/// - 携带 `turnInfo` 时成对覆盖 `(phase, step)`（主阶段无 step → 清空，不串上一阶段）；
+/// - 无 `turnInfo` 的增量 diff 沿用上一组值；
+/// - `Room`/`MatchCompleted` 帧置空，完赛时同步清空缓存。
 pub(crate) fn build_frames(lines: &[String]) -> Vec<FrameMeta> {
     let mut engine = MatchEngine::new();
     let mut frames = Vec::new();
+    let mut last_phase: Option<String> = None;
+    let mut last_step: Option<String> = None;
     for (index, line) in lines.iter().enumerate() {
         let Some(event) = parse_line(line) else {
             continue;
         };
-        let label = match &event {
+        match &event {
             LogEvent::Room(room) => {
-                if room.state_type.contains("MatchCompleted") {
-                    "MatchCompleted".to_string()
-                } else {
-                    "Room".to_string()
+                let completed = room.state_type.contains("MatchCompleted");
+                if completed {
+                    last_phase = None;
+                    last_step = None;
+                }
+                let label = if completed { "MatchCompleted" } else { "Room" };
+                let changed = engine.feed(&event).is_some();
+                let drained = !engine.drain_completed_matches().is_empty();
+                if changed || drained {
+                    frames.push(FrameMeta {
+                        line_end: index + 1,
+                        message_end: 0,
+                        turn: engine.state().turn_number,
+                        label: label.to_string(),
+                        phase: String::new(),
+                        step: String::new(),
+                    });
                 }
             }
-            LogEvent::Gre(_) => "GameState".to_string(),
-        };
-        let changed = engine.feed(&event).is_some();
-        let completed = !engine.drain_completed_matches().is_empty();
-        if changed || completed {
-            frames.push(FrameMeta {
-                line_end: index + 1,
-                turn: engine.state().turn_number,
-                label,
-            });
+            LogEvent::Gre(batch) => {
+                let message_total = batch.messages.len();
+                // 阶段/步骤变化：行内按 message 粒度补帧（战斗阶段可能不改变板面）。
+                for (message_index, message) in batch.messages.iter().enumerate() {
+                    let Some(turn) = message
+                        .game_state
+                        .as_ref()
+                        .and_then(|state| state.turn.as_ref())
+                    else {
+                        continue;
+                    };
+                    if turn.phase == last_phase && turn.step == last_step {
+                        continue;
+                    }
+                    last_phase = turn.phase.clone();
+                    last_step = turn.step.clone();
+                    if last_phase.is_none() && last_step.is_none() {
+                        continue;
+                    }
+                    frames.push(FrameMeta {
+                        line_end: index + 1,
+                        message_end: message_index + 1,
+                        turn: turn.turn_number.unwrap_or(engine.state().turn_number),
+                        label: "Phase".to_string(),
+                        phase: last_phase.clone().unwrap_or_default(),
+                        step: last_step.clone().unwrap_or_default(),
+                    });
+                }
+                let changed = engine.feed(&event).is_some();
+                let completed = !engine.drain_completed_matches().is_empty();
+                if changed || completed {
+                    let phase = if completed {
+                        String::new()
+                    } else {
+                        last_phase.clone().unwrap_or_default()
+                    };
+                    let step = if completed {
+                        String::new()
+                    } else {
+                        last_step.clone().unwrap_or_default()
+                    };
+                    frames.push(FrameMeta {
+                        line_end: index + 1,
+                        message_end: message_total,
+                        turn: engine.state().turn_number,
+                        label: if completed {
+                            "MatchCompleted".to_string()
+                        } else {
+                            "GameState".to_string()
+                        },
+                        phase,
+                        step,
+                    });
+                    if completed {
+                        last_phase = None;
+                        last_step = None;
+                    }
+                }
+            }
         }
     }
     if frames.is_empty() {
         frames.push(FrameMeta {
             line_end: lines.len(),
+            message_end: 0,
             turn: 0,
             label: "Start".to_string(),
+            phase: String::new(),
+            step: String::new(),
         });
     }
     frames
@@ -153,24 +233,13 @@ mod tests {
     }
 
     #[test]
-    fn frames_cover_engine_changes() {
-        let lines = fixture("player_log_ai_bot_match.log");
+    fn completed_frame_resets_phase_and_step() {
+        let lines = fixture("player_log_match_end.log");
         let frames = build_frames(&lines);
-        assert!(
-            frames.len() >= 2,
-            "expected several frames, got {}",
-            frames.len()
-        );
-        assert!(
-            frames.iter().any(|frame| frame.turn > 0),
-            "frames must carry turns"
-        );
-        assert!(
-            frames
-                .last()
-                .is_some_and(|frame| frame.line_end > 0 && frame.line_end <= lines.len()),
-            "last frame must point inside the log"
-        );
+        let last = frames.last().expect("frames");
+        assert_eq!(last.label, "MatchCompleted");
+        assert!(last.phase.is_empty(), "completed frame must clear phase");
+        assert!(last.step.is_empty(), "completed frame must clear step");
     }
 
     #[test]

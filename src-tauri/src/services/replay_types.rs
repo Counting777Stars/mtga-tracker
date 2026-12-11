@@ -56,6 +56,10 @@ pub struct ReplayFrameSummary {
     pub index: usize,
     pub turn: i32,
     pub label: String,
+    /// Issue #91：GRE `turnInfo.phase`（如 `Phase_Combat`），Room/完赛帧为空。
+    pub phase: String,
+    /// Issue #91：GRE `turnInfo.step`（如 `Step_DeclareAttack`），主阶段为空。
+    pub step: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -74,6 +78,9 @@ pub struct ReplayFrame {
     pub frame_total: usize,
     pub turn: i32,
     pub label: String,
+    /// Issue #91：真实阶段/步骤（枚举字符串；空表示无，前端做本地化与兜底）。
+    pub phase: String,
+    pub step: String,
     pub match_label: String,
     pub source: String,
     pub playing: bool,
