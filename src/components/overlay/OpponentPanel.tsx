@@ -145,8 +145,9 @@ export function OpponentPanel() {
           </div>
         </div>
 
-        {/* 区块 1：威胁分析 + 互动（自身 Header/折叠由 ThreatTricksSection 管理） */}
-        {isLimited && <ThreatTricksSection />}
+        {/* 区块 1：威胁分析 + 互动（自身 Header/折叠由 ThreatTricksSection 管理）。
+            4B-3：构筑/争锋有 Meta 快照时同样放开渲染（原型候选 + 威胁/开费/备牌）。 */}
+        {(isLimited || Boolean(match.metaFormatKey)) && <ThreatTricksSection />}
 
         {/* 回放专属：对手手牌变化区（仅回放模式挂载） */}
         {isReplay && <ReplayOpponentHandSection />}

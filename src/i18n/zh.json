@@ -160,12 +160,22 @@
       "cardDraw": "抓牌",
       "removal": "潜在去除",
       "counter": "反击",
-      "flash": "闪现"
+      "flash": "闪现",
+      "metaInclusion": "纳入率 {{value}}%"
     },
     "threatSection": {
       "title": "威胁与开放费用互动",
       "manual": "手动",
       "auto": "自动",
+      "archetypeHeading": "原型候选",
+      "archetypeAuto": "自动 Top-1",
+      "archetypeLocked": "已手动锁定",
+      "archetypeConfidence": "置信度 {{value}}%",
+      "sideboardBadge": "备",
+      "sideboardDetail": "备牌 · 纳入率 {{value}}%",
+      "attributionMeta": "数据来自 Meta 快照 · {{source}}",
+      "attributionMetaDirect": "官方赛果聚合",
+      "attributionMetaProxy": "proxy 样本",
       "collapsedTricks": "留费互动 {{count}}",
       "manaToggle": "{{color}} 法力 {{count}}",
       "decrease": "减少开放费用",
@@ -515,7 +525,7 @@
     },
     "meta": {
       "title": "构筑 Meta 快照",
-      "desc": "数据源：MTGTop8 与 magic.gg / melee.gg 官方赛事牌表的离线聚合静态快照（每周生成，不含原始牌表/卡图）；本地缓存 7 天 TTL，过期仍可按 stale 只读使用。",
+      "desc": "数据源：MTGTop8 离线聚合静态快照（每周生成，不含原始牌表/卡图）；本地缓存 7 天 TTL，过期仍可按 stale 只读使用。",
       "refresh": "刷新状态",
       "sync": "立即更新",
       "force": "强制更新",
@@ -537,7 +547,7 @@
       "customUrlPlaceholder": "https://…/meta/standard.json（留空使用默认源）",
       "saveUrl": "保存",
       "resetUrl": "恢复默认",
-      "hint": "仅显式触发更新；失败不覆盖既有缓存。默认分发顺序：jsDelivr → GitHub Release → 本地缓存；自定义 URL 作为兜底。",
+      "hint": "仅显式触发更新；失败不覆盖既有缓存。默认分发：jsDelivr（meta-data 分支）→ 本地缓存；自定义 URL 作为兜底。",
       "formats": {
         "standard": "标准",
         "pioneer": "先驱",
@@ -598,7 +608,10 @@
       "sacredCatBounce": "边界 · 圣堂猫回手（应 ×1）",
       "sacredCatAfterPlay": "边界 · 圣堂猫在场",
       "twoCopies": "边界 · 真实两张同名牌（应 ×2）",
-      "emptyState": "空态 · 无对局"
+      "emptyState": "空态 · 无对局",
+      "constructedMeta": "构筑 · 原型候选/威胁",
+      "constructedSideboard": "构筑 · BO3 备牌",
+      "brawlStaples": "争锋 · 指挥官 Staples"
     },
     "stepper": {
       "label": "场景预设",

@@ -160,12 +160,22 @@
       "cardDraw": "Card draw",
       "removal": "Potential removal",
       "counter": "Counterspell",
-      "flash": "Flash"
+      "flash": "Flash",
+      "metaInclusion": "Inclusion {{value}}%"
     },
     "threatSection": {
       "title": "Threats & Open Mana",
       "manual": "Manual",
       "auto": "Auto",
+      "archetypeHeading": "Archetype candidates",
+      "archetypeAuto": "Auto top-1",
+      "archetypeLocked": "Manually locked",
+      "archetypeConfidence": "Confidence {{value}}%",
+      "sideboardBadge": "Side",
+      "sideboardDetail": "Sideboard · inclusion {{value}}%",
+      "attributionMeta": "Meta snapshot · {{source}}",
+      "attributionMetaDirect": "direct aggregate",
+      "attributionMetaProxy": "proxy sample",
       "collapsedTricks": "{{count}} tricks",
       "manaToggle": "{{color}} mana {{count}}",
       "decrease": "Decrease open mana",
@@ -515,7 +525,7 @@
     },
     "meta": {
       "title": "Constructed Meta Snapshot",
-      "desc": "Source: offline aggregate static snapshots generated weekly from MTGTop8 and official magic.gg / melee.gg event decklists (no raw decklists or card art shipped). Local cache uses a 7-day TTL; expired snapshots remain readable as stale.",
+      "desc": "Source: offline aggregate static snapshots generated weekly from MTGTop8 (no raw decklists or card art shipped). Local cache uses a 7-day TTL; expired snapshots remain readable as stale.",
       "refresh": "Refresh Status",
       "sync": "Update Now",
       "force": "Force Update",
@@ -537,7 +547,7 @@
       "customUrlPlaceholder": "https://…/meta/standard.json (leave empty for default)",
       "saveUrl": "Save",
       "resetUrl": "Restore Default",
-      "hint": "Updates are explicit-only; failures never overwrite the existing cache. Default delivery order: jsDelivr → GitHub Release → local cache; the custom URL is the fallback.",
+      "hint": "Updates are explicit-only; failures never overwrite the existing cache. Default delivery: jsDelivr (meta-data branch) → local cache; the custom URL is the fallback.",
       "formats": {
         "standard": "Standard",
         "pioneer": "Pioneer",
@@ -598,7 +608,10 @@
       "sacredCatBounce": "Boundary · Sacred Cat Bounce (×1)",
       "sacredCatAfterPlay": "Boundary · Sacred Cat In Play",
       "twoCopies": "Boundary · Two Real Copies (×2)",
-      "emptyState": "Empty State · No Match"
+      "emptyState": "Empty State · No Match",
+      "constructedMeta": "Constructed · Archetypes/Threats",
+      "constructedSideboard": "Constructed · BO3 Sideboard",
+      "brawlStaples": "Brawl · Commander Staples"
     },
     "stepper": {
       "label": "Scenario Preset",

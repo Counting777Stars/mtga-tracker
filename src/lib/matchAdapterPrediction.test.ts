@@ -176,8 +176,7 @@ describe("matchAdapter threat prediction mapping", () => {
     expect(state.recentBombAlert).toBeNull();
   });
 
-  it("keeps empty outputs when the snapshot predates 4A-2", () => {
-    const state = adaptLiveSnapshotToOverlayState(snapshot(undefined), {}, translate);
+  it("keeps empty outputs when the snapshot predates 4A-2", () => {    const state = adaptLiveSnapshotToOverlayState(snapshot(undefined), {}, translate);
     expect(state.opponentThreats).toHaveLength(0);
     expect(state.limitedTricks).toHaveLength(0);
     expect(state.recentBombAlert).toBeNull();
@@ -219,5 +218,64 @@ describe("matchAdapter threat prediction mapping", () => {
     expect(state.limitedTricks.map((trick) => trick.card.arenaId)).toEqual([
       201, 202,
     ]);
+  });
+
+  it("exposes 4B-3 archetype candidates, meta key and sideboard metadata", () => {
+    const cardCache = {
+      301: card(301, "Constructed Threat"),
+      302: card(302, "Sideboard Trick"),
+    };
+    const state = adaptLiveSnapshotToOverlayState(
+      snapshot({
+        schemaVersion: 1,
+        generatedAtMs: Date.now(),
+        ratingsSource: "meta_snapshot",
+        metaFormatKey: "standard",
+        selectedArchetypeId: "azorius",
+        selectedArchetypeLocked: true,
+        archetypeCandidates: [
+          { id: "azorius", name: "Azorius Aggro", metaShare: 0.22, confidence: 0.62 },
+          { id: "dimir", name: "Dimir Control", metaShare: 0.18, confidence: 0.24 },
+        ],
+        items: [
+          {
+            kind: "threat",
+            arenaId: 301,
+            score: 72,
+            tier: "A",
+            timing: "now",
+            sourceKind: "constructed_meta",
+            zone: "battlefield",
+            instanceId: 301,
+            count: 1,
+            inclusionRate: 0.72,
+            isSideboard: true,
+            reasons: [{ key: "overlay.threatReasons.metaInclusion", value: 72 }],
+          },
+          {
+            kind: "trick",
+            arenaId: 302,
+            score: 55,
+            tier: "B",
+            timing: "open_mana",
+            sourceKind: "constructed_meta",
+            inclusionRate: 0.31,
+            isSideboard: true,
+            reasons: [{ key: "overlay.threatReasons.metaInclusion", value: 31 }],
+          },
+        ],
+      }),
+      cardCache,
+      translate
+    );
+    expect(state.metaFormatKey).toBe("standard");
+    expect(state.threatRatingsSource).toBe("meta_snapshot");
+    expect(state.selectedArchetypeId).toBe("azorius");
+    expect(state.archetypeLocked).toBe(true);
+    expect(state.archetypeCandidates).toHaveLength(2);
+    expect(state.opponentThreats[0].isSideboard).toBe(true);
+    expect(state.opponentThreats[0].inclusionRate).toBe(0.72);
+    expect(state.limitedTricks[0].isSideboard).toBe(true);
+    expect(state.limitedTricks[0].sourceKind).toBe("constructed_meta");
   });
 });

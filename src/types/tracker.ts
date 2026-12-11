@@ -163,6 +163,11 @@ export interface ThreatItem {
   isToken: boolean;
   count: number;
   reasons: string[];
+  /** Phase 4B-3：BO3 G2/G3 备牌预测（来源 `sideboard_cards`）。 */
+  isSideboard?: boolean;
+  /** Phase 4B-3：Meta 快照单卡纳入率（0..1）。 */
+  inclusionRate?: number;
+  sourceKind?: string;
 }
 
 export interface CombatTrickCandidate {
@@ -170,6 +175,9 @@ export interface CombatTrickCandidate {
   tags: string[];
   /** Issue #72：后端 reason keys，用于行内功能标签/颜色映射（不依赖翻译文案）。 */
   tagKeys?: string[];
+  isSideboard?: boolean;
+  inclusionRate?: number;
+  sourceKind?: string;
 }
 
 export interface DraftPickCandidate {
@@ -293,6 +301,7 @@ export interface ThreatPredictionSnapshot {
   items: ThreatPredictionItem[];
   archetypeCandidates: ArchetypeCandidate[];
   selectedArchetypeId?: string;
+  selectedArchetypeLocked?: boolean;
   bombAlert?: ThreatPredictionItem;
   bombAlertUntilMs?: number;
 }
@@ -398,6 +407,15 @@ export interface MatchOverlayState {
   };
   limitedTricks: CombatTrickCandidate[];
   recentBombAlert: ThreatItem | null;
+  /** Phase 4B-3：构筑/争锋原型候选与选中态（4A limited 为空）。 */
+  archetypeCandidates?: ArchetypeCandidate[];
+  selectedArchetypeId?: string;
+  /** `true` = manual lock; `false`/undefined = auto Top-1. */
+  archetypeLocked?: boolean;
+  /** Phase 4B-3：Meta 赛制 key（存在时放开构筑威胁区渲染）。 */
+  metaFormatKey?: string;
+  /** Phase 4B-3：预测数据来源（17lands / meta_snapshot / meta_snapshot_proxy / local_heuristic）。 */
+  threatRatingsSource?: string;
 }
 
 export interface DraftReplayPickSample {

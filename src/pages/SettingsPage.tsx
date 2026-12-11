@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Settings } from "lucide-react";
 import { AppearanceSettingsPanel } from "@/components/dashboard/AppearanceSettingsPanel";
 import { ExportSettingsSection } from "@/components/dashboard/ExportSettingsSection";
+import { MetaSnapshotPanel } from "@/components/dashboard/MetaSnapshotPanel";
 import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -165,6 +166,9 @@ export function SettingsPage() {
       </section>
 
       <ExportSettingsSection />
+
+      {/* 4B-3：正式设置页也提供 Meta 快照状态/立即更新/自定义 URL 入口。 */}
+      <MetaSnapshotPanel />
 
       <section className="rounded-xl border border-hairline bg-surface/70 p-4">
         <h3 className="mb-3 text-sm font-semibold text-text-primary">

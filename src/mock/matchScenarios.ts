@@ -125,8 +125,59 @@ function mockThreat(
   };
 }
 
-const EMPTY_SNAPSHOT: MatchLiveSnapshot = {
-  ...buildSnapshot({}),
+/** Phase 4B-3：构筑/争锋 Mock 预测信封（原型候选 + 现有/未见威胁 + BO3 备牌）。 */
+function mockConstructedPrediction(sideboard: boolean): ThreatPredictionSnapshot {
+  const now = Date.now();
+  return {
+    schemaVersion: 1,
+    generatedAtMs: now,
+    ratingsSource: "meta_snapshot",
+    metaFormatKey: "standard",
+    selectedArchetypeId: "azorius_aggro",
+    selectedArchetypeLocked: false,
+    archetypeCandidates: [
+      { id: "azorius_aggro", name: "Azorius Aggro", metaShare: 0.22, confidence: 0.62 },
+      { id: "dimir_control", name: "Dimir Control", metaShare: 0.18, confidence: 0.24 },
+      { id: "mono_red", name: "Mono-Red", metaShare: 0.15, confidence: 0.14 },
+    ],
+    items: [
+      {
+        ...mockThreat(CARD.charmedStray, "battlefield", 68, "B", 1, 1, 1),
+        sourceKind: "constructed_meta",
+        inclusionRate: 0.72,
+        reasons: [{ key: "overlay.threatReasons.metaInclusion", value: 72 }],
+      },
+      {
+        kind: "threat",
+        arenaId: CARD.loxodon,
+        score: 62,
+        tier: "B",
+        timing: "next_turn",
+        sourceKind: "constructed_meta",
+        power: 3,
+        toughness: 3,
+        inclusionRate: 0.48,
+        reasons: [{ key: "overlay.threatReasons.metaInclusion", value: 48 }],
+      },
+      {
+        kind: "trick",
+        arenaId: CARD.hallowedPriest,
+        score: 55,
+        tier: "B",
+        timing: "open_mana",
+        sourceKind: "constructed_meta",
+        inclusionRate: 0.31,
+        isSideboard: sideboard,
+        reasons: [
+          { key: "overlay.threatReasons.metaInclusion", value: 31 },
+          { key: "overlay.threatReasons.flash" },
+        ],
+      },
+    ],
+  };
+}
+
+const EMPTY_SNAPSHOT: MatchLiveSnapshot = {  ...buildSnapshot({}),
   inMatch: false,
   matchId: null,
   turnNumber: 0,
@@ -157,6 +208,15 @@ export const MATCH_SCENARIOS: MatchScenario[] = [
   },
   { id: "two_copies", labelKey: "devtools.scenarios.twoCopies" },
   { id: "empty_state", labelKey: "devtools.scenarios.emptyState" },
+  {
+    id: "constructed_meta",
+    labelKey: "devtools.scenarios.constructedMeta",
+  },
+  {
+    id: "constructed_sideboard",
+    labelKey: "devtools.scenarios.constructedSideboard",
+  },
+  { id: "brawl_staples", labelKey: "devtools.scenarios.brawlStaples" },
 ];
 
 const SCENARIO_INDEX = new Map(MATCH_SCENARIOS.map((item) => [item.id, item]));
@@ -235,6 +295,74 @@ export function buildScenarioSnapshot(id: string): MatchLiveSnapshot | null {
       });
     case "empty_state":
       return { ...EMPTY_SNAPSHOT };
+    case "constructed_meta":
+      return buildSnapshot({
+        formatCategory: "constructed",
+        formatKey: "constructed.play",
+        setCode: "ANB",
+        turnNumber: 4,
+        opponentPlayed: [count(CARD.charmedStray, 1)],
+        opponentHandCount: 4,
+        opponentOpenManaTotal: 3,
+        opponentOpenManaLandGrpIds: [CARD.plains],
+        opponentOpenManaColors: { W: 2, U: 1 },
+        threatPrediction: mockConstructedPrediction(false),
+      });
+    case "constructed_sideboard":
+      return buildSnapshot({
+        formatCategory: "constructed",
+        formatKey: "constructed.play",
+        setCode: "ANB",
+        gameNumber: 2,
+        turnNumber: 6,
+        opponentPlayed: [count(CARD.charmedStray, 1)],
+        opponentHandCount: 4,
+        opponentOpenManaTotal: 3,
+        opponentOpenManaLandGrpIds: [CARD.plains],
+        opponentOpenManaColors: { W: 2, U: 1 },
+        threatPrediction: mockConstructedPrediction(true),
+      });
+    case "brawl_staples":
+      return buildSnapshot({
+        formatCategory: "brawl",
+        formatKey: "brawl.historic",
+        setCode: "ANB",
+        turnNumber: 5,
+        opponentPlayed: [count(CARD.loxodon, 1)],
+        opponentHandCount: 5,
+        opponentOpenManaTotal: 4,
+        opponentOpenManaLandGrpIds: [CARD.plains],
+        opponentOpenManaColors: { W: 2, G: 2 },
+        threatPrediction: {
+          schemaVersion: 1,
+          generatedAtMs: Date.now(),
+          ratingsSource: "meta_snapshot_proxy",
+          metaFormatKey: "historic_brawl",
+          opponentCommanderGrpId: CARD.angelOfVitality,
+          archetypeCandidates: [],
+          items: [
+            {
+              ...mockThreat(CARD.loxodon, "battlefield", 74, "A", 3, 3, 1),
+              sourceKind: "brawl_staples",
+              inclusionRate: 0.61,
+              reasons: [{ key: "overlay.threatReasons.metaInclusion", value: 61 }],
+            },
+            {
+              kind: "trick",
+              arenaId: CARD.hallowedPriest,
+              score: 58,
+              tier: "B",
+              timing: "open_mana",
+              sourceKind: "brawl_staples",
+              inclusionRate: 0.44,
+              reasons: [
+                { key: "overlay.threatReasons.metaInclusion", value: 44 },
+                { key: "overlay.threatReasons.flash" },
+              ],
+            },
+          ],
+        },
+      });
     default:
       return null;
   }
