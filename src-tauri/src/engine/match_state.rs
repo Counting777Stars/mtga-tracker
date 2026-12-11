@@ -14,7 +14,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
-use tracing::debug;
 
 use crate::log_parser::events::{
     GameObject, GameState, GreBatch, LogEvent, MatchResultEntry, ObjectIdChange, RoomEvent, Zone,
@@ -73,6 +72,8 @@ pub struct MatchState {
     pub my_initial_deck: BTreeMap<i32, i32>,
     pub my_sideboard: BTreeMap<i32, i32>,
     pub my_commander_grp_ids: Vec<i32>,
+    /// 4B-2：首次出现在对手 command zone 的指挥官 grp_id（粘性，施放后保留）。
+    pub opponent_commander_grp_id: Option<i32>,
     pub my_library_count: Option<i32>,
     pub my_outside_library: BTreeMap<i32, i32>,
     pub my_zones: BTreeMap<String, BTreeMap<i32, i32>>,
@@ -478,6 +479,7 @@ impl MatchEngine {
         self.state.format_category.clear();
         self.state.format_key.clear();
         self.state.game_number = 1;
+        self.state.opponent_commander_grp_id = None;
     }
 
     fn begin_new_game(&mut self, reset_room: bool) {
@@ -834,13 +836,10 @@ impl MatchEngine {
             }
         }
 
-        // FIX-OPP-COUNT：本帧每个存活实例交给 max-并存跟踪器；
-        // 同一 grp_id 的多个实例 = 同时可见张数，只有创新高才提升，避免区域往返重复累加。
-        let bumps = self.opp_tracker.update_frame(physical_records);
-        // 低噪声调试：仅在张数被抬升到 >=2 时打 1 行 debug，便于回放/实机定位边界。
-        for bump in &bumps {
-            debug!(grp_id = bump.grp_id, prev_max = bump.prev_max, new_max = bump.new_max, instances = ?bump.instances, id_changes = ?self.last_object_id_changes, "opponent count bumped");
-        }
+        // FIX-OPP-COUNT：本帧每个存活实例交给 max-并存跟踪器；同一 grp_id 的多个
+        // 实例 = 同时可见张数，只有创新高才提升，避免区域往返重复累加。
+        self.opp_tracker.update_frame(physical_records);
+        self.state.opponent_commander_grp_id = self.opp_tracker.commander_grp_id();
         self.last_object_id_changes.clear();
 
         self.state.opponent_cards = opp_cards;

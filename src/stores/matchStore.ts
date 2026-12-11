@@ -19,6 +19,13 @@ import {
   MOCK_LIMITED_TRICKS_POOL,
 } from "@/mock/mockData";
 import { recordDevtoolsEvent } from "@/lib/devtoolsTelemetry";
+import { applyBombDismissal, liveBombKey } from "@/lib/bombAlert";
+import {
+  cardHasLocalImage,
+  dueImageRetryIds,
+  imageRetryDelayMs,
+  missingImageArenaIds,
+} from "@/lib/cardImages";
 import { scenarioArenaIds } from "@/mock/matchScenarios";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type {
@@ -37,6 +44,118 @@ export type MatchDataMode = "live" | "mock";
 const CARD_LOOKUP_BATCH_LIMIT = 250;
 const pendingCardIds = new Set<number>();
 let cardRequestToken = 0;
+
+// Issue #64：当前对局赛制键 → 17Lands 多赛制优先级提示；切换 Premier/Sealed 时刷新缓存评分。
+let currentFormatKey: string | null = null;
+let currentCardRatingKind: "premier" | "sealed" | null = null;
+
+function ratingFormatKind(formatKey: string | null | undefined): "premier" | "sealed" | null {
+  if (!formatKey || !formatKey.toLowerCase().startsWith("limited")) {
+    return null;
+  }
+  return formatKey.toLowerCase().includes("sealed") ? "sealed" : "premier";
+}
+
+// Issue #57：图片已随 CardMeta 缓存但本地图缺失时，按退避重新入队（新对局/手动重试重置）。
+// P2 优化：所有到期 arenaId 合并为一次批量 lookup，而不是每张卡各发一次 IPC。
+const imageRetryAttempts = new Map<number, number>();
+const imageRetryDueAt = new Map<number, number>();
+let imageRetryTimer: number | null = null;
+let lastImageMatchId: string | null = null;
+
+function clearImageRetryState(arenaId: number) {
+  imageRetryDueAt.delete(arenaId);
+  imageRetryAttempts.delete(arenaId);
+}
+
+function clearAllImageRetries() {
+  if (imageRetryTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(imageRetryTimer);
+  }
+  imageRetryTimer = null;
+  imageRetryDueAt.clear();
+  imageRetryAttempts.clear();
+}
+
+function armImageRetryTimer() {
+  if (typeof window === "undefined") {
+    return;
+  }
+  if (imageRetryTimer !== null) {
+    window.clearTimeout(imageRetryTimer);
+    imageRetryTimer = null;
+  }
+  if (imageRetryDueAt.size === 0) {
+    return;
+  }
+  let earliest = Number.POSITIVE_INFINITY;
+  for (const dueAt of imageRetryDueAt.values()) {
+    earliest = Math.min(earliest, dueAt);
+  }
+  imageRetryTimer = window.setTimeout(() => {
+    imageRetryTimer = null;
+    void flushImageRetries();
+  }, Math.max(0, earliest - Date.now()));
+}
+
+async function flushImageRetries() {
+  const dueIds = dueImageRetryIds(imageRetryDueAt, Date.now());
+  for (const arenaId of dueIds) {
+    imageRetryDueAt.delete(arenaId);
+  }
+  if (dueIds.length > 0) {
+    await requestImageRetry(dueIds, false);
+  }
+  armImageRetryTimer();
+}
+
+function scheduleImageRetry(arenaId: number) {
+  if (!isTauriRuntime() || typeof window === "undefined") {
+    return;
+  }
+  if (imageRetryDueAt.has(arenaId)) {
+    return;
+  }
+  const attempt = imageRetryAttempts.get(arenaId) ?? 0;
+  const delay = imageRetryDelayMs(attempt);
+  if (delay === null) {
+    return;
+  }
+  imageRetryAttempts.set(arenaId, attempt + 1);
+  imageRetryDueAt.set(arenaId, Date.now() + delay);
+  armImageRetryTimer();
+}
+
+function scheduleMissingImageRetries(cardCache: Record<number, CardMeta>) {
+  for (const arenaId of missingImageArenaIds(cardCache)) {
+    scheduleImageRetry(arenaId);
+  }
+}
+
+async function requestImageRetry(
+  arenaIds: number[],
+  manual: boolean
+): Promise<number> {
+  if (!isTauriRuntime() || arenaIds.length === 0) {
+    return 0;
+  }
+  const lang = useSettingsStore.getState().preferredArtLang;
+  try {
+    const items = await lookupCardsBatch(
+      arenaIds,
+      lang,
+      true,
+      manual,
+      currentFormatKey ?? undefined
+    );
+    if (items.length > 0) {
+      useMatchStore.getState().hydrateCards(items);
+    }
+    return items.filter((item) => item.card !== null).length;
+  } catch {
+    return 0;
+  }
+}
 
 interface MatchStoreState {
   /** 派生只读字段：4 个既有面板组件只读它（零 Props 改动）。 */
@@ -58,6 +177,10 @@ interface MatchStoreState {
   toggleLandsLast: () => void;
   loadDeckView: () => Promise<void>;
   ensureCards: (arenaIds: number[]) => void;
+  /** Issue #64：17Lands 评分同步 / 赛制切换后，按 set 重新回填 cardCache 评分。 */
+  refreshRatingsForSet: (setCode: string) => Promise<void>;
+  /** Issue #57：手动重试所有「已缓存但无本地图」的卡。返回成功拿到元数据的数量。 */
+  retryMissingImages: () => Promise<number>;
   refreshCardsForLang: (preferredArtLang: "zh" | "en") => Promise<void>;
   hydrateMockCards: (preferredArtLang: "zh" | "en") => Promise<void>;
   resetMockMatch: () => void;
@@ -69,11 +192,17 @@ interface MatchStoreState {
   resetAutoMana: () => void;
 }
 
-const translate = (key: string, options?: { defaultValue?: string }): string =>
-  i18n.t(key, { defaultValue: options?.defaultValue });
+const translate = (
+  key: string,
+  options?: { defaultValue?: string; value?: number }
+): string =>
+  i18n.t(key, { defaultValue: options?.defaultValue, value: options?.value });
 
 /** 当前牌库视图偏好；派生函数在所有 set 回调外读取，避免逐个调用点加参数。 */
 let currentDeckView: MatchDeckViewPrefs = { ...DEFAULT_DECK_VIEW };
+
+/** Phase 4A-2：live 炸弹提示被用户关闭后的 key（`arenaId:untilMs`）；新炸弹 key 不同会重新显示。 */
+let dismissedBombKey: string | null = null;
 
 /**
  * live 模式尚未收到任何快照时的空态（不回落 Mock，否则开机首帧会误显 30 张假牌）。
@@ -114,11 +243,17 @@ function deriveMatchState(
   cardCache: Record<number, CardMeta>
 ): MatchOverlayState {
   if (dataMode === "live") {
-    return adaptLiveSnapshotToOverlayState(
+    const adapted = adaptLiveSnapshotToOverlayState(
       liveSnapshot ?? EMPTY_LIVE_SNAPSHOT,
       cardCache,
       translate,
       currentDeckView
+    );
+    return applyBombDismissal(
+      adapted,
+      "live",
+      liveSnapshot,
+      dismissedBombKey
     );
   }
   return mockState;
@@ -234,16 +369,35 @@ function collectMockArenaIds(
   return collectValidIds(ids);
 }
 
+/** 单帧快照里需要水合的 arenaId（含 Phase 4A-2 预测的威胁/互动/炸弹卡）。 */
+export function collectSnapshotArenaIds(snapshot: MatchLiveSnapshot): number[] {
+  const ids: number[] = [];
+  for (const count of snapshot.playerDeck) ids.push(count.arenaId);
+  // Issue #82 PR 82-2：回放面板需要己方手牌卡面；live 快照也可能携带该字段。
+  for (const count of snapshot.playerHand ?? []) ids.push(count.arenaId);
+  // Issue #87：回放信息区需要双方战场卡面。
+  for (const count of snapshot.playerBattlefield ?? []) ids.push(count.arenaId);
+  for (const count of snapshot.opponentBattlefield ?? []) ids.push(count.arenaId);
+  for (const count of snapshot.opponentPlayed) ids.push(count.arenaId);
+  for (const entry of snapshot.playerGraveyard) ids.push(entry.arenaId);
+  for (const entry of snapshot.playerExile) ids.push(entry.arenaId);
+  for (const entry of snapshot.opponentGraveyard) ids.push(entry.arenaId);
+  for (const entry of snapshot.opponentExile) ids.push(entry.arenaId);
+  ids.push(...snapshot.opponentRevealedHandGrpIds);
+  ids.push(...snapshot.opponentOpenManaLandGrpIds);
+  const prediction = snapshot.threatPrediction;
+  if (prediction) {
+    for (const item of prediction.items) ids.push(item.arenaId);
+    if (prediction.bombAlert) ids.push(prediction.bombAlert.arenaId);
+  }
+  return collectValidIds(ids);
+}
+
 /** 当前对局「已见」的 arenaId：live 优先用最新快照，否则回退到 mock 数据。 */
 function collectSeenArenaIds(state: MatchStoreState): number[] {
-  const ids: number[] = [];
   const snapshot = state.dataMode === "live" ? state.liveSnapshot : null;
   if (snapshot) {
-    for (const count of snapshot.playerDeck) ids.push(count.arenaId);
-    for (const count of snapshot.opponentPlayed) ids.push(count.arenaId);
-    ids.push(...snapshot.opponentRevealedHandGrpIds);
-    ids.push(...snapshot.opponentOpenManaLandGrpIds);
-    return collectValidIds(ids);
+    return collectSnapshotArenaIds(snapshot);
   }
   return collectMockArenaIds(state.mockState, state.tricksPool);
 }
@@ -261,7 +415,13 @@ async function loadCardsIntoStore(
     const batch = arenaIds.slice(offset, offset + CARD_LOOKUP_BATCH_LIMIT);
     for (const arenaId of batch) pendingCardIds.add(arenaId);
     try {
-      const items = await lookupCardsBatch(batch, preferredArtLang, true);
+      const items = await lookupCardsBatch(
+        batch,
+        preferredArtLang,
+        true,
+        undefined,
+        currentFormatKey ?? undefined
+      );
       if (token !== cardRequestToken) {
         return;
       }
@@ -287,6 +447,27 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
   tricksPool: MOCK_LIMITED_TRICKS_POOL.map((trick) => ({ ...trick })),
 
   applyMatchUpdate: (snapshot) => {
+    // Issue #64：记录当前赛制键；Premier↔Sealed 切换时用新优先级重查已缓存卡评分。
+    currentFormatKey = snapshot.formatKey || null;
+    const nextKind = ratingFormatKind(snapshot.formatKey);
+    if (
+      snapshot.inMatch &&
+      snapshot.setCode &&
+      nextKind &&
+      nextKind !== currentCardRatingKind
+    ) {
+      currentCardRatingKind = nextKind;
+      const setCode = snapshot.setCode;
+      queueMicrotask(() => {
+        void get().refreshRatingsForSet(setCode);
+      });
+    }
+    if (snapshot.inMatch && snapshot.matchId !== lastImageMatchId) {
+      // 新对局：重置图片退避计数，并给仍缺图的已缓存卡一轮新机会（Issue #57）。
+      lastImageMatchId = snapshot.matchId;
+      clearAllImageRetries();
+      scheduleMissingImageRetries(get().cardCache);
+    }
     set((state) => {
       // 真实对局开始后自动回到 live，避免 Mock 控制台的模拟操作永久盖住真数据。
       const dataMode: MatchDataMode =
@@ -375,6 +556,16 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
         matchState,
       };
     });
+    for (const item of items) {
+      if (!item.card) {
+        continue;
+      }
+      if (cardHasLocalImage(item.card)) {
+        clearImageRetryState(item.arenaId);
+      } else if (get().dataMode !== "mock") {
+        scheduleImageRetry(item.arenaId);
+      }
+    }
   },
 
   setDataMode: (mode) => {
@@ -450,6 +641,68 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
       useSettingsStore.getState().preferredArtLang,
       cardRequestToken
     );
+  },
+
+  retryMissingImages: async () => {
+    const ids = missingImageArenaIds(get().cardCache);
+    if (ids.length === 0 || !isTauriRuntime()) {
+      return 0;
+    }
+    // 手动重试：清空退避计数/定时器，Rust 侧同时清理短 TTL 负缓存。
+    clearAllImageRetries();
+    let hydrated = 0;
+    for (
+      let offset = 0;
+      offset < ids.length;
+      offset += CARD_LOOKUP_BATCH_LIMIT
+    ) {
+      hydrated += await requestImageRetry(
+        ids.slice(offset, offset + CARD_LOOKUP_BATCH_LIMIT),
+        true
+      );
+    }
+    recordDevtoolsEvent(
+      "ipc",
+      "retry_missing_images",
+      `requested=${ids.length} hydrated=${hydrated}`
+    );
+    return hydrated;
+  },
+
+  refreshRatingsForSet: async (setCode) => {
+    const normalized = setCode.trim().toUpperCase();
+    if (!normalized || !isTauriRuntime()) {
+      return;
+    }
+    const ids = Object.values(get().cardCache)
+      .filter((card) => card.setCode.trim().toUpperCase() === normalized)
+      .map((card) => card.arenaId);
+    if (ids.length === 0) {
+      return;
+    }
+    const lang = useSettingsStore.getState().preferredArtLang;
+    for (
+      let offset = 0;
+      offset < ids.length;
+      offset += CARD_LOOKUP_BATCH_LIMIT
+    ) {
+      const batch = ids.slice(offset, offset + CARD_LOOKUP_BATCH_LIMIT);
+      try {
+        const items = await lookupCardsBatch(
+          batch,
+          lang,
+          false,
+          false,
+          currentFormatKey ?? undefined
+        );
+        if (items.length > 0) {
+          get().hydrateCards(items);
+        }
+      } catch {
+        // 评分刷新是装饰性增强：失败保留旧评分，下次同步/对局再试。
+      }
+    }
+    recordDevtoolsEvent("ipc", "refresh_ratings_for_set", `${normalized} ids=${ids.length}`);
   },
 
   refreshCardsForLang: async (preferredArtLang) => {
@@ -577,6 +830,20 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
   },
 
   dismissBombAlert: () => {
+    // Phase 4A-2：live 模式的炸弹提示由后端 `bombAlert` 窗口期控制；这里只记录
+    // 「本窗口已关闭」并重算派生态，绝不能切换 dataMode（否则会把实时悬浮窗打回 Mock）。
+    if (get().dataMode === "live") {
+      dismissedBombKey = liveBombKey(get().liveSnapshot);
+      set((state) => ({
+        matchState: deriveMatchState(
+          "live",
+          state.liveSnapshot,
+          state.mockState,
+          state.cardCache
+        ),
+      }));
+      return;
+    }
     const current = get().mockState;
     const nextMockState: MatchOverlayState = {
       ...current,

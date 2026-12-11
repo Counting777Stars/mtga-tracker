@@ -14,6 +14,11 @@ interface SettingsState {
   locale: Locale;
   preferredArtLang: "zh" | "en";
   showOverlayOnStart: boolean;
+  autoShowOnMatch: boolean;
+  replayAutoArchive: boolean;
+  replayArchiveDir: string | null;
+  replayMaxMatches: number;
+  replayMaxBytes: number;
   developerMode: boolean;
   hydrated: boolean;
   lastSaveError: AppError | null;
@@ -23,6 +28,7 @@ interface SettingsState {
   setLocale: (locale: Locale) => void;
   setPreferredArtLang: (lang: "zh" | "en") => void;
   setShowOverlayOnStart: (enabled: boolean) => void;
+  setAutoShowOnMatch: (enabled: boolean) => void;
   setDeveloperMode: (enabled: boolean) => void;
 }
 
@@ -54,6 +60,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     locale: get().locale,
     preferredArtLang: get().preferredArtLang,
     showOverlayOnStart: get().showOverlayOnStart,
+    autoShowOnMatch: get().autoShowOnMatch,
+    replayAutoArchive: get().replayAutoArchive,
+    replayArchiveDir: get().replayArchiveDir,
+    replayMaxMatches: get().replayMaxMatches,
+    replayMaxBytes: get().replayMaxBytes,
     developerMode: get().developerMode,
   });
 
@@ -67,6 +78,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
       locale: prefs.locale,
       preferredArtLang: prefs.preferredArtLang,
       showOverlayOnStart: prefs.showOverlayOnStart ?? false,
+      autoShowOnMatch: prefs.autoShowOnMatch ?? true,
+      replayAutoArchive: prefs.replayAutoArchive ?? true,
+      replayArchiveDir: prefs.replayArchiveDir ?? null,
+      replayMaxMatches: prefs.replayMaxMatches ?? 30,
+      replayMaxBytes: prefs.replayMaxBytes ?? 50 * 1024 * 1024,
       developerMode: prefs.developerMode ?? false,
       hydrated: true,
     });
@@ -84,6 +100,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
             locale: saved.locale,
             preferredArtLang: saved.preferredArtLang,
             showOverlayOnStart: saved.showOverlayOnStart ?? false,
+            autoShowOnMatch: saved.autoShowOnMatch ?? true,
+            replayAutoArchive: saved.replayAutoArchive ?? true,
+            replayArchiveDir: saved.replayArchiveDir ?? null,
+            replayMaxMatches: saved.replayMaxMatches ?? 30,
+            replayMaxBytes: saved.replayMaxBytes ?? 50 * 1024 * 1024,
             developerMode: saved.developerMode ?? false,
             lastSaveError: null,
           });
@@ -111,6 +132,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     locale: "zh-CN",
     preferredArtLang: "zh",
     showOverlayOnStart: false,
+    autoShowOnMatch: true,
+    replayAutoArchive: true,
+    replayArchiveDir: null,
+    replayMaxMatches: 30,
+    replayMaxBytes: 50 * 1024 * 1024,
     developerMode: false,
     hydrated: false,
     lastSaveError: null,
@@ -156,6 +182,12 @@ export const useSettingsStore = create<SettingsState>((set, get) => {
     setShowOverlayOnStart: (enabled) => {
       localPrefsRev += 1;
       set({ showOverlayOnStart: enabled });
+      persistCurrent();
+    },
+
+    setAutoShowOnMatch: (enabled) => {
+      localPrefsRev += 1;
+      set({ autoShowOnMatch: enabled });
       persistCurrent();
     },
 

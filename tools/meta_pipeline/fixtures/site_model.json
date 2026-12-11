@@ -1,0 +1,109 @@
+{
+  "schema": 1,
+  "description": "Synthetic MTGTop8-like site model for offline pipeline demos/tests. All events, decks, cards and player names are fake (Fixture*/Sample*/Mock*); contains no real tournament data.",
+  "card_pool": [
+    "Fixture Bolt",
+    "Fixture Golem",
+    "Sample Drake",
+    "Sample Sprite",
+    "Mock Angel",
+    "Mock Demon",
+    "Proto Hydra",
+    "Proto Titan",
+    "Dummy Warden",
+    "Dummy Rogue",
+    "Test Cleric",
+    "Test Wizard",
+    "Fake Soldier",
+    "Fake Zombie",
+    "Synthetic Elf",
+    "Synthetic Dwarf",
+    "Placeholder Merfolk",
+    "Placeholder Goblin",
+    "Offline Rune",
+    "Offline Sigil",
+    "Fixture Chorus",
+    "Fixture Anthem",
+    "Fixture Removal",
+    "Fixture Counterspell",
+    "Fixture Divination",
+    "Fixture Rampant Growth",
+    "Fixture Lightning",
+    "Fixture Wrath",
+    "Fixture Tutor",
+    "Fixture Mana Rock",
+    "Fixture Duel Land",
+    "Fixture Tapland",
+    "Fixture Basic Land",
+    "Fixture Utility Land",
+    "Fixture Equipment",
+    "Fixture Aura",
+    "Fixture Planeswalker",
+    "Fixture Rune & Sigil",
+    "Fixture Café",
+    "Fixture Command Tower"
+  ],
+  "formats": {
+    "ST": {
+      "kind": "constructed",
+      "event_base_id": 8100,
+      "event_count": 8,
+      "decks_per_event": 8,
+      "archetype_names": [
+        "Fixture Aggro",
+        "Fixture Control",
+        "Fixture Midrange",
+        "Fixture Combo",
+        "Fixture Tempo",
+        "Fixture Ramp"
+      ]
+    },
+    "PI": {
+      "kind": "constructed",
+      "event_base_id": 8200,
+      "event_count": 8,
+      "decks_per_event": 8,
+      "archetype_names": [
+        "Fixture Pioneer Aggro",
+        "Fixture Pioneer Control",
+        "Fixture Pioneer Combo",
+        "Fixture Pioneer Midrange"
+      ]
+    },
+    "HI": {
+      "kind": "constructed",
+      "event_base_id": 8300,
+      "event_count": 8,
+      "decks_per_event": 8,
+      "archetype_names": [
+        "Fixture Historic Aggro",
+        "Fixture Historic Control",
+        "Fixture Historic Combo"
+      ]
+    },
+    "EDH": {
+      "kind": "brawl",
+      "event_base_id": 8400,
+      "event_count": 6,
+      "decks_per_event": 8,
+      "commanders": [
+        "Fixture Commander Alpha",
+        "Fixture Commander Beta",
+        "Fixture Commander Gamma",
+        "Fixture Commander Delta",
+        "Fixture Commander Epsilon",
+        "Fixture Commander Zeta"
+      ]
+    },
+    "EXP": {
+      "kind": "constructed",
+      "event_base_id": 8990,
+      "event_count": 4,
+      "decks_per_event": 4,
+      "archetype_names": [
+        "Fixture Explorer Aggro",
+        "Fixture Explorer Control"
+      ]
+    }
+  }
+}

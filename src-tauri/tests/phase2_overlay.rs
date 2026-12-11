@@ -294,7 +294,7 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
         player_deck: PanelAnchor { x: 1020.0, y: 64.0 },
         opponent: PanelAnchor { x: 24.0, y: 72.0 },
                 draft_brief: PanelAnchor { x: 20.0, y: 60.0 },
-                waiting_status: PanelAnchor { x: 150.0, y: 44.0 },
+                waiting_status: PanelAnchor { x: 151.0, y: 45.0 },
     };
     store_overlay_layout(&db, &custom_layout).expect("save layout");
     assert_eq!(load_overlay_layout(&db).expect("reload layout"), custom_layout);
@@ -375,6 +375,11 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
         locale: "en-US".to_string(),
         preferred_art_lang: "en".to_string(),
                 show_overlay_on_start: false,
+        auto_show_on_match: true,
+            replay_auto_archive: true,
+            replay_archive_dir: None,
+            replay_max_matches: 30,
+            replay_max_bytes: 50 * 1024 * 1024,
         developer_mode: false,
     };
     store_app_preferences(&db, &custom_prefs).expect("save custom prefs");
@@ -390,6 +395,11 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
             locale: "fr-FR".to_string(),
             preferred_art_lang: "zh".to_string(),
                         show_overlay_on_start: false,
+            auto_show_on_match: true,
+            replay_auto_archive: true,
+            replay_archive_dir: None,
+            replay_max_matches: 30,
+            replay_max_bytes: 50 * 1024 * 1024,
             developer_mode: false,
         })
         .unwrap_err()
@@ -401,6 +411,11 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
             locale: "zh-CN".to_string(),
             preferred_art_lang: "jp".to_string(),
                         show_overlay_on_start: false,
+            auto_show_on_match: true,
+            replay_auto_archive: true,
+            replay_archive_dir: None,
+            replay_max_matches: 30,
+            replay_max_bytes: 50 * 1024 * 1024,
             developer_mode: false,
         })
         .unwrap_err()

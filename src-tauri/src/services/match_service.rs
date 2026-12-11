@@ -11,15 +11,22 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use tauri::{AppHandle, Emitter};
-use tracing::{debug, info, warn};
+use tracing::{info, warn};
 
 use crate::db::{repo, Database};
-use crate::engine::{CompletedMatch, MatchEngine, MatchState};
-use crate::log_parser::events::parse_line;
-use crate::log_parser::watcher::{PlayerLogWatcher, PollBatch};
+use crate::engine::format::meta_format_key;
+use crate::engine::{CompletedMatch, MatchState};
+use crate::log_parser::watcher::PlayerLogWatcher;
 use crate::models::{ManualOpenManaPayload, MatchLiveSnapshot};
 
+use super::draft_tracker::DraftTracker;
+use super::history_gate::HistoryGate;
+use super::meta_service::MetaSnapshotService;
+use super::replay_archive::ReplayArchive;
+use super::replay_service::ReplayEngine;
+use super::replay_session::ReplayService;
 use super::match_snapshot::build_snapshot;
+use super::threat_service::ThreatService;
 
 const POLL_INTERVAL_MS: u64 = 250;
 
@@ -29,10 +36,21 @@ pub struct MatchService {
     db: Arc<Database>,
     shutdown: Arc<AtomicBool>,
     log_path: PathBuf,
+    replay_dir: PathBuf,
     manual_open_mana: Mutex<ManualOpenManaPayload>,
     last_state: Mutex<Option<MatchState>>,
     last_match_id: Mutex<Option<String>>,
     last_snapshot: Mutex<Option<MatchLiveSnapshot>>,
+    /// Issue #82 PR 82-2：真实对局开始时抢占调试台回放。
+    replay: Arc<ReplayService>,
+    /// Phase 4A-2: per-set card/rating cache + limited threat scoring (no network I/O).
+    threat: Arc<ThreatService>,
+    /// Phase 4B-2: lazy single-format meta fetch when a constructed match starts.
+    meta_snapshot: Arc<MetaSnapshotService>,
+    /// Format already requested for the current match; avoids one fetch per frame.
+    lazy_meta_format: Mutex<Option<String>>,
+    /// Set by the lazy-fetch task; the match loop broadcasts one fresh frame.
+    lazy_meta_dirty: Arc<AtomicBool>,
 }
 
 impl MatchService {
@@ -41,16 +59,26 @@ impl MatchService {
         db: Arc<Database>,
         shutdown: Arc<AtomicBool>,
         log_path: PathBuf,
+        replay_dir: PathBuf,
+        replay: Arc<ReplayService>,
+        threat: Arc<ThreatService>,
+        meta_snapshot: Arc<MetaSnapshotService>,
     ) -> Self {
         Self {
             app,
             db,
             shutdown,
             log_path,
+            replay_dir,
             manual_open_mana: Mutex::new(ManualOpenManaPayload::default()),
             last_state: Mutex::new(None),
             last_match_id: Mutex::new(None),
             last_snapshot: Mutex::new(None),
+            replay,
+            threat,
+            meta_snapshot,
+            lazy_meta_format: Mutex::new(None),
+            lazy_meta_dirty: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -90,6 +118,47 @@ impl MatchService {
         }
     }
 
+    /// Phase 4B-2 M3: when a constructed/Brawl match starts, fetch only its format
+    /// once (manifest + one payload) off the match thread. The next match update
+    /// picks up the new cache; DevTools manual refresh remains the force path.
+    fn request_lazy_meta(&self, snapshot: &MatchLiveSnapshot) {
+        let wanted = if snapshot.in_match {
+            meta_format_key(&snapshot.format_key).map(str::to_string)
+        } else {
+            None
+        };
+        let mut guard = match self.lazy_meta_format.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if guard.as_deref() == wanted.as_deref() {
+            return;
+        }
+        *guard = wanted.clone();
+        drop(guard);
+        let Some(format) = wanted else {
+            return;
+        };
+        let service = Arc::clone(&self.meta_snapshot);
+        let threat = Arc::clone(&self.threat);
+        let app = self.app.clone();
+        let dirty = Arc::clone(&self.lazy_meta_dirty);
+        tauri::async_runtime::spawn(async move {
+            match service.ensure_format(&format).await {
+                Ok(true) => {
+                    threat.invalidate();
+                    dirty.store(true, Ordering::Release);
+                    let _ = app.emit("meta:snapshot_updated", &format);
+                    info!(format = %format, "lazy meta format fetched");
+                }
+                Ok(false) => {}
+                Err(err) => {
+                    warn!(format = %format, code = %err.code, "lazy meta format fetch failed");
+                }
+            }
+        });
+    }
+
     /// Sync snapshot for a WebView that mounted after the last broadcast (boot race).
     pub fn latest_snapshot(&self) -> MatchLiveSnapshot {
         let state = self
@@ -102,8 +171,11 @@ impl MatchService {
     }
 
     fn run(&self) {
-        let mut pump = EnginePump::new();
+        let mut pump = ReplayEngine::new();
         let mut watcher = PlayerLogWatcher::new(self.log_path.clone());
+        let mut draft = DraftTracker::new(Arc::clone(&self.db));
+        let mut replay_archive =
+            ReplayArchive::new(Arc::clone(&self.db), self.replay_dir.clone());
         info!(path = %self.log_path.display(), "match service tailing Player.log");
 
         // Push one baseline frame so the overlay never boots into stale mock data.
@@ -112,12 +184,43 @@ impl MatchService {
             *guard = Some(pump.state().clone());
         }
         let _ = self.app.emit("overlay:match_update", &initial);
+        self.request_lazy_meta(&initial);
+        let mut last_in_match = initial.in_match;
         let mut last: Option<MatchLiveSnapshot> = Some(initial);
 
+        // Issue #87：启动时若 Player.log 已很大，watcher 会分块追读历史；记录初始长度，
+        // 历史阶段内只重建引擎状态，不落库/不归档/不喂 draft（否则旧完赛会被反复归档）。
+        let startup_len = std::fs::metadata(&self.log_path)
+            .map(|meta| meta.len())
+            .unwrap_or(0);
+        let mut history_gate = HistoryGate::new(startup_len);
+
         while !self.shutdown.load(Ordering::Acquire) {
+            let offset_before = watcher.offset();
             match watcher.poll() {
                 Ok(batch) => {
+                    let historical = history_gate.observe(offset_before, batch.restarted);
                     let outcome = pump.ingest(&batch);
+                    if historical {
+                        // 引擎照常重建状态；丢弃历史完赛并清掉历史起始时间，避免污染 live 时长。
+                        if !outcome.completed.is_empty() {
+                            pump.clear_started();
+                        }
+                    } else {
+                        // Issue #82 PR 82-1：累积当前对局白名单原始日志，MatchCompleted 时归档。
+                        // 完赛批次 `outcome.match_id` 已被引擎清空，由 `observe_outcome` 回退到
+                        // `completed.last().match_id`；重启清缓冲也在其内部先于累积执行。
+                        replay_archive.observe_outcome(&batch, &outcome);
+                        // Phase 4A-4：同一批日志交给草稿解析/落库（独立于对局状态机）。
+                        if outcome.restarted {
+                            draft.reset();
+                        }
+                        for line in &batch.lines {
+                            if let Err(err) = draft.ingest_line(line, Utc::now().timestamp()) {
+                                warn!(error = %err.message, "draft persistence failed");
+                            }
+                        }
+                    }
                     if batch.dropped_lines > 0 {
                         warn!(
                             dropped = batch.dropped_lines,
@@ -140,8 +243,13 @@ impl MatchService {
                     if let Ok(mut guard) = self.last_state.lock() {
                         *guard = Some(pump.state().clone());
                     }
-                    for completed in &outcome.completed {
-                        self.persist(completed, pump.started());
+                    if !historical {
+                        for completed in &outcome.completed {
+                            self.persist(completed, pump.started());
+                            if let Err(err) = replay_archive.archive_completed(completed) {
+                                warn!(error = %err.message, "replay archive write failed");
+                            }
+                        }
                     }
                     if !outcome.completed.is_empty() {
                         pump.clear_started();
@@ -149,13 +257,22 @@ impl MatchService {
 
                     if outcome.changed {
                         let snapshot = self.snapshot_from(pump.state());
+                        // Issue #82 PR 82-2：真实对局开始 → 抢占调试台回放并交还 live。
+                        if snapshot.in_match && !last_in_match {
+                            self.replay.force_stop("live_match_started");
+                        }
+                        last_in_match = snapshot.in_match;
                         if last.as_ref() != Some(&snapshot) {
                             let _ = self.app.emit("overlay:match_update", &snapshot);
+                            self.request_lazy_meta(&snapshot);
                             last = Some(snapshot);
                         }
                     }
                 }
                 Err(err) => warn!(error = %err, "Player.log poll failed"),
+            }
+            if self.lazy_meta_dirty.swap(false, Ordering::AcqRel) {
+                self.broadcast_now();
             }
             std::thread::sleep(Duration::from_millis(POLL_INTERVAL_MS));
         }
@@ -169,13 +286,16 @@ impl MatchService {
             .lock()
             .ok()
             .and_then(|guard| guard.clone());
+        let manual = self.manual_open_mana();
+        let threat_prediction = Some(self.threat.predict(state, &manual, match_id.as_deref()));
         let snapshot = build_snapshot(
             &self.db,
             state,
             &remaining,
             match_id,
-            self.manual_open_mana(),
+            manual,
             previous.as_ref(),
+            threat_prediction,
         );
         if let Ok(mut guard) = self.last_snapshot.lock() {
             *guard = Some(snapshot.clone());
@@ -254,82 +374,6 @@ pub fn build_match_record(
         opp_cards_json,
         played_at: Utc::now().timestamp(),
     })
-}
-
-/// Pure engine wrapper: everything that does not need `AppHandle`/DB, kept testable.
-pub(crate) struct EnginePump {
-    engine: MatchEngine,
-    started: Option<Instant>,
-    /// First poll replays the whole `Player.log`; completions from that replay must not be persisted.
-    initial_replay_done: bool,
-}
-
-pub(crate) struct IngestOutcome {
-    pub restarted: bool,
-    pub changed: bool,
-    pub match_id: Option<String>,
-    pub completed: Vec<CompletedMatch>,
-}
-
-impl EnginePump {
-    fn new() -> Self {
-        Self {
-            engine: MatchEngine::new(),
-            started: None,
-            initial_replay_done: false,
-        }
-    }
-
-    fn ingest(&mut self, batch: &PollBatch) -> IngestOutcome {
-        let mut changed = false;
-        if batch.restarted {
-            self.engine.reset();
-            self.started = None;
-            changed = true;
-        }
-        for line in &batch.lines {
-            if let Some(event) = parse_line(line) {
-                if self.engine.feed(&event).is_some() {
-                    changed = true;
-                }
-            }
-        }
-        if self.engine.state().active && self.started.is_none() {
-            self.started = Some(Instant::now());
-        }
-        let mut completed = self.engine.drain_completed_matches();
-        if !self.initial_replay_done {
-            if !completed.is_empty() {
-                debug!(
-                    dropped = completed.len(),
-                    "dropping completions produced by the initial Player.log replay"
-                );
-                completed.clear();
-            }
-            self.initial_replay_done = true;
-        }
-        if !completed.is_empty() {
-            changed = true;
-        }
-        IngestOutcome {
-            restarted: batch.restarted,
-            changed,
-            match_id: self.engine.match_id().map(str::to_string),
-            completed,
-        }
-    }
-
-    fn state(&self) -> &MatchState {
-        self.engine.state()
-    }
-
-    fn started(&self) -> Option<Instant> {
-        self.started
-    }
-
-    fn clear_started(&mut self) {
-        self.started = None;
-    }
 }
 
 /// `MatchState::remaining_deck()` only decrements ids present in the initial deck, so an alternate
@@ -414,7 +458,7 @@ fn colors_of(rows: &HashMap<i64, repo::StoredCardRow>, ids: &[i64]) -> Option<St
 
 #[cfg(test)]
 mod tests {
-    use super::{colors_of, EnginePump};
+    use super::{colors_of, ReplayEngine};
     use crate::db::repo::StoredCardRow;
     use crate::log_parser::watcher::PollBatch;
     use serde_json::json;
@@ -515,7 +559,7 @@ mod tests {
 
     #[test]
     fn pump_merges_a_batch_into_one_change_and_drains_completion() {
-        let mut pump = EnginePump::new();
+        let mut pump = ReplayEngine::new();
         let outcome = pump.ingest(&batch(vec![
             room_line("m-1"),
             connect_line(),
@@ -536,7 +580,7 @@ mod tests {
 
     #[test]
     fn restarted_batch_resets_engine_state() {
-        let mut pump = EnginePump::new();
+        let mut pump = ReplayEngine::new();
         pump.ingest(&batch(vec![room_line("m-1"), connect_line()]));
         assert!(!pump.state().my_initial_deck.is_empty());
 
@@ -553,7 +597,7 @@ mod tests {
 
     #[test]
     fn initial_replay_drops_old_completions() {
-        let mut pump = EnginePump::new();
+        let mut pump = ReplayEngine::new();
         let outcome = pump.ingest(&batch(vec![
             room_line("m-old"),
             connect_line(),
@@ -575,7 +619,7 @@ mod tests {
 
     #[test]
     fn unrelated_lines_do_not_report_a_change() {
-        let mut pump = EnginePump::new();
+        let mut pump = ReplayEngine::new();
         let outcome = pump.ingest(&batch(vec!["[UnityCrossThreadLogger]not json".to_string()]));
         assert!(!outcome.changed);
         assert!(outcome.completed.is_empty());

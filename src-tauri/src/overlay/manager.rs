@@ -22,6 +22,14 @@ pub const MAX_HOTZONE_HEIGHT: f64 = 120.0;
 /// 窄垂直滚动条热区（牌库右侧 16px）高度可到整块列表高度。
 pub const MAX_HOTZONE_SCROLL_WIDTH: f64 = 32.0;
 pub const MAX_HOTZONE_SCROLL_HEIGHT: f64 = 1400.0;
+/// Issue #89：整块可滚动牌库列表热区（锁定态在列表任意位置滚轮可滚），宽度同常规上限。
+pub const MAX_HOTZONE_SCROLL_AREA_WIDTH: f64 = 420.0;
+pub const MAX_HOTZONE_SCROLL_AREA_HEIGHT: f64 = 1400.0;
+
+/// Issue #89：前端用 `*-scroll` 命名的热区表示可滚动列表区域（如 `match-deck-scroll`）。
+fn is_scroll_area_id(id: &str) -> bool {
+    id.to_ascii_lowercase().ends_with("-scroll")
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MtgaFocusState {
@@ -228,11 +236,15 @@ pub fn sanitize_hotzones(
             continue;
         }
         // F4：常规按钮用 420×120 上限；窄垂直滚动条（<=32px 宽）允许到 1400px 高。
+        // Issue #89：整块可滚动列表（`*-scroll` 热区）允许 420×1400，锁定态在列表任意位置滚轮可滚。
         // 以前固定 96px 会整包拒收「滚动条 + 坟场表头」，导致己方坟场永远点不出来。
         let regular = r.width <= MAX_HOTZONE_WIDTH && r.height <= MAX_HOTZONE_HEIGHT;
         let narrow_scroll =
             r.width <= MAX_HOTZONE_SCROLL_WIDTH && r.height <= MAX_HOTZONE_SCROLL_HEIGHT;
-        if !(regular || narrow_scroll) {
+        let scroll_area = is_scroll_area_id(&zone.id)
+            && r.width <= MAX_HOTZONE_SCROLL_AREA_WIDTH
+            && r.height <= MAX_HOTZONE_SCROLL_AREA_HEIGHT;
+        if !(regular || narrow_scroll || scroll_area) {
             warn!(
                 id = %zone.id,
                 width = r.width,
@@ -409,7 +421,9 @@ pub fn store_draft_calibration(
 pub fn load_overlay_layout(db: &Database) -> Result<OverlayLayoutConfig, AppError> {
     match repo::get_setting(db, SETTINGS_KEY_OVERLAY_LAYOUT)? {
         Some(raw) => match serde_json::from_str::<OverlayLayoutConfig>(&raw) {
-            Ok(layout) if validate_overlay_layout(&layout).is_ok() => Ok(layout),
+            Ok(layout) if validate_overlay_layout(&layout).is_ok() => {
+                Ok(layout.migrate_legacy_waiting_status())
+            }
             Ok(_) | Err(_) => {
                 warn!("Invalid overlay_layout_config in settings; falling back to defaults");
                 Ok(OverlayLayoutConfig::default())
@@ -812,14 +826,26 @@ mod hotzone_sanitize_tests {
     }
 
     #[test]
-    fn narrow_scroll_strip_and_zone_headers_share_one_batch() {
+    fn full_deck_scroll_area_and_zone_headers_share_one_batch() {
         let zones = vec![
-            zone("match-deck-scroll", 16.0, 720.0),
+            zone("match-deck-scroll", 250.0, 720.0),
+            zone("opponent-deck-scroll", 250.0, 280.0),
             zone("deck-sort-bar", 250.0, 24.0),
             zone("zone-player-graveyard", 250.0, 22.0),
         ];
         let sanitized = sanitize_hotzones(zones).expect("batch must be accepted");
-        assert_eq!(sanitized.len(), 3);
+        assert_eq!(sanitized.len(), 4);
+    }
+
+    #[test]
+    fn tall_non_scroll_area_is_still_rejected() {
+        let zones = vec![
+            zone("overlay-section-playerHand", 250.0, 720.0),
+            zone("deck-sort-bar", 250.0, 24.0),
+        ];
+        let sanitized = sanitize_hotzones(zones).expect("batch must not be rejected");
+        assert_eq!(sanitized.len(), 1);
+        assert_eq!(sanitized[0].id, "deck-sort-bar");
     }
 
     #[test]

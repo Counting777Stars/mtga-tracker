@@ -9,7 +9,7 @@
 
 一款面向《万智牌：竞技场》（MTG Arena）玩家的现代化桌面记牌器与限制赛智能助手，采用 **“游客免登录零阻力获客 → 免费账号体验转化 → Pro 订阅/激活码变现”** 的三层渐进式商业化架构：
 
-* **游客层（免登录、100% 本地优先、零广告）**：全赛制对局内悬浮窗（HDT + Firestone 融合风格）、本地战绩与套牌管理、限制赛基础战术辅助（独立开放费用防互动挂件、敌方高威胁单卡高亮、轮抓历史回放复盘）。
+* **游客层（免登录、100% 本地优先、零广告）**：全赛制对局内悬浮窗（HDT + Firestone 融合风格）、本地战绩与套牌管理、限制赛基础战术辅助（对手面板内嵌的开放费用威胁互动区、敌方高威胁单卡高亮、轮抓历史回放复盘）。
 
 * **免费账号层（按需软登录）**：享有游客全部功能 + 内测期自动解锁全套 Pro（`MTGA_BETA_UNLOCK_ALL_PRO=true`）或正式期每月限量 Pro 体验额度 + 云端配置同步。
 
@@ -99,8 +99,8 @@ mtga-tracker/
     │   │   └── ManaCost.tsx          # 基于 mana-font 的费用渲染器
     │   └── overlay/
     │       ├── PlayerDeckPanel.tsx   # 己方牌库 + 超几何抽牌率 + 地牌比
-    │       ├── OpponentPanel.tsx     # 对手已出牌 + 手牌/放逐区状态 + S/A 高威胁高亮
-    │       ├── LimitedTricksWidget.tsx # 独立可拖拽：对手开放费用互动挂件 + 热区免解锁手动覆盖
+    │       ├── OpponentPanel.tsx     # 对手已出牌 + 手牌/放逐区状态 + S/A 高威胁高亮 + 内嵌威胁互动区
+    │       ├── ThreatTricksSection.tsx # 内嵌 OpponentPanel：开放费用威胁互动区（折叠/自动展开 + 热区手动覆盖）
     │       ├── BombAlertToast.tsx    # 限制赛：S/A 级高威胁单卡顶部 3 秒微提示
     │       ├── DraftCardOverlays.tsx # [Pro] 轮抓卡周高亮框选（Top 1/2/3）+ 卡顶评分角标层（16:9 安全区对齐）
     │       └── DraftBriefPanel.tsx   # [Pro] 轮抓侧边简报（Top3 理由、色组分布、微缩曲线）
@@ -184,11 +184,11 @@ mtga-tracker/
 
 2. **侧边简报面板（`DraftBriefPanel`）**：默认停靠屏幕左/右侧空白区（宽 `250px`，可拖拽），展示 `{系列中文名} · P1P4` + 引擎徽章、Top 3 推荐 `CardBar` 与协同理由、已抓 5 色分布条及 `1–6+` 费微缩柱状图（高 `48px`）。
 
-### 3.5 限制赛对局独立挂件布局（对手面板与互动挂件分离）
+### 3.5 限制赛对局信息架构（威胁互动区内嵌于对手面板）
 
-* **对手面板（`OpponentPanel`）**：默认停靠左侧，展示对手手牌/放逐区槽位 + 已出牌全表；限制赛中 S/A 级高威胁单卡高亮边框并显示等级角标，首次出场在面板顶部滑出 3 秒 `BombAlertToast`。
+* **对手面板（`OpponentPanel`）**：默认停靠左侧，自上而下为「面板标题 → 原型候选栏（4B 启用）→ 开放法术力行 + 手动覆盖 → 可折叠的威胁互动区（`ThreatTricksSection`，4A 限制赛 / 4B 扩展构筑与争锋）→ 已见对手牌列表」；限制赛中 S/A 级高威胁单卡高亮边框并显示等级角标，首次出场在面板顶部滑出 3 秒 `BombAlertToast`。
 
-* **独立开放费用互动挂件（`LimitedTricksWidget`）**：独立可拖拽小卡片（默认停靠屏幕底部偏右角落，宽 `272px`）；对手开放费用为 `0` 且未开启手动覆盖时自动收缩为 `28px` 单行胶囊；留费 `>= 1` 时平滑展开 Top 4–5 张威胁；顶部 `W / U / B / R / G` 圆点、费用步进器与 `Auto` 按钮注册为**免解锁微交互热区**，锁定态下鼠标移入即可直接点选。
+* **内嵌威胁互动区（`ThreatTricksSection`）**：**不新增独立悬浮挂件、不新增布局锚点**，复用 `DraggableOverlayPanel` 的拖动与 `Hotzone` 微交互；对手开放费用为 `0` 且未开启手动覆盖时折叠为单行胶囊，留费 `>= 1` 时展开 Top 4–5 张威胁；顶部 `W / U / B / R / G` 圆点、费用步进器与 `Auto` 按钮注册为**免解锁微交互热区**，锁定态下鼠标移入即可直接点选。
 
 ### 3.6 Dashboard「限制赛 40 张自动组牌工作台」三栏布局（`DeckBuilderPage` · Pro）
 
@@ -236,7 +236,7 @@ mtga-tracker/
 | FeatureFlag | 功能模块 | 游客（免登录） | Free 注册账号（按需软登录） | Pro 付费 / 内测全开 | 
 | ----- | ----- | ----- | ----- | ----- | 
 | `match_deck_tracker` | 全赛制记牌悬浮窗、超几何抽牌率、本地战绩与套牌 | ✅ 完整可用 | ✅ 完整可用 | ✅ 完整可用 | 
-| `limited_match_assist` | 独立开放费用互动挂件、敌方高威胁高亮、轮抓回放复盘 | ✅ 完整可用 | ✅ 完整可用 | ✅ 完整可用 | 
+| `limited_match_assist` | 内嵌于对手面板的开放费用威胁互动区、敌方高威胁高亮、轮抓回放复盘 | ✅ 完整可用 | ✅ 完整可用 | ✅ 完整可用 |
 | `pro_draft_pick` | **轮抓卡周高亮框选 + 卡顶评分角标 + 侧边协同简报** | 🔒 基础卡表（引导登录体验） | 🎁 限量体验 / 内测期全开 | ✅ 无限次（本地 + 云端 AI） | 
 | `pro_deck_builder` | **轮抓/现开 40 张三栏自动组牌与精准配地** | 🔒 锁定预览（引导登录） | 🎁 限量体验 / 内测期全开 | ✅ 无限次（本地 + 云端 AI） | 
 | `pro_deck_guide` | **套牌深度点评与换备思路（云端 LLM + 本地兜底）** | 🔒 锁定 | 🔒 锁定（内测期全开） | ✅ 完整可用 | 
@@ -296,9 +296,9 @@ mtga-tracker/
 
 * **核心算法引擎**：
 
-  * `threat_eval.rs`（0–99 分 S/A/B/C 分级：17Lands + 稀有度 + 攻防钳制 `>= 0` + 异能防飞行衍生误判 + 持续引擎 + 明牌瞬间 + 同名降噪）；
+  * `threat_eval.rs`（独立模块，0–99 分 S/A/B/C 分级：17Lands + 稀有度 + 攻防钳制 `>= 0` + 异能防飞行衍生误判 + 持续引擎 + 明牌瞬间 + 同名降噪，见 ADR-004）；
 
-  * `evaluate_open_mana_tricks`（未横置地开放费用自动过滤 + 热区手动覆盖）；
+  * `evaluate_open_mana_tricks`（未横置地开放费用自动过滤 + 热区手动覆盖；结果在 `OpponentPanel` 内嵌 `ThreatTricksSection` 呈现）；
 
   * `draft_advisor.rs` & `deck_builder.rs`（本地启发式零延迟引擎 + 云端 Pro API 超时降级双引擎）。
 
@@ -326,9 +326,13 @@ mtga-tracker/
 
 * **本地分层图片缓存**：`cache/images/{crop, zhs, en, back}/gid_{arena_id}.{webp|jpg}`（`.tmp` 原子替换），前端经 `convertFileSrc()` 加载。
 
-### 6.3 17Lands 实时评分拉取与多赛制合并
+### 6.3 17Lands 评分拉取、缓存与合规约束（Phase 4A）
 
-* 请求 `GET https://www.17lands.com/data/filters` 获取 `start_dates[EXP]`（失败回退 `2020-01-01`），按 `PremierDraft -> PickTwoDraft -> TradDraft -> Sealed` 顺序拉取 `GET https://www.17lands.com/card_ratings/data?expansion={EXP}&format={FORMAT}&start_date={START_DATE}&end_date={TODAY}` 并合并缓存至本地 SQLite（7 天过期，离线降级本地规则）。
+* **数据来源与字段（以 2026-12-10 实测为准）**：`GET https://www.17lands.com/data/filters` 获取 `start_dates[EXP]`（缺失回退 `2020-01-01`）与 `formats_by_expansion[EXP]`；只对「该 set 实际支持的格式 ∩ 我方优先级（`PremierDraft → TradDraft → QuickDraft → PickTwoDraft → Sealed → TradSealed`）」串行拉取 `GET https://www.17lands.com/card_ratings/data?expansion={EXP}&format={FORMAT}&start_date={START}&end_date={TODAY}`，**跳过 `Y*` 炼金集**。响应字段映射：`ever_drawn_win_rate`→`gih_wr`、`drawn_improvement_win_rate`→`iwd`、`avg_seen`→`alsa`、`avg_pick`→`avg_pick`、`mtga_id`→`cards.arena_id`（名称匹配仅对 DFC/缺失 id 兜底）；`grade` 为本项目自定义派生，非 17Lands 官方评级。
+
+* **缓存与触发**：写入 SQLite `limited_ratings`，7 天 TTL + 单飞 + 失败节流；**仅用户显式触发同步**（DevTools/设置页），失败或异常响应不覆盖旧缓存；HTTP 200 但指标全 `null` 视为错误（不落库）。同步成功后广播一次快照，使当前对局立即使用新评分。
+
+* **合规红线**：遵循 [17Lands Usage Guidelines](https://www.17lands.com/usage_guidelines)——显式署名、不自动高频抓取、新系列 **12 天 embargo** 内不展示；响应中的卡图 `url`/`types`/`rarity` 不入库、不下载。运行期署名见 `docs/THIRD-PARTY-NOTICES.md`。若大陆网络不可达，保留手工同步/离线快照路径，不做后台重试风暴。
 
 ## 7. SQLite 核心表结构（DDL）
 
@@ -433,6 +437,8 @@ CREATE TABLE IF NOT EXISTS draft_picks (
     picked_at       INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_draft_picks_session ON draft_picks(draft_id, pack_number, pick_number);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_draft_picks_unique
+    ON draft_picks(draft_id, pack_number, pick_number, picked_arena_id);
 
 CREATE TABLE IF NOT EXISTS app_settings (
     key             TEXT PRIMARY KEY,
@@ -641,7 +647,7 @@ export interface MatchOverlayState {
 
 | 方向 | 名称 | 参数 / 载荷 | 用途 | 
 | ----- | ----- | ----- | ----- | 
-| **Event (Rust -> UI)** | `overlay:match_update` / `overlay:draft_update` | `MatchOverlayState` / `DraftOverlayState` | 对局与轮抓实时状态节流推送 *(Phase 3+)* | 
+| **Event (Rust -> UI)** | `overlay:match_update` / `overlay:draft_update` | `MatchLiveSnapshot`（含可选 `threatPrediction`；前端经 `matchAdapter` 派生 `MatchOverlayState`）/ `DraftOverlayState` | 对局与轮抓实时状态节流推送 *(Phase 3+；4A-2 起扩展 threatPrediction)* |
 | **Event (Rust -> UI)** | `overlay:game_rect` | `{ x, y, width, height, safeViewport: LogicalRect, scaleFactor, focused }` | 同步 DPI 归一化后的 MTGA 客户区与 16:9 安全视口 *(Phase 2 已实现)* | 
 | **Event (Rust -> UI)** | `overlay:cursor_pos` / `overlay:edit_mode_changed` | `{ x, y, visible }` / `{ isEditMode }` | 光标悬停驱动与 `Alt+L` 编辑/校准态同步 *(Phase 2 已实现)* | 
 | **Event (Rust -> UI)** | `overlay:visibility_changed` / `overlay:layout_saved` / `overlay:draft_calibration_saved` | `{ visible }` / `OverlayLayoutConfig` / `DraftGridCalibration` | 悬浮窗显隐与跨窗口布局/轮抓网格校准同步 *(Phase 2 已实现)* | 
@@ -651,7 +657,7 @@ export interface MatchOverlayState {
 | **Command (UI -> Rust)** | `set_interactive_hotzones` / `set_manual_open_mana` / `dispatch_overlay_mock_control` | `{ zones }` / `{ manaState }` / `{ event }` | 微交互热区注册、互动挂件手动费用覆盖与 Mock 场景驱动 *(Phase 2 已实现)* | 
 | **Command (UI -> Rust)** | `get_draft_calibration` / `save_draft_calibration` / `get_overlay_layout` / `save_overlay_layout` | `DraftGridCalibration` / `OverlayLayoutConfig` | 读写轮抓网格校准参数、框选档位与悬浮面板锚点 *(Phase 2 已实现)* | 
 | **Command (UI -> Rust)** | `get_app_preferences` / `set_app_preferences` | `AppPreferences { locale, preferredArtLang }` | 读写并跨窗口广播界面语言与卡图语言偏好 *(Phase 2 已实现)* | 
-| **Command (UI -> Rust)** | `sync_limited_set` / `get_dashboard_matches` / `get_draft_replay` | 同步与查询参数 | 17Lands 数据同步与 Dashboard 战绩/逐抓回放查询 *(Phase 4/6)* | 
+| **Command (UI -> Rust)** | `sync_limited_set` / `get_limited_ratings_status` / `get_dashboard_matches` / `get_draft_replay` | `{ setCode, force? }` / `{ setCode }` / 同步与查询参数 | 17Lands 评分同步与缓存状态（4A）、Dashboard 战绩/逐抓回放查询（6） |
 | **Command (UI -> Rust)** | `auth_login_email` / `auth_register_email` / `auth_logout` | 邮箱认证表单 | 邮箱登录、注册与登出（Token 经 DPAPI 安全读写）*(Phase 5)* | 
 | **Command (UI -> Rust)** | `auth_send_otp` / `auth_verify_email` / `auth_reset_password` | 邮箱与 6 位验证码 | 邮箱验证码验证与找回密码 *(Phase 5)* | 
 | **Command (UI -> Rust)** | `auth_google_oauth` | `{ intent: 'login' \| 'link' }` | 启动本地 Loopback + 系统浏览器 PKCE + `/poll` 双通道授权 *(Phase 5)* | 
@@ -676,7 +682,7 @@ export interface MatchOverlayState {
 
 * 基于 `src/mock/`（30 张真实 `ECL` 实卡，含 5 张 DFC）构造完整对局与轮抓 Mock 数据，**不启动 MTGA 即可独立调试全部悬浮窗 UI**，支持跨窗口中英界面/卡图切换（`app:preferences_changed`）与 `overlay` 实卡图渐进水合。
 
-* 严格按第 3 节实现：`CardBar`、`CardHoverPreview`（双面牌并排 + 中文规则补充）、`PlayerDeckPanel`、`OpponentPanel`、独立可拖拽 `LimitedTricksWidget`（含微交互热区上报）、`BombAlertToast`、全新设计的 `DraftCardOverlays`（16:9 安全区对齐 + Top 1 金色呼吸框选 + Top 2/3 天蓝微框 + 卡顶评分角标 + 校准条）与 `DraftBriefPanel`。
+* 严格按第 3 节实现：`CardBar`、`CardHoverPreview`（双面牌并排 + 中文规则补充）、`PlayerDeckPanel`、`OpponentPanel`（Phase 4A-3 起内嵌 `ThreatTricksSection`，替代原独立 `LimitedTricksWidget` 方案）、`BombAlertToast`、全新设计的 `DraftCardOverlays`（16:9 安全区对齐 + Top 1 金色呼吸框选 + Top 2/3 天蓝微框 + 卡顶评分角标 + 校准条）与 `DraftBriefPanel`。
 
 * 实现 Windows Per-Monitor DPI 归一化、30Hz 光标轮询悬停、微交互热区自动启停穿透、焦点跟随与 `Alt+L` 编辑/校准模式。
 
@@ -692,13 +698,27 @@ export interface MatchOverlayState {
 
 * **验收状态**：Phase 3 全链路已验收（3a–3f；3g/3h 已回退），实时进度见 git tags 与 GitHub Issues/PR。
 
-### Phase 4：限制赛免费战术引擎（17Lands + 多因素威胁 + 独立互动挂件 + 轮抓/现开落库） [⏳ 待施工]
+### Phase 4A：限制赛战术引擎（17Lands 评分 + 威胁/开放费用互动 + 轮抓/现开落库）[✅ 已验收（v0.4.0-phase4）]
 
-* 实现 17Lands `filters` + `card_ratings/data` 多赛制合并拉取与缓存（离线降级本地规则）。
+* **4A-1 数据管线**：17Lands `filters` + `card_ratings/data` 拉取、字段归一化、多赛制合并缓存（`limited_ratings`，7 天 TTL/单飞/失败节流/12 天 embargo；显式触发，合规约束见 §6.3）。
 
-* 在 Rust 中实现 `threat_eval.rs`（0–99 分 S/A/B/C 分级、防飞行衍生误判、同名降噪）与 `evaluate_open_mana_tricks`，接通独立 `LimitedTricksWidget` 与轮抓/现开牌池落库。
+* **4A-2 威胁引擎与 IPC 契约**：`engine/threat_eval.rs`（0–99 分 S/A/B/C、防飞行衍生误判、同名降噪）与 `engine/mana_cost.rs`；`MatchLiveSnapshot.threatPrediction` 轻量信封（含 4B 预留字段与 `metaFormatKey` 映射，重量级数据走独立命令）；`BombAlertToast` live 触发。
 
-* **验收标准**：限制赛对手留费变化时独立互动挂件自动展开/收缩并刷新威胁；高威胁单卡触发高亮与微提示；完整轮抓与现开牌池准确落库。
+* **4A-3 内嵌互动区**：`ThreatTricksSection` 嵌入 `OpponentPanel`（自动展开/折叠、live 手动留费覆盖、i18n/a11y），不新增独立挂件与布局锚点。卡牌悬停信息卡按 17Lands / 威胁评估 / 互动提示分层；`CardMeta.limited_rating` 由卡牌查询从 `limited_ratings` 回填（arena_id 优先、名称回退、Premier/Sealed 优先级与威胁引擎共用），同步成功后跨窗口刷新已缓存卡牌。
+
+* **4A-4 轮抓/现开落库**：`log_parser/draft.rs`（多行响应配对）+ `services/draft_tracker.rs`（幂等编排）+ `db/draft_repo.rs` + schema v2 唯一约束；Quick Draft 已用真实 42 抓脱敏 fixture 回放验证，Premier Draft / Sealed 的 `Draft.Notify` / `EventPlayerDraftMakePick` 仍 **sample-gated**（抓到真实样本后另开 Issue 扩展，不宣称完成）。
+
+* **验收标准**：限制赛对手留费变化时内嵌互动区自动展开/收缩并刷新威胁；高威胁单卡触发高亮与微提示；17Lands 缓存可手动刷新且失败不污染旧数据；完整轮抓与现开牌池准确落库（需真实样本验证）。
+
+### Phase 4B：全赛制 Meta 原型识别与构筑/争锋威胁预测（4A 验收后接续）[✅ 已收口（v0.4.0-phase4）]
+
+* 最终赛制与质量：`Standard` / `Pioneer (Explorer)` / `Historic`（direct）、`Historic Brawl`（proxy，sample-gated）、`Timeless`（`quality: "none"` 占位，合规数据源见 Issue #97）；`Standard Brawl` 与 `Alchemy` 不出预测。
+
+* 数据源与托管：**仅 MTGTop8** 离线聚合（自动管线遵守 robots `Crawl-delay: 5`，不抓 magic.gg/melee.gg）→ 独立 `meta-data` 分支每周 GitHub Actions 生成每赛制静态 JSON（schema v1）→ 客户端 manifest-first：jsDelivr 主源 + 本地 7 天缓存（stale 可用）+ 自定义 manifest URL 兜底；不打包进安装包、客户端不直连抓取（契约见 ADR-004 的 4B-1 修订）。
+
+* 交付拆分：4B-1 快照管线/缓存/DevTools 验收面板；4B-2 原型推断 `archetype_matcher.rs`、构筑/争锋威胁预测、BO3 备牌；4B-3 **暂缓**——非限制赛只保留基本记牌器功能，套牌识别/典型构筑/威胁互动 UI 作为远景目标后置。
+
+* 能力：原型 Top 1–3 + 置信度、BO3 G2/G3 备牌标注、下回合关键威胁/扫场预警、争锋按对手指挥官色组 + Staples 互动池预测（契约见 ADR-004）。
 
 ### Phase 5：\[Pro\] 账号认证中心、Ed25519 门控、轮抓选牌与三栏 40 张组牌 [⏳ 待施工]
 

@@ -98,8 +98,19 @@ CREATE TABLE IF NOT EXISTS draft_picks (
     picked_at       INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_draft_picks_session ON draft_picks(draft_id, pack_number, pick_number);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_draft_picks_unique
+    ON draft_picks(draft_id, pack_number, pick_number, picked_arena_id);
 
 CREATE TABLE IF NOT EXISTS app_settings (
     key             TEXT PRIMARY KEY,
     value_json      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS meta_snapshots (
+    format_key      TEXT PRIMARY KEY,
+    schema_version  INTEGER NOT NULL,
+    generated_at    INTEGER NOT NULL,
+    fetched_at      INTEGER NOT NULL,
+    source_url      TEXT NOT NULL,
+    payload_json    TEXT NOT NULL
 );

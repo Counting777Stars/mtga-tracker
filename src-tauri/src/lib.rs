@@ -7,6 +7,7 @@ pub mod log_parser;
 pub mod logging;
 pub mod migration;
 pub mod models;
+pub mod models_prefs;
 pub mod overlay;
 pub mod services;
 pub mod state;
@@ -26,14 +27,25 @@ use tracing::{info, warn};
 
 use crate::commands::{
     dispatch_overlay_mock_control, exit_app, get_app_preferences, get_db_stats,
-    get_draft_calibration, get_live_match_snapshot, get_match_deck_view,
+    get_draft_calibration, get_live_match_snapshot, get_limited_ratings_status,
+    get_match_deck_view, get_meta_snapshot_status,
     get_export_dir, get_overlay_appearance, get_overlay_layout,
-    lookup_card, lookup_cards_batch, open_export_dir, run_health_check, save_draft_calibration,
+    lookup_card, lookup_cards_batch, open_export_dir, preview_draft_log_replay,
+    replay_archive_overview, replay_clear_archive, replay_control_state, replay_current_frame,
+    replay_delete_entry, replay_get_settings, replay_import_log, replay_open_archive_dir,
+    replay_pause, replay_play, replay_save_settings, replay_seek, replay_set_speed,
+    replay_set_sync_overlay, replay_start_archive, replay_start_import, replay_step, replay_stop,
+    replay_toggle_play,
+    request_overlay_match_autoshow,
+    retry_missing_card_images,
+    run_health_check, save_draft_calibration,
     save_export_file,
     save_overlay_appearance, save_overlay_layout,
     set_app_preferences, set_export_dir, set_interactive_hotzones, set_manual_open_mana,
-    set_match_deck_view,
-    set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window, sync_local_and_mtgch,
+    set_match_deck_view, set_meta_snapshot_url,
+    set_selected_archetype,
+    set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window, sync_limited_set,
+    sync_local_and_mtgch, sync_meta_snapshot,
     toggle_overlay_window,
 };
 use crate::config::AppPaths;
@@ -46,7 +58,9 @@ use crate::overlay::manager::{
 };
 use crate::overlay::poll_loop::spawn_overlay_polling_loop;
 use crate::overlay::win32::create_overlay_platform;
-use crate::services::MatchService;
+use crate::services::{
+    LimitedRatingsService, MatchService, MetaSnapshotService, ReplayService, ThreatService,
+};
 use crate::state::AppState;
 use crate::sync::CardSyncService;
 use crate::traits::{InferenceProvider, LocalHeuristicInferenceProvider, OverlayPlatform};
@@ -170,6 +184,14 @@ pub fn run() {
 
             let sync_service =
                 Arc::new(CardSyncService::new(paths.clone(), Arc::clone(&db)).map_err(|e| e.message)?);
+            // Phase 4A-1：17Lands 评分缓存服务（不自动联网；由命令/后续阶段触发）。
+            let limited_ratings =
+                Arc::new(LimitedRatingsService::new(Arc::clone(&db)).map_err(|e| e.message)?);
+            // Phase 4A-2：威胁/开放费用互动预测缓存（只读 SQLite，跟随对局线程）。
+            let threat_service = Arc::new(ThreatService::new(Arc::clone(&db)));
+            // Phase 4B-1：Meta 静态快照缓存（启动静默检查；无网络时保留 stale 缓存）。
+            let meta_snapshot =
+                Arc::new(MetaSnapshotService::new(Arc::clone(&db)).map_err(|e| e.message)?);
             let inference_provider: Arc<dyn InferenceProvider> =
                 Arc::new(LocalHeuristicInferenceProvider);
 
@@ -186,11 +208,23 @@ pub fn run() {
 
             let player_log = crate::config::find_player_log(None)
                 .unwrap_or_else(|| paths.logs_dir.join("Player.log"));
+            // Issue #82 PR 82-2：调试台回放服务（只读，独立于 live 通道）。
+            let replay_service = Arc::new(ReplayService::new(
+                app.handle().clone(),
+                Arc::clone(&db),
+                paths.app_data_dir.join("replays"),
+                Arc::clone(&threat_service),
+                Arc::clone(&shutdown),
+            ));
             let match_service = Arc::new(MatchService::new(
                 app.handle().clone(),
                 Arc::clone(&db),
                 Arc::clone(&shutdown),
                 player_log,
+                paths.app_data_dir.join("replays"),
+                Arc::clone(&replay_service),
+                Arc::clone(&threat_service),
+                Arc::clone(&meta_snapshot),
             ));
             match_service.start();
 
@@ -263,11 +297,20 @@ pub fn run() {
                 paths,
                 db,
                 sync_service,
+                limited_ratings,
+                threat_service,
+                meta_snapshot: Arc::clone(&meta_snapshot),
                 overlay_platform,
                 overlay_controller,
                 inference_provider,
                 match_service,
+                replay_service,
                 shutdown,
+            });
+            // Phase 4B-1：后台静默检查 manifest，不阻塞窗口显示；失败只落状态。
+            let meta_startup = Arc::clone(&meta_snapshot);
+            tauri::async_runtime::spawn(async move {
+                meta_startup.silent_check().await;
             });
             Ok(())
         })
@@ -275,8 +318,35 @@ pub fn run() {
             run_health_check,
             get_db_stats,
             sync_local_and_mtgch,
+            get_limited_ratings_status,
+            sync_limited_set,
+            get_meta_snapshot_status,
+            sync_meta_snapshot,
+            set_meta_snapshot_url,
+            set_selected_archetype,
+            retry_missing_card_images,
             lookup_card,
             lookup_cards_batch,
+            preview_draft_log_replay,
+            replay_archive_overview,
+            replay_delete_entry,
+            replay_clear_archive,
+            replay_import_log,
+            replay_start_archive,
+            replay_start_import,
+            replay_play,
+            replay_pause,
+            replay_toggle_play,
+            replay_step,
+            replay_seek,
+            replay_set_speed,
+            replay_set_sync_overlay,
+            replay_stop,
+            replay_control_state,
+            replay_current_frame,
+            replay_get_settings,
+            replay_save_settings,
+            replay_open_archive_dir,
             get_live_match_snapshot,
             get_match_deck_view,
             set_match_deck_view,
@@ -289,6 +359,7 @@ pub fn run() {
             save_overlay_layout,
             set_overlay_edit_mode,
             set_overlay_follow_focus,
+            request_overlay_match_autoshow,
             dispatch_overlay_mock_control,
             show_dashboard_window,
             get_app_preferences,

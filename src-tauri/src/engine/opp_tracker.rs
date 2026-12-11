@@ -47,6 +47,8 @@ pub struct CountBump {
 #[derive(Debug, Default)]
 pub struct OpponentCardTracker {
     records: BTreeMap<i32, TrackedRecord>,
+    /// 4B-2：首次在 command zone 看到的对手指挥官 grp_id（粘性，施放后不清）。
+    commander_grp_id: Option<i32>,
 }
 
 impl OpponentCardTracker {
@@ -66,6 +68,9 @@ impl OpponentCardTracker {
         for instance in live_instances {
             if instance.grp_id <= 0 {
                 continue;
+            }
+            if self.commander_grp_id.is_none() && instance.zone == "command" {
+                self.commander_grp_id = Some(instance.grp_id);
             }
             per_card.entry(instance.grp_id).or_default().push(instance);
         }
@@ -99,6 +104,12 @@ impl OpponentCardTracker {
 
     pub fn clear(&mut self) {
         self.records.clear();
+        self.commander_grp_id = None;
+    }
+
+    /// First opponent card ever seen in the command zone (Brawl commander).
+    pub fn commander_grp_id(&self) -> Option<i32> {
+        self.commander_grp_id
     }
 
     /// 输出按 `grp_id` 升序的稳定列表（与旧 `BTreeMap` 聚合顺序一致）。
@@ -219,5 +230,18 @@ mod tests {
         assert_eq!(bump.instances.len(), 2);
         assert_eq!(bump.instances[0].iid, 502);
         assert_eq!(bump.instances[1].source_zone, "hand");
+    }
+
+    #[test]
+    fn command_zone_commander_is_sticky_and_cleared_with_the_match() {
+        let mut tracker = OpponentCardTracker::new();
+        assert_eq!(tracker.commander_grp_id(), None);
+        frame(&mut tracker, &[(4242, "command")]);
+        assert_eq!(tracker.commander_grp_id(), Some(4242));
+        // Commander leaves the command zone when cast; the sticky id must survive.
+        frame(&mut tracker, &[(4242, "battlefield")]);
+        assert_eq!(tracker.commander_grp_id(), Some(4242));
+        tracker.clear();
+        assert_eq!(tracker.commander_grp_id(), None);
     }
 }

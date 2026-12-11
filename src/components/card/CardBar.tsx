@@ -17,6 +17,8 @@ interface CardBarProps {
   context: HoverTargetPayload["context"];
   rightText?: string;
   rightSubtext?: string;
+  /** Issue #72：功能标签 pill 的颜色/边框 class（由 reason key 映射，不含文案语义）。 */
+  rightTagClassName?: string;
   /** 当前余量（用于检测数量变化并显示 −N/+N 标记）。 */
   remainingCount?: number;
   depleted?: boolean;
@@ -33,6 +35,7 @@ export function CardBar({
   context,
   rightText,
   rightSubtext,
+  rightTagClassName,
   remainingCount,
   depleted = false,
   justChanged,
@@ -194,7 +197,9 @@ export function CardBar({
         {(rightText || rightSubtext || highlightTier === "S" || highlightTier === "A") && (
           <div
             key={`count-${changeSeq}`}
-            className={`flex shrink-0 items-center gap-1 rounded-full border border-white/10 bg-black/55 px-1.5 py-[2px] text-[10px] leading-[1.25] tabular-nums ${
+            className={`flex shrink-0 items-center gap-1 rounded-full border px-1.5 py-[2px] text-[10px] leading-[1.25] tabular-nums ${
+              rightTagClassName ?? "border-white/10 bg-black/55"
+            } ${
               recentlyChanged
                 ? `animate-count-pop ${
                     changeDirection === "up" ? "text-emerald-300" : "text-amber-200"
@@ -212,7 +217,15 @@ export function CardBar({
               </span>
             )}
             {rightText && (
-              <span className="font-semibold text-text-primary">{rightText}</span>
+              <span
+                className={
+                  rightTagClassName
+                    ? "font-semibold"
+                    : "font-semibold text-text-primary"
+                }
+              >
+                {rightText}
+              </span>
             )}
             {rightSubtext && (
               <span className="text-text-secondary">{rightSubtext}</span>

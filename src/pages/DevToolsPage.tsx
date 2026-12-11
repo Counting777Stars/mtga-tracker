@@ -3,6 +3,9 @@ import { useTranslation } from "react-i18next";
 import { ClipboardCopy, FolderOpen, X } from "lucide-react";
 import { LimitedDebuggerPanel } from "@/components/dashboard/LimitedDebuggerPanel";
 import { MatchDebuggerPanel } from "@/components/dashboard/MatchDebuggerPanel";
+import { MetaSnapshotPanel } from "@/components/dashboard/MetaSnapshotPanel";
+import { ReplayPanel } from "@/components/dashboard/ReplayPanel";
+import { DraftReplayDiagnostics } from "@/components/dashboard/DraftReplayDiagnostics";
 import {
   DevToolsControlBar,
   type DevToolsTab,
@@ -40,8 +43,10 @@ const TAB_STORAGE_KEY = "mtga.devtools.tab";
 const TAB_ORDER: DevToolsTab[] = [
   "match",
   "limited",
+  "replay",
   "telemetry",
   "diagnostics",
+  "meta",
 ];
 
 function readStoredTab(): DevToolsTab {
@@ -79,12 +84,13 @@ interface DevToolsPageProps {
 }
 
 function sceneForTab(tab: DevToolsTab): "match" | "draft" | null {
-  if (tab === "match") {
+  if (tab === "match" || tab === "replay") {
     return "match";
   }
   if (tab === "limited") {
     return "draft";
   }
+  // meta / telemetry / diagnostics：纯面板视图，不联动 Overlay Mock 场景。
   return null;
 }
 
@@ -194,7 +200,8 @@ export function DevToolsPage({
       return;
     }
     void dispatchOverlayMockControl({ action: "set_scene", scene });
-    if (scene === "match") {
+    // 回放 Tab 不需要 Mock 对局：回放帧会覆盖悬浮窗视图，保持 live 场景即可。
+    if (nextTab !== "replay" && scene === "match") {
       const liveInMatch =
         useMatchStore.getState().liveSnapshot?.inMatch === true;
       if (!liveInMatch) {
@@ -401,6 +408,10 @@ export function DevToolsPage({
       {tab === "limited" && (
         <LimitedDebuggerPanel onEnsureOverlayOpen={onEnsureOverlayOpen} />
       )}
+      {tab === "meta" && <MetaSnapshotPanel />}
+      {tab === "replay" && (
+        <ReplayPanel onEnsureOverlayOpen={onEnsureOverlayOpen} />
+      )}
       {tab === "telemetry" && (
         <DevToolsTelemetryTab
           events={events}
@@ -428,6 +439,7 @@ export function DevToolsPage({
           </div>
         </div>
       )}
+      <DraftReplayDiagnostics />
     </div>
   );
 }

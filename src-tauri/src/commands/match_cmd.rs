@@ -6,6 +6,7 @@ use std::sync::Arc;
 use tauri::{AppHandle, Emitter, State};
 use tracing::warn;
 
+use crate::db::limited_ratings_repo;
 use crate::db::repo;
 use crate::error::AppError;
 use crate::models::{CardLookupItem, MatchDeckViewPrefs, MatchLiveSnapshot};
@@ -75,6 +76,10 @@ pub fn set_match_deck_view(
 ///
 /// Missing local images are hydrated in a bounded background task and pushed back through
 /// `cards:images_hydrated`, so the first frame renders immediately.
+///
+/// `retry_missing = true` (Issue #57 manual retry) also clears the short-TTL negative caches
+/// so the next resolve actually re-hits upstream providers; normal frames leave it unset.
+/// `format_key` (Issue #64) selects the 17Lands format priority for the returned ratings.
 #[tauri::command]
 pub async fn lookup_cards_batch(
     app: AppHandle,
@@ -82,7 +87,12 @@ pub async fn lookup_cards_batch(
     arena_ids: Vec<i64>,
     preferred_lang: Option<String>,
     fetch_images: Option<bool>,
+    retry_missing: Option<bool>,
+    format_key: Option<String>,
 ) -> Result<Vec<CardLookupItem>, AppError> {
+    if retry_missing.unwrap_or(false) {
+        state.sync_service.clear_retry_caches();
+    }
     let ids = dedupe_ids(arena_ids)?;
     if ids.is_empty() {
         return Ok(Vec::new());
@@ -102,6 +112,7 @@ pub async fn lookup_cards_batch(
     let sync_service = Arc::clone(&state.sync_service);
     let ids_for_query = ids.clone();
     let lang_for_query = lang.clone();
+    let format_key_for_query = format_key.unwrap_or_default();
     let (items, hydration_ids) = tauri::async_runtime::spawn_blocking(move || {
         let rows = repo::get_cards_batch(&db, &ids_for_query)?;
         let mut items = Vec::with_capacity(ids_for_query.len());
@@ -130,6 +141,24 @@ pub async fn lookup_cards_batch(
                     arena_id: *id,
                     card: None,
                 }),
+            }
+        }
+        let cards: Vec<(i64, String, String)> = items
+            .iter()
+            .filter_map(|item| {
+                item.card
+                    .as_ref()
+                    .map(|card| (card.arena_id, card.set_code.clone(), card.name_en.clone()))
+            })
+            .collect();
+        let ratings = limited_ratings_repo::best_ratings_for_cards(
+            &db,
+            &format_key_for_query,
+            &cards,
+        )?;
+        for item in &mut items {
+            if let Some(card) = item.card.as_mut() {
+                card.limited_rating = ratings.get(&card.arena_id).cloned();
             }
         }
         let hydration_ids = hydration_candidates(&ids_for_query, &has_front);

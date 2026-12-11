@@ -10,6 +10,7 @@ import {
   onAppearanceChanged,
   onAppPreferencesChanged,
   onCardsImagesHydrated,
+  onCardsRatingsSynced,
   onDraftCalibrationSaved,
   onEditModeChanged,
   onLayoutSaved,
@@ -115,6 +116,9 @@ export function DashboardApp() {
       }),
       onCardsImagesHydrated((items) => {
         useMatchStore.getState().hydrateCards(items);
+      }),
+      onCardsRatingsSynced((setCode) => {
+        void useMatchStore.getState().refreshRatingsForSet(setCode);
       }),
     ];
     // 启动竞态兜底：首帧广播可能早于本 WebView 注册监听。

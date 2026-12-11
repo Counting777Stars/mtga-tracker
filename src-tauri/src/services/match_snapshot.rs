@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::db::{repo, Database};
+use crate::engine::threat_types::ThreatPredictionSnapshot;
 use crate::engine::MatchState;
 use crate::models::{ManualOpenManaPayload, MatchLiveCardCount, MatchLiveSnapshot};
 
@@ -20,6 +21,7 @@ pub fn build_snapshot(
     match_id: Option<String>,
     manual: ManualOpenManaPayload,
     previous: Option<&MatchLiveSnapshot>,
+    threat_prediction: Option<ThreatPredictionSnapshot>,
 ) -> MatchLiveSnapshot {
     let library = state.effective_library_count().max(0);
     let deck_ids: Vec<i64> = remaining.keys().map(|id| i64::from(*id)).collect();
@@ -58,6 +60,21 @@ pub fn build_snapshot(
     revealed.sort_unstable();
     revealed.dedup();
 
+    let player_hand: Vec<MatchLiveCardCount> = state
+        .my_zones
+        .get("hand")
+        .map(|hand| {
+            hand.iter()
+                .map(|(arena_id, count)| MatchLiveCardCount {
+                    arena_id: i64::from(*arena_id),
+                    initial_count: *count,
+                    remaining_count: *count,
+                    draw_probability: 0.0,
+                    just_changed: None,
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let mut snapshot = MatchLiveSnapshot {
         in_match: state.active,
         match_id,
@@ -71,11 +88,14 @@ pub fn build_snapshot(
         player_library_count: library,
         player_lands_remaining,
         player_deck,
+        player_hand,
+        player_battlefield: own_zone_cards(state.my_zones.get("battlefield")),
         opponent_played,
         player_graveyard: own_zone_cards(state.my_zones.get("graveyard")),
         player_exile: own_zone_cards(state.my_zones.get("exile")),
         opponent_graveyard: opponent_zone_cards(state, "graveyard"),
         opponent_exile: opponent_zone_cards(state, "exile"),
+        opponent_battlefield: opponent_zone_cards(state, "battlefield"),
         opponent_hand_count: state.opponent_hand_total,
         opponent_revealed_hand_grp_ids: revealed,
         opponent_open_mana_total: state.opponent_open_mana_total,
@@ -83,6 +103,7 @@ pub fn build_snapshot(
         opponent_open_mana_colors: opponent_mana_colors(db, &state.opponent_open_mana_grp_ids),
         manual_open_mana: manual,
         last_result: state.last_result.clone(),
+        threat_prediction,
     };
     apply_just_changed(&mut snapshot, previous);
     snapshot
@@ -122,7 +143,7 @@ fn apply_just_changed(snapshot: &mut MatchLiveSnapshot, previous: Option<&MatchL
 /// Basic lands are matched by name; every other land is inferred from its `en_text` mana
 /// production (`Add {U}`, `Add one mana of any color`, ...). Heuristic by design: an unknown land
 /// contributes nothing and is logged at debug level.
-fn opponent_mana_colors(
+pub(crate) fn opponent_mana_colors(
     db: &Database,
     land_ids: &[i32],
 ) -> std::collections::BTreeMap<String, u32> {
@@ -281,11 +302,14 @@ fn snapshot_tempdir() -> tempfile::TempDir {
             player_library_count: 40,
             player_lands_remaining: 17,
             player_deck: deck.into_iter().map(|(id, left)| card(id, left)).collect(),
+            player_hand: Vec::new(),
+            player_battlefield: Vec::new(),
             opponent_played: played.into_iter().map(|id| card(id, 0)).collect(),
             player_graveyard: Vec::new(),
             player_exile: Vec::new(),
             opponent_graveyard: Vec::new(),
             opponent_exile: Vec::new(),
+            opponent_battlefield: Vec::new(),
             opponent_hand_count: 0,
             opponent_revealed_hand_grp_ids: Vec::new(),
             opponent_open_mana_total: 0,
@@ -293,7 +317,36 @@ fn snapshot_tempdir() -> tempfile::TempDir {
             opponent_open_mana_colors: Default::default(),
             manual_open_mana: ManualOpenManaPayload::default(),
             last_result: String::new(),
+            threat_prediction: None,
         }
+    }
+
+    #[test]
+    fn battlefield_sections_follow_engine_zones() {
+        let tmp = snapshot_tempdir();
+        let db = Database::open(&tmp.path().join("snapshot-battlefield.sqlite")).expect("open db");
+        let mut state = MatchState::default();
+        state.my_zones.insert(
+            "battlefield".to_string(),
+            std::collections::BTreeMap::from([(101, 2), (102, 1)]),
+        );
+        state.opponent_played_cards = vec![
+            OpponentPlayed { grp_id: 21, count: 1, zone: "battlefield".to_string() },
+            OpponentPlayed { grp_id: 22, count: 1, zone: "graveyard".to_string() },
+        ];
+        let snapshot = super::build_snapshot(
+            &db,
+            &state,
+            &std::collections::BTreeMap::new(),
+            None,
+            ManualOpenManaPayload::default(),
+            None,
+            None,
+        );
+        let player_ids: Vec<i64> = snapshot.player_battlefield.iter().map(|c| c.arena_id).collect();
+        let opponent_ids: Vec<i64> = snapshot.opponent_battlefield.iter().map(|c| c.arena_id).collect();
+        assert_eq!(player_ids, vec![101, 102]);
+        assert_eq!(opponent_ids, vec![21]);
     }
 
     #[test]
@@ -340,6 +393,7 @@ fn snapshot_tempdir() -> tempfile::TempDir {
             &BTreeMap::new(),
             None,
             ManualOpenManaPayload::default(),
+            None,
             None,
         );
         let ids: Vec<i64> = snapshot.opponent_played.iter().map(|c| c.arena_id).collect();

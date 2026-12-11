@@ -2,6 +2,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::engine::threat_types::ThreatPredictionSnapshot;
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum CardRarity {
@@ -94,6 +96,39 @@ pub struct LimitedRating {
     pub iwd: Option<f64>,
     pub alsa: Option<f64>,
     pub grade: Option<String>,
+}
+
+/// Phase 4A：17Lands 评分缓存里单个赛制的状态（DevTools 只读观察）。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LimitedRatingsFormatStatus {
+    pub format: String,
+    pub cards: i64,
+    pub fetched_at: Option<i64>,
+    pub stale: bool,
+}
+
+/// Phase 4A：17Lands 评分缓存状态。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LimitedRatingsStatus {
+    pub set_code: String,
+    pub ttl_seconds: i64,
+    pub in_flight: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    pub formats: Vec<LimitedRatingsFormatStatus>,
+}
+
+/// Phase 4A：`sync_limited_set` 的结果。
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LimitedRatingsSyncResult {
+    pub set_code: String,
+    pub formats_synced: Vec<String>,
+    pub rows: i64,
+    pub skipped: bool,
+    pub fetched_at: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -389,7 +424,7 @@ impl Default for OverlayAppearance {
 }
 
 fn default_waiting_status_anchor() -> PanelAnchor {
-    PanelAnchor { x: 150.0, y: 44.0 }
+    PanelAnchor { x: 16.0, y: 68.0 }
 }
 
 impl Default for OverlayLayoutConfig {
@@ -402,6 +437,17 @@ impl Default for OverlayLayoutConfig {
             draft_brief: PanelAnchor { x: 16.0, y: 56.0 },
             waiting_status: default_waiting_status_anchor(),
         }
+    }
+}
+
+impl OverlayLayoutConfig {
+    /// Issue #65：仅把旧默认 `waitingStatus (150,44)` 精确迁移到新的安全区默认 `(16,68)`；
+    /// 用户自定义/其他坐标原样保留。
+    pub fn migrate_legacy_waiting_status(mut self) -> Self {
+        if self.waiting_status == (PanelAnchor { x: 150.0, y: 44.0 }) {
+            self.waiting_status = default_waiting_status_anchor();
+        }
+        self
     }
 }
 
@@ -425,29 +471,7 @@ pub struct MockControlEvent {
     pub backdrop: Option<bool>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct AppPreferences {
-    pub locale: String,
-    pub preferred_art_lang: String,
-    /// 启动即显示悬浮窗（默认 false：无 MTGA 时不打扰）。
-    #[serde(default)]
-    pub show_overlay_on_start: bool,
-    /// 开发者模式（默认 false；仅用于收纳 Mock/诊断 UI，不是安全边界）。
-    #[serde(default)]
-    pub developer_mode: bool,
-}
-
-impl Default for AppPreferences {
-    fn default() -> Self {
-        Self {
-            locale: "zh-CN".to_string(),
-            preferred_art_lang: "zh".to_string(),
-            show_overlay_on_start: false,
-            developer_mode: false,
-        }
-    }
-}
+pub use crate::models_prefs::AppPreferences;
 
 /// Per-card live counter pushed to the overlay.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -479,11 +503,20 @@ pub struct MatchLiveSnapshot {
     pub player_library_count: i32,
     pub player_lands_remaining: i32,
     pub player_deck: Vec<MatchLiveCardCount>,
+    /// Issue #82：己方手牌（仅回放/调试消费；live 面板暂不依赖）。
+    #[serde(default)]
+    pub player_hand: Vec<MatchLiveCardCount>,
+    /// Issue #87：己方战场（回放信息区消费；live 面板保持现状）。
+    #[serde(default)]
+    pub player_battlefield: Vec<MatchLiveCardCount>,
     pub opponent_played: Vec<MatchLiveCardCount>,
     pub player_graveyard: Vec<MatchLiveCardCount>,
     pub player_exile: Vec<MatchLiveCardCount>,
     pub opponent_graveyard: Vec<MatchLiveCardCount>,
     pub opponent_exile: Vec<MatchLiveCardCount>,
+    /// Issue #87：对手战场（回放信息区消费）。
+    #[serde(default)]
+    pub opponent_battlefield: Vec<MatchLiveCardCount>,
     pub opponent_hand_count: i32,
     pub opponent_revealed_hand_grp_ids: Vec<i32>,
     pub opponent_open_mana_total: i32,
@@ -493,6 +526,9 @@ pub struct MatchLiveSnapshot {
     pub opponent_open_mana_colors: BTreeMap<String, u32>,
     pub manual_open_mana: ManualOpenManaPayload,
     pub last_result: String,
+    /// Phase 4A-2/ADR-004: lightweight threat/tricks prediction envelope.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub threat_prediction: Option<ThreatPredictionSnapshot>,
 }
 
 /// One-shot `overlay:calibration_state` payload emitted while the overlay is in edit mode.
@@ -549,10 +585,28 @@ mod tests {
     }
 
     #[test]
+    fn legacy_waiting_status_is_migrated_only_when_exactly_old_default() {
+        let mut legacy = OverlayLayoutConfig::default();
+        legacy.waiting_status = PanelAnchor { x: 150.0, y: 44.0 };
+        assert_eq!(
+            legacy.migrate_legacy_waiting_status().waiting_status,
+            PanelAnchor { x: 16.0, y: 68.0 }
+        );
+
+        let mut custom = OverlayLayoutConfig::default();
+        custom.waiting_status = PanelAnchor { x: 300.0, y: 120.0 };
+        assert_eq!(
+            custom.migrate_legacy_waiting_status().waiting_status,
+            PanelAnchor { x: 300.0, y: 120.0 }
+        );
+    }
+
+    #[test]
     fn legacy_app_preferences_default_the_capsule_toggle_on() {
         let legacy = r#"{"locale":"zh-CN","preferredArtLang":"zh"}"#;
         let prefs: AppPreferences =
             serde_json::from_str(legacy).expect("legacy prefs must keep loading");
         assert!(!prefs.show_overlay_on_start);
+        assert!(prefs.auto_show_on_match);
     }
 }

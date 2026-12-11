@@ -5,6 +5,13 @@ export interface AppPreferences {
   preferredArtLang: "zh" | "en";
   /** 启动即显示悬浮窗（默认关；编辑态/MTGA 聚焦会自动显示） */
   showOverlayOnStart: boolean;
+  /** 新对局自动唤醒悬浮窗（默认开；尊重手动隐藏/编辑态/前台判定） */
+  autoShowOnMatch: boolean;
+  /** Issue #82：自动归档脱敏对局日志（默认开） */
+  replayAutoArchive?: boolean;
+  replayArchiveDir?: string | null;
+  replayMaxMatches?: number;
+  replayMaxBytes?: number;
   /** 开发者模式（默认关；仅收纳 Mock/诊断 UI，不是安全边界） */
   developerMode: boolean;
 }
@@ -161,6 +168,8 @@ export interface ThreatItem {
 export interface CombatTrickCandidate {
   card: CardMeta;
   tags: string[];
+  /** Issue #72：后端 reason keys，用于行内功能标签/颜色映射（不依赖翻译文案）。 */
+  tagKeys?: string[];
 }
 
 export interface DraftPickCandidate {
@@ -182,6 +191,110 @@ export interface DraftOverlayState {
   packCandidates: DraftPickCandidate[];
   pickedCards: DeckCardEntry[];
   colorCounts: Record<ManaColor, number>;
+}
+
+/** Phase 4A：17Lands 评分缓存中单个赛制的状态（DevTools 只读观察）。 */
+export interface LimitedRatingsFormatStatus {
+  format: string;
+  cards: number;
+  fetchedAt: number | null;
+  stale: boolean;
+}
+
+/** Phase 4A：17Lands 评分缓存状态。 */
+export interface LimitedRatingsStatus {
+  setCode: string;
+  ttlSeconds: number;
+  inFlight: boolean;
+  lastError?: string;
+  formats: LimitedRatingsFormatStatus[];
+}
+
+/** Phase 4A：`sync_limited_set` 结果。 */
+export interface LimitedRatingsSyncResult {
+  setCode: string;
+  formatsSynced: string[];
+  rows: number;
+  skipped: boolean;
+  fetchedAt: number;
+}
+
+/** Phase 4B-1：构筑 Meta 静态快照中单个赛制的缓存状态（DevTools 只读观察）。 */
+export interface MetaSnapshotFormatStatus {
+  /** `standard | pioneer | historic | historic_brawl | timeless` */
+  format: string;
+  /** `direct | proxy | none`；无缓存时可为 `""` 或 `"none"`。 */
+  quality: string;
+  generatedAt: number | null;
+  fetchedAt: number | null;
+  sampleSize: number;
+  stale: boolean;
+  sourceUrl: string | null;
+  schemaVersion: number | null;
+}
+
+/** Phase 4B-1：构筑 Meta 静态快照缓存状态（ADR-004 §4 离线快照）。 */
+export interface MetaSnapshotStatus {
+  ttlSeconds: number;
+  checkedAt: number | null;
+  inFlight: boolean;
+  lastError: string | null;
+  customUrl: string | null;
+  formats: MetaSnapshotFormatStatus[];
+}
+
+/** Phase 4B-1：`sync_meta_snapshot` 结果。 */
+export interface MetaSnapshotSyncResult {
+  synced: string[];
+  skipped: boolean;
+  errors: string[];
+  checkedAt: number | null;
+}
+
+/** Phase 4A-2 / ADR-004：威胁/互动预测的轻量契约（4B 只增可选字段）。 */
+export interface ThreatPredictionReason {
+  /** i18n key（`overlay.threatReasons.*`）。 */
+  key: string;
+  /** 数值参数（如 GIH WR 百分比）。 */
+  value?: number;
+}
+
+export interface ThreatPredictionItem {
+  kind: "threat" | "trick";
+  arenaId: number;
+  score: number;
+  tier: "S" | "A" | "B" | "C";
+  timing: "now" | "open_mana" | "next_turn";
+  sourceKind: "limited_set" | "constructed_meta" | "brawl_staples";
+  zone?: "battlefield" | "stack" | "revealed_hand" | "command" | "exile" | "graveyard";
+  instanceId?: number;
+  isTapped?: boolean;
+  count?: number;
+  power?: number;
+  toughness?: number;
+  isSideboard?: boolean;
+  inclusionRate?: number;
+  reasons: ThreatPredictionReason[];
+}
+
+export interface ArchetypeCandidate {
+  id: string;
+  name: string;
+  metaShare: number;
+  confidence: number;
+}
+
+export interface ThreatPredictionSnapshot {
+  schemaVersion: number;
+  generatedAtMs: number;
+  ratingsSource: "17lands" | "local_heuristic" | string;
+  metaFormatKey?: string;
+  opponentCommanderGrpId?: number;
+  items: ThreatPredictionItem[];
+  archetypeCandidates: ArchetypeCandidate[];
+  selectedArchetypeId?: string;
+  bombAlert?: ThreatPredictionItem;
+  bombAlertUntilMs?: number;
 }
 
 export interface BuiltDeckSuggestion {
@@ -227,11 +340,17 @@ export interface MatchLiveSnapshot {
   playerLibraryCount: number;
   playerLandsRemaining: number;
   playerDeck: MatchLiveCardCount[];
+  /** Issue #82：己方手牌（回放/调试消费；旧载荷可能缺省） */
+  playerHand?: MatchLiveCardCount[];
+  /** Issue #87：己方战场（回放信息区消费；旧载荷缺省） */
+  playerBattlefield?: MatchLiveCardCount[];
   opponentPlayed: MatchLiveCardCount[];
   playerGraveyard: MatchLiveCardCount[];
   playerExile: MatchLiveCardCount[];
   opponentGraveyard: MatchLiveCardCount[];
   opponentExile: MatchLiveCardCount[];
+  /** Issue #87：对手战场（回放信息区消费） */
+  opponentBattlefield?: MatchLiveCardCount[];
   opponentHandCount: number;
   opponentRevealedHandGrpIds: number[];
   opponentOpenManaTotal: number;
@@ -244,6 +363,8 @@ export interface MatchLiveSnapshot {
     colors: Record<string, number>;
   };
   lastResult: "win" | "loss" | "draw" | "";
+  /** Phase 4A-2 / ADR-004：Rust 权威预测信封；4A 只填 items/bombAlert。 */
+  threatPrediction?: ThreatPredictionSnapshot;
 }
 
 export interface MatchOverlayState {
@@ -277,6 +398,30 @@ export interface MatchOverlayState {
   };
   limitedTricks: CombatTrickCandidate[];
   recentBombAlert: ThreatItem | null;
+}
+
+export interface DraftReplayPickSample {
+  packNumber: number;
+  pickNumber: number;
+  pickedArenaId: number;
+}
+
+export interface DraftReplaySessionSummary {
+  eventName: string;
+  setCode: string;
+  draftType: string;
+  pickCount: number;
+  poolCount: number;
+  samplePicks: DraftReplayPickSample[];
+}
+
+export interface DraftReplaySummary {
+  sessions: DraftReplaySessionSummary[];
+  idempotentOk: boolean;
+  noDraftSessions: boolean;
+  lineCount: number;
+  officialSessionCount: number;
+  officialPickCount: number;
 }
 
 export interface AppError {
@@ -407,4 +552,91 @@ export interface HoverTargetPayload {
   draftCandidate?: DraftPickCandidate;
   threatItem?: ThreatItem;
   trickTags?: string[];
+}
+
+/** Issue #82 PR 82-2：历史对局回放 IPC 载荷（与 Rust `services/replay_types.rs` 对齐）。 */
+export interface ReplayArchiveEntry {
+  fileName: string;
+  eventName: string;
+  formatCategory: string;
+  result: string;
+  turns: number;
+  createdAt: number;
+  bytes: number;
+}
+
+export interface ReplayArchiveOverview {
+  dir: string;
+  entries: ReplayArchiveEntry[];
+  totalBytes: number;
+  count: number;
+  autoArchive: boolean;
+  maxMatches: number;
+  maxBytes: number;
+}
+
+export interface ReplayMatchSummary {
+  index: number;
+  matchId: string | null;
+  eventName: string;
+  result: string;
+  turns: number;
+  lineStart: number;
+  lineEnd: number;
+  byteLen: number;
+}
+
+export interface ReplayImportOverview {
+  source: string;
+  matches: ReplayMatchSummary[];
+}
+
+export interface ReplayFrameSummary {
+  index: number;
+  turn: number;
+  label: string;
+  /** Issue #91：GRE turnInfo.phase（如 `Phase_Combat`），Room/完赛帧为空。 */
+  phase: string;
+  /** Issue #91：GRE turnInfo.step（如 `Step_DeclareAttack`），主阶段为空。 */
+  step: string;
+}
+
+export interface ReplayStartResult {
+  source: string;
+  matchLabel: string;
+  frames: ReplayFrameSummary[];
+}
+
+export interface ReplayFrame {
+  snapshot: MatchLiveSnapshot;
+  frameIndex: number;
+  frameTotal: number;
+  turn: number;
+  label: string;
+  /** Issue #91：真实阶段/步骤（枚举字符串；空表示无，前端做本地化与兜底）。 */
+  phase: string;
+  step: string;
+  matchLabel: string;
+  source: string;
+  playing: boolean;
+  speed: number;
+  syncOverlay: boolean;
+}
+
+export interface ReplayControl {
+  active: boolean;
+  playing: boolean;
+  frameIndex: number;
+  frameTotal: number;
+  speed: number;
+  source: string;
+  matchLabel: string;
+  syncOverlay: boolean;
+}
+
+export interface ReplayArchiveSettings {
+  autoArchive: boolean;
+  archiveDir: string | null;
+  maxMatches: number;
+  maxBytes: number;
 }

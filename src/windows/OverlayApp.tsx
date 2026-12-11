@@ -26,6 +26,8 @@ const DEBUG_HOTZONES_ENABLED = (() => {
 })();
 import { OpponentPanel } from "@/components/overlay/OpponentPanel";
 import { PlayerDeckPanel } from "@/components/overlay/PlayerDeckPanel";
+import { ReplayStatusCapsule } from "@/components/overlay/ReplayStatusCapsule";
+import { WaitingStatusCapsule } from "@/components/overlay/WaitingStatusCapsule";
 import {
   getLiveMatchSnapshot,
   isTauriRuntime,
@@ -33,6 +35,8 @@ import {
   onAppearanceChanged,
   onCalibrationState,
   onCardsImagesHydrated,
+  onCardsRatingsSynced,
+  onRetryMissingCardImages,
   onCursorPos,
   onDraftCalibrationSaved,
   onEditModeChanged,
@@ -41,8 +45,10 @@ import {
   onMatchUpdate,
   onMockControl,
   onVisibilityChanged,
+  requestOverlayMatchAutoshow,
 } from "@/lib/tauri";
 import { overlayAppearanceCssVars } from "@/lib/overlayAppearance";
+import { useReplayOverlayBridge } from "@/lib/useReplayOverlayBridge";
 import { buildScenarioSnapshot } from "@/mock/matchScenarios";
 import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useDraftStore } from "@/stores/draftStore";
@@ -51,7 +57,11 @@ import {
   computeSafe16By9Viewport,
   useLayoutStore,
 } from "@/stores/layoutStore";
-import { useMatchStore } from "@/stores/matchStore";
+import {
+  collectSnapshotArenaIds,
+  useMatchStore,
+} from "@/stores/matchStore";
+import { useReplayStore } from "@/stores/replayStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { CalibrationState } from "@/types/tracker";
 
@@ -76,7 +86,6 @@ export function OverlayApp() {
     (s) => s.applyOverlayLayoutFromEvent
   );
   const preferredArtLang = useSettingsStore((s) => s.preferredArtLang);
-  const developerMode = useSettingsStore((s) => s.developerMode);
   const prefsHydrated = useSettingsStore((s) => s.hydrated);
   const hydratePreferences = useSettingsStore((s) => s.hydratePreferences);
   const applyPreferencesFromEvent = useSettingsStore(
@@ -94,6 +103,12 @@ export function OverlayApp() {
   const dataMode = useMatchStore((s) => s.dataMode);
   const liveSnapshot = useMatchStore((s) => s.liveSnapshot);
   const hydratedArtLangRef = useRef<"zh" | "en" | null>(null);
+  // Issue #65 PR-B：每个 match_id 只请求一次自动唤醒（后端再判手动隐藏/编辑态/前台）。
+  const autoShowMatchRef = useRef<string | null>(null);
+  // Issue #82 PR 82-2：回放帧存在时面板改读回放快照（live store 不被污染）。
+  const replayFrame = useReplayStore((s) => s.frame);
+  // 回放事件桥独立成 Hook，控制本文件体积。
+  useReplayOverlayBridge();
 
   // Phase 3d-3：外观（app_settings.overlay_appearance）水合 + 跨窗口实时同步。
   useEffect(() => {
@@ -199,17 +214,29 @@ export function OverlayApp() {
       onMatchUpdate((snapshot) => {
         const store = useMatchStore.getState();
         store.applyMatchUpdate(snapshot);
-        store.ensureCards([
-          ...snapshot.playerDeck.map((count) => count.arenaId),
-          ...snapshot.playerGraveyard.map((entry) => entry.arenaId),
-          ...snapshot.playerExile.map((entry) => entry.arenaId),
-          ...snapshot.opponentPlayed.map((count) => count.arenaId),
-          ...snapshot.opponentRevealedHandGrpIds,
-          ...snapshot.opponentOpenManaLandGrpIds,
-        ]);
+        store.ensureCards(collectSnapshotArenaIds(snapshot));
+        if (
+          snapshot.inMatch &&
+          snapshot.matchId &&
+          snapshot.matchId !== autoShowMatchRef.current
+        ) {
+          autoShowMatchRef.current = snapshot.matchId;
+          if (useSettingsStore.getState().autoShowOnMatch) {
+            void requestOverlayMatchAutoshow(snapshot.matchId).catch(
+              () => undefined
+            );
+          }
+        }
       }),
       onCardsImagesHydrated((items) => {
         useMatchStore.getState().hydrateCards(items);
+      }),
+      onCardsRatingsSynced((setCode) => {
+        void useMatchStore.getState().refreshRatingsForSet(setCode);
+      }),
+      onRetryMissingCardImages(() => {
+        // Issue #57：Dashboard 跨窗口触发；在 Overlay 自己的 store 里读取真实 cardCache。
+        void useMatchStore.getState().retryMissingImages();
       }),
       onCalibrationState((state) => setCalibration(state)),
       onVisibilityChanged((ev) => {
@@ -287,14 +314,19 @@ export function OverlayApp() {
       .then((snapshot) => {
         const store = useMatchStore.getState();
         store.applyMatchUpdate(snapshot);
-        store.ensureCards([
-          ...snapshot.playerDeck.map((count) => count.arenaId),
-          ...snapshot.playerGraveyard.map((entry) => entry.arenaId),
-          ...snapshot.playerExile.map((entry) => entry.arenaId),
-          ...snapshot.opponentPlayed.map((count) => count.arenaId),
-          ...snapshot.opponentRevealedHandGrpIds,
-          ...snapshot.opponentOpenManaLandGrpIds,
-        ]);
+        store.ensureCards(collectSnapshotArenaIds(snapshot));
+        if (
+          snapshot.inMatch &&
+          snapshot.matchId &&
+          snapshot.matchId !== autoShowMatchRef.current
+        ) {
+          autoShowMatchRef.current = snapshot.matchId;
+          if (useSettingsStore.getState().autoShowOnMatch) {
+            void requestOverlayMatchAutoshow(snapshot.matchId).catch(
+              () => undefined
+            );
+          }
+        }
       })
       .catch(() => undefined);
 
@@ -320,8 +352,10 @@ export function OverlayApp() {
     setPreviewBackdrop,
   ]);
 
-  const isWaitingForMatch =
-    dataMode === "live" && (liveSnapshot === null || liveSnapshot.inMatch === false);
+  const showMatchPanels =
+    replayFrame !== null ||
+    dataMode === "mock" ||
+    (liveSnapshot?.inMatch === true && liveSnapshot.playerDeck.length > 0);
 
   return (
     <div
@@ -386,7 +420,7 @@ export function OverlayApp() {
               ? ` · ${t("overlay.calibrationNoMtga")}`
               : ""}
           </div>
-          {(developerMode || (DEBUG_HOTZONES_ENABLED && DEV_BUILD)) && (
+          {(DEBUG_HOTZONES_ENABLED && DEV_BUILD) && (
             <HotzoneDebugLayer />
           )}
         </>
@@ -394,12 +428,20 @@ export function OverlayApp() {
 
       {/* Scene A: Match Deck & Limited Assist Overlay */}
       {activeScene === "match" &&
-        (isWaitingForMatch ? (
+        (showMatchPanels ? (
           <>
-            {/* F5：无对局时不再显示等待悬浮栏，保持透明干净 */}
-            {/* D-Q4④：编辑态且无对局时给出主面板占位骨架，方便提前拖位置 */}
-            {isEditMode && (
+            <BombAlertToast />
+            <OpponentPanel />
+            <PlayerDeckPanel />
+            <ReplayStatusCapsule />
+          </>
+        ) : (
+          <>
+            {/* Issue #65：大厅/进房同步期极简状态胶囊（锁定态纯穿透零热区）。 */}
+            <WaitingStatusCapsule />
+            {isEditMode && liveSnapshot?.inMatch !== true && (
               <>
+                {/* D-Q4④：编辑态且无对局时给出主面板占位骨架，方便提前拖位置 */}
                 <EditPlaceholderPanel
                   panelKey="playerDeck"
                   title="overlay.playerDeckTitle"
@@ -414,12 +456,6 @@ export function OverlayApp() {
                 />
               </>
             )}
-          </>
-        ) : (
-          <>
-            <BombAlertToast />
-            <OpponentPanel />
-            <PlayerDeckPanel />
           </>
         ))}
 

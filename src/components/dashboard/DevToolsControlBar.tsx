@@ -3,10 +3,12 @@ import {
   Activity,
   Bug,
   ClipboardCopy,
+  Cloud,
   Database,
   Download,
   Eye,
   EyeOff,
+  History,
   Layers,
   Lock,
   Sparkles,
@@ -14,7 +16,13 @@ import {
   Unlock,
 } from "lucide-react";
 
-export type DevToolsTab = "match" | "limited" | "telemetry" | "diagnostics";
+export type DevToolsTab =
+  | "match"
+  | "limited"
+  | "replay"
+  | "telemetry"
+  | "diagnostics"
+  | "meta";
 
 const TAB_META: {
   tab: DevToolsTab;
@@ -23,12 +31,14 @@ const TAB_META: {
 }[] = [
   { tab: "match", labelKey: "devtools.tabs.match", icon: Swords },
   { tab: "limited", labelKey: "devtools.tabs.limited", icon: Sparkles },
+  { tab: "replay", labelKey: "devtools.tabs.replay", icon: History },
   { tab: "telemetry", labelKey: "devtools.tabs.telemetry", icon: Activity },
   {
     tab: "diagnostics",
     labelKey: "devtools.tabs.diagnostics",
     icon: Database,
   },
+  { tab: "meta", labelKey: "devtools.tabs.meta", icon: Cloud },
 ];
 
 interface DevToolsControlBarProps {

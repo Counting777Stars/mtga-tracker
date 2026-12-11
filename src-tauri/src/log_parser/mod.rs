@@ -2,6 +2,7 @@
 //! typed event decoding. Everything here is pure I/O and data shaping; game rules live in
 //! `crate::engine`.
 
+pub mod draft;
 pub mod events;
 pub mod tokenizer;
 pub mod watcher;

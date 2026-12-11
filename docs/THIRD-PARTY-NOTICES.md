@@ -17,11 +17,20 @@
 - 打包范围：`src-tauri/resources/seed/` 仅包含**有限的中英卡牌名与系列名映射**（约 78KB），**不包含卡图、官方规则文本或完整卡库**；规则文本由本地 `.mtga`（Layer 1）/ mtgch（Layer 2）/ Scryfall（Layer 3）在运行时补全
 - 义务：再分发本仓库该数据子集时需保留本署名与 CC BY-SA 4.0 许可说明
 
-## 17Lands 公开数据集（运行期使用）
+## 17Lands 公开评分数据（运行期 + 测试）
 
-- 来源：17Lands Public Datasets（https://www.17lands.com）
-- 许可：CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）
-- 使用方式：Phase 4 起按需下载/缓存评分数据（不随安装包分发原始数据集），运行时保留署名
+- 来源：17Lands（https://www.17lands.com），评分接口 `/card_ratings/data` 与公开数据集（https://www.17lands.com/public_datasets）
+- 许可：公开数据集 CC BY 4.0（https://creativecommons.org/licenses/by/4.0/）；站点评分数据按 [Usage Guidelines](https://www.17lands.com/usage_guidelines) 使用
+- 使用方式：Phase 4A 起仅在用户显式触发时按需拉取评分并缓存至本地 SQLite（不随安装包分发原始数据集、不下载卡图）；新系列发布后前 12 天不展示（embargo）
+- 署名：应用内（Dashboard 页脚/限制赛相关面板）与本文档保留「数据来自 17Lands」的可见署名与链接；本项目与 17Lands 无关联，署名不代表 17Lands 背书
+- 测试样本：`src-tauri/tests/fixtures/seventeen_lands_*.json` 为最小响应子集/结构示例（见该目录 README），仅用于离线测试
+
+## MTGTop8 赛事结果聚合统计（Phase 4B 起）
+
+- 来源：MTGTop8（https://www.mtgtop8.com），公开赛事/牌表页面；robots.txt 允许抓取（仅 `/compare` 禁止），管线遵守 `Crawl-delay: 5`，不抓取 magic.gg / melee.gg。
+- 使用方式：离线 GitHub Actions 仅在每周生成**聚合统计**（原型占比、卡名纳入率、样本量），不包含原始牌表、牌手名、卡图或规则文本；客户端只拉取静态聚合 JSON 并缓存，不直连源站。
+- 署名：快照 JSON 内保留 `source`/`license`/`attribution` 字段；应用内 Meta 相关 UI（Phase 4B-3）展示「数据来自 MTGTop8」与链接；本项目与 MTGTop8 无关联，署名不代表其背书。
+- 合规边界：若未来上线第三方数据源，须先按 ADR-004 流程核查 robots/ToS 并由用户确认。
 
 ## Rust / npm 依赖
 

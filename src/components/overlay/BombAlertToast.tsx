@@ -2,24 +2,28 @@ import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { AlertOctagon } from "lucide-react";
 import { getDisplayFrontName } from "@/components/card/colorStyle";
+import { useOverlayMatchView } from "@/lib/overlayView";
 import { useMatchStore } from "@/stores/matchStore";
+import { useReplayStore } from "@/stores/replayStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 export function BombAlertToast() {
   const { t } = useTranslation();
   const preferredArtLang = useSettingsStore((s) => s.preferredArtLang);
-  const recentBombAlert = useMatchStore((s) => s.matchState.recentBombAlert);
+  const recentBombAlert = useOverlayMatchView().recentBombAlert;
+  const isReplay = useReplayStore((s) => s.frame !== null);
   const dismissBombAlert = useMatchStore((s) => s.dismissBombAlert);
 
   useEffect(() => {
-    if (!recentBombAlert) {
+    // 回放中的炸弹提示只是历史帧快照，不得调用 live 的 dismiss（避免污染实时状态）。
+    if (!recentBombAlert || isReplay) {
       return;
     }
     const timer = window.setTimeout(() => {
       dismissBombAlert();
     }, 3000);
     return () => window.clearTimeout(timer);
-  }, [recentBombAlert, dismissBombAlert]);
+  }, [recentBombAlert, dismissBombAlert, isReplay]);
 
   if (!recentBombAlert) {
     return null;

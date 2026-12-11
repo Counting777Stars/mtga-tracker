@@ -14,14 +14,24 @@ import type {
   GameRectEvent,
   HealthCheckStatus,
   InteractiveHotzone,
+  LimitedRatingsStatus,
+  LimitedRatingsSyncResult,
   ManualOpenManaPayload,
   MatchDeckViewPrefs,
   MatchLiveSnapshot,
+  MetaSnapshotStatus,
+  MetaSnapshotSyncResult,
   MockControlEvent,
   ExportDirInfo,
   OverlayAppearance,
   SavedExportFile,
   OverlayLayoutConfig,
+  ReplayArchiveOverview,
+  ReplayArchiveSettings,
+  ReplayControl,
+  ReplayFrame,
+  ReplayImportOverview,
+  ReplayStartResult,
   SyncSummary,
 } from "@/types/tracker";
 
@@ -70,15 +80,73 @@ export async function syncLocalAndMtgch(setCode?: string): Promise<SyncSummary> 
   });
 }
 
+/** Phase 4A：17Lands 评分缓存状态（只读，不联网）。 */
+export async function getLimitedRatingsStatus(
+  setCode: string
+): Promise<LimitedRatingsStatus | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<LimitedRatingsStatus>("get_limited_ratings_status", {
+    setCode: setCode.trim().toUpperCase(),
+  });
+}
+
+/** Phase 4A：拉取并合并某 set 的 17Lands 评分（7 天 TTL，`force` 忽略 TTL）。 */
+export async function syncLimitedSet(
+  setCode: string,
+  force = false
+): Promise<LimitedRatingsSyncResult | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<LimitedRatingsSyncResult>("sync_limited_set", {
+    setCode: setCode.trim().toUpperCase(),
+    force,
+  });
+}
+
+/** Phase 4B-1：构筑 Meta 静态快照缓存状态（只读，不联网）。 */
+export async function getMetaSnapshotStatus(): Promise<MetaSnapshotStatus | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<MetaSnapshotStatus>("get_meta_snapshot_status");
+}
+
+/** Phase 4B-1：拉取并合并构筑赛制 Meta 静态快照（7 天 TTL，`force` 忽略 TTL）。 */
+export async function syncMetaSnapshot(
+  force?: boolean
+): Promise<MetaSnapshotSyncResult | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<MetaSnapshotSyncResult>("sync_meta_snapshot", {
+    force: force ?? null,
+  });
+}
+
+/** Phase 4B-1：设置自定义快照 URL（`null` = 恢复默认数据源）。 */
+export async function setMetaSnapshotUrl(
+  url: string | null
+): Promise<MetaSnapshotStatus | null> {
+  if (!isTauriRuntime()) {
+    return null;
+  }
+  return invoke<MetaSnapshotStatus>("set_meta_snapshot_url", { url });
+}
+
 export async function lookupCard(
   arenaId: number,
   preferredLang: "zh" | "en",
-  fetchImages: boolean
+  fetchImages: boolean,
+  formatKey?: string
 ): Promise<CardMeta> {
   return invoke<CardMeta>("lookup_card", {
     arenaId,
     preferredLang,
     fetchImages,
+    formatKey: formatKey ?? null,
   });
 }
 
@@ -90,12 +158,16 @@ export async function lookupCard(
 export async function lookupCardsBatch(
   arenaIds: number[],
   preferredLang?: "zh" | "en",
-  fetchImages?: boolean
+  fetchImages?: boolean,
+  retryMissing?: boolean,
+  formatKey?: string
 ): Promise<CardLookupItem[]> {
   return invoke<CardLookupItem[]>("lookup_cards_batch", {
     arenaIds,
     preferredLang: preferredLang ?? null,
     fetchImages: fetchImages ?? null,
+    retryMissing: retryMissing ?? null,
+    formatKey: formatKey ?? null,
   });
 }
 
@@ -169,6 +241,35 @@ export async function toggleOverlayWindow(visible?: boolean): Promise<boolean> {
   });
   recordDevtoolsEvent("ipc", "toggle_overlay_window", `visible=${result}`);
   return result;
+}
+
+/** Issue #79：调试台历史轮抓日志回放（临时内存 DB，只读脱敏摘要）。 */
+export async function previewDraftLogReplay(
+  path: string
+): Promise<import("@/types/tracker").DraftReplaySummary> {
+  return invoke("preview_draft_log_replay", { path });
+}
+
+/** Issue #65 PR-B：新对局单次自动唤醒（后端负责手动隐藏/编辑态/前台判定）。 */
+export async function requestOverlayMatchAutoshow(
+  matchId: string
+): Promise<boolean> {
+  if (!isTauriRuntime()) {
+    return false;
+  }
+  const shown = await invoke<boolean>("request_overlay_match_autoshow", {
+    matchId,
+  });
+  recordDevtoolsEvent("ipc", "request_overlay_match_autoshow", `shown=${shown}`);
+  return shown;
+}
+
+/** Issue #57：跨窗口触发缺图重试（Dashboard 只负责发指令，Overlay 执行水合）。 */
+export async function retryMissingCardImages(): Promise<void> {  if (!isTauriRuntime()) {
+    return;
+  }
+  await invoke<void>("retry_missing_card_images");
+  recordDevtoolsEvent("ipc", "retry_missing_card_images", "");
 }
 
 export async function showDashboardWindow(page?: string): Promise<void> {
@@ -399,4 +500,126 @@ export function onCardsImagesHydrated(
   handler: (payload: CardLookupItem[]) => void
 ): Promise<UnlistenFn> {
   return safeListen<CardLookupItem[]>("cards:images_hydrated", handler);
+}
+
+/** Issue #57：Rust 清短 TTL 负缓存后广播，Overlay 窗口据此重试自己的缺图卡。 */
+export function onRetryMissingCardImages(handler: () => void): Promise<UnlistenFn> {
+  return safeListen<null>("cards:retry_missing_images", () => handler());
+}
+
+/** Issue #64：17Lands 评分同步成功后广播 setCode，两个 WebView 重新回填 cardCache 评分。 */
+export function onCardsRatingsSynced(
+  handler: (setCode: string) => void
+): Promise<UnlistenFn> {
+  return safeListen<string>("cards:ratings_synced", handler);
+}
+
+// ---------------------------------------------------------------------------
+// Issue #82 PR 82-2：调试台历史对局回放。
+// ---------------------------------------------------------------------------
+
+export async function replayArchiveOverview(): Promise<ReplayArchiveOverview> {
+  return invoke("replay_archive_overview");
+}
+
+export async function replayDeleteEntry(
+  fileName: string
+): Promise<ReplayArchiveOverview> {
+  return invoke("replay_delete_entry", { fileName });
+}
+
+export async function replayClearArchive(): Promise<ReplayArchiveOverview> {
+  return invoke("replay_clear_archive");
+}
+
+export async function replayImportLog(
+  path: string
+): Promise<ReplayImportOverview> {
+  return invoke("replay_import_log", { path });
+}
+
+export async function replayStartArchive(
+  fileName: string
+): Promise<ReplayStartResult> {
+  return invoke("replay_start_archive", { fileName });
+}
+
+export async function replayStartImport(
+  path: string,
+  matchIndex: number
+): Promise<ReplayStartResult> {
+  return invoke("replay_start_import", { path, matchIndex });
+}
+
+export async function replayPlay(): Promise<void> {
+  return invoke("replay_play");
+}
+
+export async function replayPause(): Promise<void> {
+  return invoke("replay_pause");
+}
+
+export async function replayTogglePlay(): Promise<void> {
+  return invoke("replay_toggle_play");
+}
+
+export async function replayStep(delta: number): Promise<void> {
+  return invoke("replay_step", { delta });
+}
+
+export async function replaySeek(index: number): Promise<void> {
+  return invoke("replay_seek", { index });
+}
+
+export async function replaySetSpeed(speed: number): Promise<void> {
+  return invoke("replay_set_speed", { speed });
+}
+
+export async function replaySetSyncOverlay(enabled: boolean): Promise<void> {
+  return invoke("replay_set_sync_overlay", { enabled });
+}
+
+export async function replayStop(): Promise<void> {
+  return invoke("replay_stop");
+}
+
+export async function replayControlState(): Promise<ReplayControl> {
+  return invoke("replay_control_state");
+}
+
+export async function replayCurrentFrame(): Promise<ReplayFrame | null> {
+  return invoke("replay_current_frame");
+}
+
+export async function replayGetSettings(): Promise<ReplayArchiveSettings> {
+  return invoke("replay_get_settings");
+}
+
+export async function replaySaveSettings(
+  settings: ReplayArchiveSettings
+): Promise<ReplayArchiveSettings> {
+  return invoke("replay_save_settings", { settings });
+}
+
+export async function replayOpenArchiveDir(): Promise<string> {
+  return invoke("replay_open_archive_dir");
+}
+
+export function onReplayFrame(
+  handler: (payload: ReplayFrame) => void
+): Promise<UnlistenFn> {
+  return safeListen<ReplayFrame>("overlay:replay_frame", handler);
+}
+
+export function onReplayControl(
+  handler: (payload: ReplayControl) => void
+): Promise<UnlistenFn> {
+  return safeListen<ReplayControl>("overlay:replay_control", handler);
+}
+
+/** 真实对局开始：后端抢占回放，双端立即退出回放模式。 */
+export function onReplayForceStop(
+  handler: (payload: { reason: string }) => void
+): Promise<UnlistenFn> {
+  return safeListen<{ reason: string }>("replay_force_stop", handler);
 }
