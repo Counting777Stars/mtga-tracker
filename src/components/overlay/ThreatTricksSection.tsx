@@ -275,6 +275,11 @@ export function ThreatTricksSection() {
                       hoverId={`trick-panel-${trick.card.arenaId}`}
                       card={trick.card}
                       context="trick"
+                      // 实机反馈：互动牌也需要小提示；行内只放首个标签，悬停显示全部。
+                      rightText={
+                        trick.tags[0] ?? t("overlay.threatSection.trick")
+                      }
+                      trickTags={trick.tags}
                     />
                   ))}
                 </div>
