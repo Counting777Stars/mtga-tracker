@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toAssetUrl } from "@/lib/tauri";
 import { useHoverStore } from "@/stores/hoverStore";
 import { useLayoutStore } from "@/stores/layoutStore";
+import { useMatchStore } from "@/stores/matchStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { CardMeta } from "@/types/tracker";
 import { buildCardRadialGradient, resolveIdentityStripeColor } from "./colorStyle";
@@ -95,6 +96,7 @@ export function CardHoverPreview() {
   const activeHover = useHoverStore((s) => s.activeHover);
   const gameRect = useLayoutStore((s) => s.gameRect);
   const preferredArtLang = useSettingsStore((s) => s.preferredArtLang);
+  const formatKey = useMatchStore((s) => s.liveSnapshot?.formatKey ?? null);
 
   // Phase 3e R3：中英混排/补充条会让固定估值失效，改为实测整块预览高度并钳制。
   const contentRef = useRef<HTMLDivElement | null>(null);
@@ -134,6 +136,12 @@ export function CardHoverPreview() {
 
   const { payload, anchorRect } = activeHover;
   const { card, draftCandidate, threatItem, trickTags } = payload;
+  const isLimitedContext =
+    Boolean(draftCandidate) ||
+    Boolean(threatItem) ||
+    Boolean(trickTags && trickTags.length > 0) ||
+    Boolean(formatKey?.toLowerCase().startsWith("limited"));
+  const showLimitedInsight = Boolean(card.limitedRating) || isLimitedContext;
   // 卡面内容（卡名/卡图/规则文本）只看卡牌语言，与界面语言 locale 完全解耦
   const isCardZh = preferredArtLang === "zh";
 
@@ -216,89 +224,119 @@ export function CardHoverPreview() {
         </div>
       )}
 
-      {/* Limited / Draft / Threat / Trick supplementary strip */}
-      {(card.limitedRating || draftCandidate || threatItem || (trickTags && trickTags.length > 0)) && (
-        <div className="rounded-lg frosted-panel px-3 py-2 text-[11px] text-text-primary shadow-xl space-y-1">
-          {draftCandidate ? (
-            <>
-              <div className="flex items-center justify-between gap-2 tabular-nums">
-                <span className="font-semibold text-accent-pro">
-                  #{draftCandidate.rank} · {t("overlay.hoverScore")} {draftCandidate.score.toFixed(1)}
+      {/* Limited insight strip: 17Lands / Threat / Trick sections (Issue #64) */}
+      {showLimitedInsight && (
+        <div className="space-y-1.5 rounded-lg frosted-panel px-3 py-2 text-[11px] text-text-primary shadow-xl">
+          {draftCandidate && (
+            <div className="flex items-center justify-between gap-2 tabular-nums">
+              <span className="font-semibold text-accent-pro">
+                #{draftCandidate.rank} · {t("overlay.hoverScore")}{" "}
+                {draftCandidate.score.toFixed(1)}
+              </span>
+              <span className="text-text-secondary">
+                {t("overlay.hoverSynergy")}{" "}
+                <span
+                  className={
+                    draftCandidate.synergyDelta >= 0
+                      ? "text-accent-picked"
+                      : "text-threat-A"
+                  }
+                >
+                  {draftCandidate.synergyDelta >= 0 ? "+" : ""}
+                  {draftCandidate.synergyDelta.toFixed(1)}
                 </span>
-                <span className="text-text-secondary">
-                  {t("overlay.hoverSynergy")}{" "}
-                  <span
-                    className={
-                      draftCandidate.synergyDelta >= 0
-                        ? "text-accent-picked"
-                        : "text-threat-A"
-                    }
-                  >
-                    {draftCandidate.synergyDelta >= 0 ? "+" : ""}
-                    {draftCandidate.synergyDelta.toFixed(1)}
-                  </span>
-                </span>
-              </div>
-              {card.limitedRating && (
-                <div className="flex items-center justify-between text-[10px] text-text-secondary tabular-nums">
-                  <span>
-                    GIH WR{" "}
-                    {card.limitedRating.gihWr != null
-                      ? `${(card.limitedRating.gihWr * 100).toFixed(1)}%`
-                      : "—"}
-                  </span>
-                  <span>
-                    {t("overlay.hoverAlsa")}{" "}
-                    {card.limitedRating.alsa != null ? card.limitedRating.alsa.toFixed(1) : "—"}
-                  </span>
-                  <span className="font-semibold text-text-primary">
-                    {card.limitedRating.grade ?? "—"}
-                  </span>
-                </div>
-              )}
-              {draftCandidate.reasons.length > 0 && (
-                <div className="text-[10px] text-text-secondary">
-                  {draftCandidate.reasons.join(" · ")}
-                </div>
-              )}
-            </>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] tabular-nums">
-              {card.limitedRating && (
-                <span className="text-text-secondary">
+              </span>
+            </div>
+          )}
+
+          <div className="space-y-0.5">
+            <div className="text-[9px] font-semibold uppercase tracking-wide text-accent-pro">
+              17Lands
+            </div>
+            {card.limitedRating ? (
+              <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] tabular-nums text-text-secondary">
+                <span>
                   GIH WR{" "}
                   <strong className="text-text-primary">
                     {card.limitedRating.gihWr != null
                       ? `${(card.limitedRating.gihWr * 100).toFixed(1)}%`
                       : "—"}
                   </strong>
-                  {" · "}
+                </span>
+                <span>·</span>
+                <span>
                   IWD{" "}
                   <strong className="text-text-primary">
                     {card.limitedRating.iwd != null
                       ? `${(card.limitedRating.iwd * 100).toFixed(1)}pp`
                       : "—"}
                   </strong>
-                  {card.limitedRating.grade ? ` · ${card.limitedRating.grade}` : ""}
                 </span>
-              )}
-              {threatItem && (
+                <span>·</span>
+                <span>
+                  {t("overlay.hoverAlsa")}{" "}
+                  <strong className="text-text-primary">
+                    {card.limitedRating.alsa != null
+                      ? card.limitedRating.alsa.toFixed(1)
+                      : "—"}
+                  </strong>
+                </span>
+                {card.limitedRating.grade && (
+                  <>
+                    <span>·</span>
+                    <strong className="text-text-primary">
+                      {card.limitedRating.grade}
+                    </strong>
+                  </>
+                )}
+              </div>
+            ) : (
+              <div className="text-[10px] text-text-secondary">
+                {t("overlay.cardInsight.noRating")}
+              </div>
+            )}
+            {draftCandidate && draftCandidate.reasons.length > 0 && (
+              <div className="text-[10px] leading-snug text-text-secondary">
+                {draftCandidate.reasons.join(" · ")}
+              </div>
+            )}
+          </div>
+
+          {threatItem && (
+            <div className="space-y-0.5 border-t border-white/5 pt-1">
+              <div className="text-[9px] font-semibold uppercase tracking-wide text-threat-A">
+                {t("overlay.cardInsight.threat")}
+              </div>
+              <div className="flex items-center gap-1.5 text-[10px] tabular-nums">
                 <span
                   className={`font-semibold ${
                     threatItem.tier === "S" ? "text-threat-S" : "text-threat-A"
                   }`}
                 >
-                  [{threatItem.tier}] {threatItem.threatScore}/99
+                  [{threatItem.tier}]
                 </span>
-              )}
-              {trickTags && trickTags.length > 0 && (
-                <span className="text-accent-trick">{trickTags.join(" · ")}</span>
-              )}
-              {threatItem && threatItem.reasons.length > 0 && (
-                <div className="w-full text-[10px] leading-snug text-text-secondary">
+                <span className="text-text-secondary">
+                  {t("overlay.cardInsight.threatScore", {
+                    score: threatItem.threatScore,
+                  })}
+                </span>
+              </div>
+              {threatItem.reasons.length > 0 && (
+                <div className="text-[10px] leading-snug text-text-secondary">
                   {threatItem.reasons.join(" · ")}
                 </div>
               )}
+            </div>
+          )}
+
+          {trickTags && trickTags.length > 0 && (
+            <div className="space-y-0.5 border-t border-white/5 pt-1">
+              <div className="text-[9px] font-semibold uppercase tracking-wide text-accent-trick">
+                {t("overlay.cardInsight.tricks")}
+              </div>
+              <div className="text-[10px] text-accent-trick">
+                {trickTags.join(" · ")}
+              </div>
             </div>
           )}
         </div>

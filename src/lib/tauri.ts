@@ -101,12 +101,14 @@ export async function syncLimitedSet(
 export async function lookupCard(
   arenaId: number,
   preferredLang: "zh" | "en",
-  fetchImages: boolean
+  fetchImages: boolean,
+  formatKey?: string
 ): Promise<CardMeta> {
   return invoke<CardMeta>("lookup_card", {
     arenaId,
     preferredLang,
     fetchImages,
+    formatKey: formatKey ?? null,
   });
 }
 
@@ -119,13 +121,15 @@ export async function lookupCardsBatch(
   arenaIds: number[],
   preferredLang?: "zh" | "en",
   fetchImages?: boolean,
-  retryMissing?: boolean
+  retryMissing?: boolean,
+  formatKey?: string
 ): Promise<CardLookupItem[]> {
   return invoke<CardLookupItem[]>("lookup_cards_batch", {
     arenaIds,
     preferredLang: preferredLang ?? null,
     fetchImages: fetchImages ?? null,
     retryMissing: retryMissing ?? null,
+    formatKey: formatKey ?? null,
   });
 }
 
@@ -443,4 +447,11 @@ export function onCardsImagesHydrated(
 /** Issue #57：Rust 清短 TTL 负缓存后广播，Overlay 窗口据此重试自己的缺图卡。 */
 export function onRetryMissingCardImages(handler: () => void): Promise<UnlistenFn> {
   return safeListen<null>("cards:retry_missing_images", () => handler());
+}
+
+/** Issue #64：17Lands 评分同步成功后广播 setCode，两个 WebView 重新回填 cardCache 评分。 */
+export function onCardsRatingsSynced(
+  handler: (setCode: string) => void
+): Promise<UnlistenFn> {
+  return safeListen<string>("cards:ratings_synced", handler);
 }

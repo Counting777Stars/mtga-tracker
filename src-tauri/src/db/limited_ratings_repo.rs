@@ -10,6 +10,106 @@ use rusqlite::params;
 
 use crate::db::Database;
 use crate::error::AppError;
+use crate::models::LimitedRating;
+
+/// 17Lands 多赛制优先级（与威胁引擎共用，避免双份口径）。
+pub const PREMIER_PRIORITY: [&str; 6] = [
+    "PremierDraft",
+    "TradDraft",
+    "QuickDraft",
+    "PickTwoDraft",
+    "Sealed",
+    "TradSealed",
+];
+pub const SEALED_PRIORITY: [&str; 6] = [
+    "Sealed",
+    "TradSealed",
+    "PremierDraft",
+    "TradDraft",
+    "QuickDraft",
+    "PickTwoDraft",
+];
+
+/// 对局赛制键 → 评分优先级（Sealed 走 Sealed 优先，其余走 Premier 优先）。
+pub fn rating_priority(format_key: &str) -> &'static [&'static str] {
+    if format_key.to_ascii_lowercase().contains("sealed") {
+        &SEALED_PRIORITY
+    } else {
+        &PREMIER_PRIORITY
+    }
+}
+
+fn rating_has_metrics(row: &LimitedRatingRow) -> bool {
+    row.gih_wr.is_some()
+        || row.iwd.is_some()
+        || row.alsa.is_some()
+        || row.grade.as_deref().is_some_and(|grade| !grade.trim().is_empty())
+}
+
+fn rating_from_row(row: &LimitedRatingRow) -> LimitedRating {
+    LimitedRating {
+        gih_wr: row.gih_wr,
+        iwd: row.iwd,
+        alsa: row.alsa,
+        grade: row.grade.clone(),
+    }
+}
+
+fn rating_name_key(set_code: &str, name: &str) -> String {
+    format!(
+        "{}|{}",
+        set_code.trim().to_ascii_uppercase(),
+        name.trim().to_lowercase()
+    )
+}
+
+/// 批量回填 `CardMeta.limited_rating`：arena_id 优先，缺失时按 (set_code, name_en) 回退；
+/// 只选择至少一项非空指标的行，并按 `format_key` 决定多赛制优先级。
+pub fn best_ratings_for_cards(
+    db: &Database,
+    format_key: &str,
+    cards: &[(i64, String, String)],
+) -> Result<HashMap<i64, LimitedRating>, AppError> {
+    let mut out = HashMap::new();
+    if cards.is_empty() {
+        return Ok(out);
+    }
+    let priority = rating_priority(format_key);
+    let mut by_arena: HashMap<i64, LimitedRating> = HashMap::new();
+    let mut by_name: HashMap<String, LimitedRating> = HashMap::new();
+    let mut loaded_sets: Vec<String> = Vec::new();
+    for (_, set_code, _) in cards {
+        let set_code = set_code.trim().to_ascii_uppercase();
+        if loaded_sets.iter().any(|loaded| loaded == &set_code) {
+            continue;
+        }
+        loaded_sets.push(set_code.clone());
+        let rows = ratings_for_set(db, &set_code)?;
+        for format in priority {
+            for row in rows.iter().filter(|row| row.format == *format) {
+                if !rating_has_metrics(row) {
+                    continue;
+                }
+                let rating = rating_from_row(row);
+                if let Some(arena_id) = row.arena_id.filter(|id| *id > 0) {
+                    by_arena.entry(arena_id).or_insert_with(|| rating.clone());
+                }
+                by_name
+                    .entry(rating_name_key(&row.set_code, &row.card_name_en))
+                    .or_insert(rating);
+            }
+        }
+    }
+    for (arena_id, set_code, name_en) in cards {
+        if let Some(rating) = by_arena
+            .get(arena_id)
+            .or_else(|| by_name.get(&rating_name_key(set_code, name_en)))
+        {
+            out.insert(*arena_id, rating.clone());
+        }
+    }
+    Ok(out)
+}
 
 /// One normalized 17Lands rating row, ready to persist.
 #[derive(Debug, Clone, PartialEq)]
@@ -288,5 +388,47 @@ mod tests {
         let ids = card_ids_by_name_for_set(&db, "ecl").expect("index");
         assert_eq!(ids.get("front // back"), Some(&90001));
         assert_eq!(ids.get("front"), Some(&90001));
+    }
+
+    #[test]
+    fn best_ratings_uses_format_priority_and_name_fallback() {
+        let db = temp_db();
+        let mut premier = row("Sample Card", "PremierDraft", 100);
+        premier.arena_id = Some(12);
+        premier.gih_wr = Some(0.60);
+        let mut sealed = row("Sample Card", "Sealed", 100);
+        sealed.arena_id = Some(12);
+        sealed.gih_wr = Some(0.50);
+        let mut quick_name_only = row("Name Only", "QuickDraft", 100);
+        quick_name_only.arena_id = None;
+        quick_name_only.gih_wr = Some(0.55);
+        let mut all_null = row("No Rating", "PremierDraft", 100);
+        all_null.arena_id = Some(14);
+        all_null.gih_wr = None;
+        all_null.iwd = None;
+        all_null.alsa = None;
+        all_null.grade = None;
+        upsert_batch(
+            &db,
+            &[premier, sealed, quick_name_only, all_null],
+        )
+        .expect("insert");
+
+        let cards = vec![
+            (12, "ECL".to_string(), "Sample Card".to_string()),
+            (13, "ECL".to_string(), "Name Only".to_string()),
+            (14, "ECL".to_string(), "No Rating".to_string()),
+        ];
+        let premier_ratings =
+            best_ratings_for_cards(&db, "limited.quick_draft", &cards).expect("premier ratings");
+        assert_eq!(premier_ratings.get(&12).and_then(|r| r.gih_wr), Some(0.60));
+        assert_eq!(premier_ratings.get(&13).and_then(|r| r.gih_wr), Some(0.55));
+        assert!(premier_ratings.get(&14).is_none(), "all-null row is not a rating");
+
+        let sealed_ratings =
+            best_ratings_for_cards(&db, "limited.sealed", &cards).expect("sealed ratings");
+        assert_eq!(sealed_ratings.get(&12).and_then(|r| r.gih_wr), Some(0.50));
+        assert_eq!(rating_priority("limited.sealed"), &SEALED_PRIORITY);
+        assert_eq!(rating_priority("limited.premier_draft"), &PREMIER_PRIORITY);
     }
 }

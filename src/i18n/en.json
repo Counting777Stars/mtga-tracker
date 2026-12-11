@@ -102,6 +102,12 @@
     "hoverScore": "Score",
     "hoverSynergy": "Synergy",
     "hoverAlsa": "ALSA",
+    "cardInsight": {
+      "noRating": "No 17Lands rating yet",
+      "threat": "Threat assessment",
+      "threatScore": "Threat score {{score}}/99",
+      "tricks": "Interaction hints"
+    },
     "sortCmc": "Cost",
     "sortType": "Type",
     "sortColor": "Color",

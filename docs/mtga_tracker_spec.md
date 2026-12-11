@@ -704,7 +704,7 @@ export interface MatchOverlayState {
 
 * **4A-2 威胁引擎与 IPC 契约**：`engine/threat_eval.rs`（0–99 分 S/A/B/C、防飞行衍生误判、同名降噪）与 `engine/mana_cost.rs`；`MatchLiveSnapshot.threatPrediction` 轻量信封（含 4B 预留字段与 `metaFormatKey` 映射，重量级数据走独立命令）；`BombAlertToast` live 触发。
 
-* **4A-3 内嵌互动区**：`ThreatTricksSection` 嵌入 `OpponentPanel`（自动展开/折叠、live 手动留费覆盖、i18n/a11y），不新增独立挂件与布局锚点。
+* **4A-3 内嵌互动区**：`ThreatTricksSection` 嵌入 `OpponentPanel`（自动展开/折叠、live 手动留费覆盖、i18n/a11y），不新增独立挂件与布局锚点。卡牌悬停信息卡按 17Lands / 威胁评估 / 互动提示分层；`CardMeta.limited_rating` 由卡牌查询从 `limited_ratings` 回填（arena_id 优先、名称回退、Premier/Sealed 优先级与威胁引擎共用），同步成功后跨窗口刷新已缓存卡牌。
 
 * **4A-4 轮抓/现开落库**：`log_parser/draft.rs`（多行响应配对）+ `services/draft_tracker.rs`（幂等编排）+ `db/draft_repo.rs` + schema v2 唯一约束；Quick Draft 已用真实 42 抓脱敏 fixture 回放验证，Premier Draft / Sealed 的 `Draft.Notify` / `EventPlayerDraftMakePick` 仍 **sample-gated**（抓到真实样本后另开 Issue 扩展，不宣称完成）。
 

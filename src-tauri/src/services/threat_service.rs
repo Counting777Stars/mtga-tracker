@@ -25,24 +25,6 @@ use crate::models::ManualOpenManaPayload;
 /// How long the "bomb alert" requested by the backend stays valid for the overlay.
 pub const BOMB_ALERT_WINDOW_MS: i64 = 4_500;
 
-/// Formats we prefer when several `limited_ratings` rows exist for one card.
-const PREMIER_PRIORITY: [&str; 6] = [
-    "PremierDraft",
-    "TradDraft",
-    "QuickDraft",
-    "PickTwoDraft",
-    "Sealed",
-    "TradSealed",
-];
-const SEALED_PRIORITY: [&str; 6] = [
-    "Sealed",
-    "TradSealed",
-    "PremierDraft",
-    "TradDraft",
-    "QuickDraft",
-    "PickTwoDraft",
-];
-
 #[derive(Default)]
 struct ThreatCache {
     set_code: String,
@@ -150,11 +132,7 @@ impl ThreatService {
         let ratings = limited_ratings_repo::ratings_for_set(&self.db, set_code).unwrap_or_default();
         let alt_to_base = threat_repo::alt_to_base_map(&self.db).unwrap_or_default();
 
-        let priority: &[&str] = if format_key.contains("sealed") {
-            &SEALED_PRIORITY
-        } else {
-            &PREMIER_PRIORITY
-        };
+        let priority = limited_ratings_repo::rating_priority(format_key);
         let mut ratings_by_arena: HashMap<i64, RatingProfile> = HashMap::new();
         let mut ratings_by_name: HashMap<String, RatingProfile> = HashMap::new();
         for format in priority {

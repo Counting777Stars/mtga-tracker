@@ -46,6 +46,13 @@ Phase 4 拆成 4A（限制赛免费战术引擎）与 4B（全赛制 Meta 原型
   - 串行请求 + ≥300ms 间距 + 固定 UA；应用内保留 17Lands 署名与 usage guidelines 链接。
 - 已知风险：中国大陆直连 17Lands 可能失败（本机实测 TLS 连接失败）。若实机验证不可达，4A-1 的同步入口继续保留但只能手工导入/离线快照；是否切换为「离线评分快照（公开数据集/授权）」由 Neon + 用户另行裁定。
 
+### 3a. Hover 信息分层与 `CardMeta.limited_rating` 回填（Issue #64）
+
+- 限制赛/轮抓的卡牌悬停信息卡分三层展示：**17Lands**（GIH WR / IWD / ALSA / grade；无数据显示统一「暂无 17Lands 评分」）、**威胁评估**（命中时显示 `[tier] 威胁分 xx/99` + reasons）、**互动提示**（trick tags）。实机与调试台/Mock 共用同一 `CardHoverPreview` 渲染路径。
+- 实机 `CardMeta.limited_rating` 由 `lookup_cards_batch` / `lookup_card` 从 `limited_ratings` 回填：arena_id 优先，缺失时按 `(set_code, name_en)` 回退；多赛制优先级与威胁引擎共用 `db::limited_ratings_repo::{PREMIER_PRIORITY, SEALED_PRIORITY}`，查询参数 `formatKey` 缺省按 Premier、含 `sealed` 按 Sealed 优先级；全 `null` 评分行不展示。
+- `sync_limited_set` 成功后广播 `cards:ratings_synced`（setCode），Dashboard/Overlay 各自重查本窗口 `cardCache` 中该 set 的卡牌（`fetchImages:false`），保证同步后悬停评分即时刷新；Premier↔Sealed 赛制切换时按新 `formatKey` 重查一次。
+- 不引入人工手写卡评/外部攻略抓取；"卡牌简评"仅由 17Lands 量化指标与引擎结构化 reasons 组成，无数据时不伪造文案。
+
 ### 4. 4B Meta 数据源与托管（方向冻结，4B 子 RFC 细化）
 
 - 数据源：**MTGTop8 + magic.gg / melee.gg 官方赛事牌表**离线汇总（用户拍板，规避 MTGGoldfish 条款/反爬风险）；不使用客户端直连抓取。

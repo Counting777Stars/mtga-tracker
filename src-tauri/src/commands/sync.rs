@@ -29,13 +29,22 @@ pub async fn lookup_card(
     arena_id: i64,
     preferred_lang: Option<String>,
     fetch_images: Option<bool>,
+    format_key: Option<String>,
 ) -> Result<CardMeta, AppError> {
     let lang = preferred_lang.unwrap_or_else(|| "zh".to_string());
     let fetch = fetch_images.unwrap_or(true);
-    state
+    let mut card = state
         .sync_service
         .resolve_card(arena_id, &lang, fetch)
-        .await
+        .await?;
+    let cards = [(card.arena_id, card.set_code.clone(), card.name_en.clone())];
+    let ratings = crate::db::limited_ratings_repo::best_ratings_for_cards(
+        &state.db,
+        format_key.as_deref().unwrap_or_default(),
+        &cards,
+    )?;
+    card.limited_rating = ratings.get(&card.arena_id).cloned();
+    Ok(card)
 }
 
 /// Phase 4A：17Lands 限制赛评分缓存状态（只读，不触发网络）。
@@ -50,6 +59,7 @@ pub async fn get_limited_ratings_status(
 /// Phase 4A：拉取并合并某 set 的 17Lands 评分（串行、单飞、7 天 TTL）。
 #[tauri::command]
 pub async fn sync_limited_set(
+    app: AppHandle,
     state: State<'_, AppState>,
     set_code: String,
     force: Option<bool>,
@@ -61,6 +71,9 @@ pub async fn sync_limited_set(
     // Phase 4A-2：同步成功后失效威胁缓存并立即重发一帧，当前对局换成新评分。
     state.threat_service.invalidate();
     state.match_service.broadcast_now();
+    // Issue #64：通知两个 WebView 重新水合该 set 的 cardCache（回填 17Lands 评分）。
+    app.emit("cards:ratings_synced", result.set_code.clone())
+        .map_err(|err| AppError::io(err.to_string()))?;
     Ok(result)
 }
 
