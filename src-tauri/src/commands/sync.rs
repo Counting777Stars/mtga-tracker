@@ -1,4 +1,4 @@
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
 
 use crate::db::repo;
 use crate::error::AppError;
@@ -62,4 +62,33 @@ pub async fn sync_limited_set(
     state.threat_service.invalidate();
     state.match_service.broadcast_now();
     Ok(result)
+}
+
+/// Issue #57：跨窗口缺图重试事件名（Dashboard 发命令 → Rust 广播 → Overlay 执行）。
+pub const RETRY_MISSING_IMAGES_EVENT: &str = "cards:retry_missing_images";
+
+/// Issue #57：跨窗口触发「重试缺失卡图」。
+///
+/// Dashboard 与 Overlay 是两个独立 WebView（各自 Zustand store），Dashboard 的
+/// `cardCache` 为空；因此由 Rust 清短 TTL 负缓存并向所有窗口广播，Overlay 收到后在
+/// 自己的 store 里执行 `retryMissingImages()`。
+#[tauri::command]
+pub async fn retry_missing_card_images(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.sync_service.clear_retry_caches();
+    app.emit(RETRY_MISSING_IMAGES_EVENT, ())
+        .map_err(|err| AppError::io(err.to_string()))?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RETRY_MISSING_IMAGES_EVENT;
+
+    #[test]
+    fn retry_missing_images_event_name_is_stable() {
+        assert_eq!(RETRY_MISSING_IMAGES_EVENT, "cards:retry_missing_images");
+    }
 }

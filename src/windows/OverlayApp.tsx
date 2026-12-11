@@ -33,6 +33,7 @@ import {
   onAppearanceChanged,
   onCalibrationState,
   onCardsImagesHydrated,
+  onRetryMissingCardImages,
   onCursorPos,
   onDraftCalibrationSaved,
   onEditModeChanged,
@@ -205,6 +206,10 @@ export function OverlayApp() {
       }),
       onCardsImagesHydrated((items) => {
         useMatchStore.getState().hydrateCards(items);
+      }),
+      onRetryMissingCardImages(() => {
+        // Issue #57：Dashboard 跨窗口触发；在 Overlay 自己的 store 里读取真实 cardCache。
+        void useMatchStore.getState().retryMissingImages();
       }),
       onCalibrationState((state) => setCalibration(state)),
       onVisibilityChanged((ev) => {

@@ -182,7 +182,10 @@
     "schemaVersion": "Schema Version",
     "setPlaceholder": "Optional set code (e.g. ECL / DSK)",
     "runSync": "Sync Local DB + mtgch.com",
-    "syncing": "Syncing..."
+    "syncing": "Syncing...",
+    "retryImages": "Retry missing card images",
+    "retryingImages": "Retrying card images...",
+    "retryImagesTriggered": "Retry sent to the overlay; missing cards will keep retrying with backoff."
   },
   "warnings": {
     "LOCAL_MTGA_SYNC_SKIPPED": "Skipped local .mtga card DB sync; see local logs for details",
