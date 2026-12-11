@@ -176,7 +176,8 @@ describe("matchAdapter threat prediction mapping", () => {
     expect(state.recentBombAlert).toBeNull();
   });
 
-  it("keeps empty outputs when the snapshot predates 4A-2", () => {    const state = adaptLiveSnapshotToOverlayState(snapshot(undefined), {}, translate);
+  it("keeps empty outputs when the snapshot predates 4A-2", () => {
+    const state = adaptLiveSnapshotToOverlayState(snapshot(undefined), {}, translate);
     expect(state.opponentThreats).toHaveLength(0);
     expect(state.limitedTricks).toHaveLength(0);
     expect(state.recentBombAlert).toBeNull();

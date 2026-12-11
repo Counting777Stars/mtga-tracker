@@ -4,6 +4,10 @@ import { ChevronDown, ChevronUp, Zap } from "lucide-react";
 import { CardBar } from "@/components/card/CardBar";
 import { Hotzone } from "@/components/overlay/Hotzone";
 import { primaryTrickTag } from "@/lib/trickTags";
+import {
+  nextArchetypeSelection,
+  resolveArchetypeSelection,
+} from "@/lib/archetypeSelection";
 import { setSelectedArchetype } from "@/lib/tauri";
 import {
   loadPanelCollapseState,
@@ -52,13 +56,25 @@ export function ThreatTricksSection() {
   const [optimisticSelected, setOptimisticSelected] = useState<
     string | null | undefined
   >(undefined);
-  const effectiveSelectedId =
-    optimisticSelected !== undefined ? optimisticSelected : selectedArchetypeId;
-  const effectiveLocked =
-    optimisticSelected !== undefined
-      ? optimisticSelected !== null
-      : match.archetypeLocked === true;
+  const selection = resolveArchetypeSelection(
+    optimisticSelected,
+    selectedArchetypeId,
+    match.archetypeLocked
+  );
+  const effectiveSelectedId = selection.id;
+  const effectiveLocked = selection.locked;
   const ratingsSource = match.threatRatingsSource;
+
+  // Once the backend broadcast catches up (or a new game/scenario starts), drop
+  // the optimistic override so the authoritative state wins again.
+  useEffect(() => {
+    setOptimisticSelected(undefined);
+  }, [
+    selectedArchetypeId,
+    match.archetypeLocked,
+    match.matchId,
+    match.gameNumber,
+  ]);
   const sideboardBadge = t("overlay.threatSection.sideboardBadge");
   const [collapsed, setCollapsed] = useState(
     () =>
@@ -93,11 +109,16 @@ export function ThreatTricksSection() {
     if (isEditMode) {
       return;
     }
-    const next = effectiveSelectedId === id ? null : id;
+    const next = nextArchetypeSelection(
+      id,
+      effectiveSelectedId,
+      effectiveLocked
+    );
     setOptimisticSelected(next);
     void setSelectedArchetype(next).catch(() => {
       // The next match frame will re-sync the selection; a transient IPC failure
       // must not break the overlay.
+      setOptimisticSelected(undefined);
     });
   };
 

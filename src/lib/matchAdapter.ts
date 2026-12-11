@@ -401,6 +401,7 @@ export function adaptLiveSnapshotToOverlayState(
     formatCategory: snapshot.formatCategory,
     formatLabel,
     setCode: snapshot.setCode,
+    gameNumber: snapshot.gameNumber,
     turnNumber: snapshot.turnNumber,
     onPlay: snapshot.onPlay,
     playerLibraryCount: snapshot.playerLibraryCount,

@@ -382,6 +382,8 @@ export interface MatchOverlayState {
   formatCategory: "limited" | "constructed" | "brawl" | "unknown";
   formatLabel: string;
   setCode: string | null;
+  /** 4B-3：BO3 局数（Mock/旧载荷可缺省）。 */
+  gameNumber?: number;
   turnNumber: number;
   onPlay: boolean | null;
   playerLibraryCount: number;
