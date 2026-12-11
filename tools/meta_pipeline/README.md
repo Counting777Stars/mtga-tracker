@@ -169,8 +169,9 @@ python tools\meta_pipeline\pipeline.py --offline-fixtures tools\meta_pipeline\fi
 ## GitHub Actions（`.github/workflows/meta-snapshot.yml`）
 
 - 触发：`workflow_dispatch` + 每周一次 `schedule`。**注意 `schedule` 只在默认分支 `main`
-  上生效**（GitHub Actions 限制）；job 内 checkout 固定 `ref: main` 与提交 SHA 固定的
-  `actions/checkout`（v4.2.2），不引入其他第三方 action。
+  上生效**（GitHub Actions 限制）；job 内 checkout 使用**触发 ref**（schedule 默认 `main`，
+  `workflow_dispatch` 签出所选分支，便于在未合入 `main` 前先做只校验不推送的验证），
+  `actions/checkout` 按提交 SHA 固定（v4.2.2），不引入其他第三方 action。
 - `permissions: contents: write`；`concurrency: {group: meta-snapshot, cancel-in-progress: false}`；
   `timeout-minutes: 45`。
 - 步骤：checkout main → 拉取/创建 `meta-data` 分支到 `$RUNNER_TEMP`（首次运行从空分支

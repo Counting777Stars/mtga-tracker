@@ -32,10 +32,11 @@ jobs:
     env:
       PYTHONUNBUFFERED: "1"
     steps:
-      - name: Checkout main (pinned commit)
+      - name: Checkout triggering ref (pinned commit)
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: main
+          # schedule 默认签出默认分支 main；workflow_dispatch 签出所选分支，
+          # 便于在 4B-1 尚未合入 main 时先做“只校验不推送”的 dispatch 验证。
           fetch-depth: 1
           persist-credentials: false
 

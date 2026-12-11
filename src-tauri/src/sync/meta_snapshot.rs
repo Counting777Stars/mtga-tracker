@@ -62,7 +62,7 @@ impl MetaSnapshotClient {
     }
 
     async fn get_text(&self, url: &str, cap: usize) -> Result<String, AppError> {
-        let response = self
+        let mut response = self
             .http
             .get(url)
             .send()
@@ -88,7 +88,10 @@ impl MetaSnapshotClient {
                 return Err(too_large(cap));
             }
         }
-        let bytes = response.bytes().await.map_err(|err| {
+        // Do not rely on Content-Length: chunked responses may omit it, so enforce
+        // the cap while streaming instead of buffering an unbounded body first.
+        let mut buffer = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(|err| {
             AppError::network(
                 format!(
                     "meta snapshot body read failed for {}: {err}",
@@ -96,11 +99,13 @@ impl MetaSnapshotClient {
                 ),
                 true,
             )
-        })?;
-        if bytes.len() > cap {
-            return Err(too_large(cap));
+        })? {
+            if buffer.len().saturating_add(chunk.len()) > cap {
+                return Err(too_large(cap));
+            }
+            buffer.extend_from_slice(&chunk);
         }
-        String::from_utf8(bytes.to_vec()).map_err(|_| invalid("snapshot is not UTF-8 JSON".to_string()))
+        String::from_utf8(buffer).map_err(|_| invalid("snapshot is not UTF-8 JSON".to_string()))
     }
 }
 

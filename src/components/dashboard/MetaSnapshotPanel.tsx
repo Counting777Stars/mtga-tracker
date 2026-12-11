@@ -144,7 +144,7 @@ export function MetaSnapshotPanel() {
     setNotice(null);
     setSyncErrors([]);
     try {
-      const result = await syncMetaSnapshot(force ? true : undefined);
+      const result = await syncMetaSnapshot(force);
       if (result) {
         setNotice(
           result.skipped

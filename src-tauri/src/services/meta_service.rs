@@ -75,9 +75,10 @@ impl MetaSnapshotService {
         })
     }
 
-    /// Explicit refresh (button/command). `force` bypasses the 24h check interval,
-    /// the failure throttle and the per-format generatedAt comparison; it never
-    /// overwrites a cached payload with an invalid one.
+    /// Explicit refresh (button/command). Manual refreshes never respect the 24h
+    /// silent-check interval or the failure throttle; `force` only controls whether
+    /// the per-format `generatedAt` comparison is bypassed. It never overwrites a
+    /// cached payload with an invalid one.
     pub async fn sync_now(&self, force: bool) -> Result<MetaSnapshotSyncResult, AppError> {
         if self
             .in_flight
@@ -90,13 +91,22 @@ impl MetaSnapshotService {
             ));
         }
         let _guard = InFlightGuard(&self.in_flight);
-        self.sync_inner(force, true).await
+        self.sync_inner(force, false, true).await
     }
 
-    /// Startup path: manifest only (no per-format payload fetch). Never bubbles an
-    /// error into the UI/log noise; failures only update the cache status/backoff.
+    /// Startup path: manifest only (no per-format payload fetch). Follows the 24h
+    /// check interval / failure backoff and participates in the same global
+    /// single-flight lock as explicit refreshes.
     pub async fn silent_check(&self) {
-        match self.sync_inner(false, false).await {
+        if self
+            .in_flight
+            .swap(true, Ordering::AcqRel)
+        {
+            info!("meta snapshot silent check skipped: another sync is in flight");
+            return;
+        }
+        let _guard = InFlightGuard(&self.in_flight);
+        match self.sync_inner(false, true, false).await {
             Ok(result) => {
                 info!(
                     checked_at = ?result.checked_at,
@@ -141,6 +151,7 @@ impl MetaSnapshotService {
     async fn sync_inner(
         &self,
         force: bool,
+        respect_schedule: bool,
         fetch_formats: bool,
     ) -> Result<MetaSnapshotSyncResult, AppError> {
         let now = Utc::now().timestamp();
@@ -149,9 +160,9 @@ impl MetaSnapshotService {
         let checked_at =
             read_i64(&self.db, SETTING_CHECKED_AT)?.filter(|value| *value > 0);
 
-        if !force {
+        if respect_schedule {
             if let Some(checked) = checked_at {
-                if now.saturating_sub(checked) < META_CHECK_INTERVAL_SECONDS {
+                if checked_within_interval(Some(checked), now) {
                     return Ok(MetaSnapshotSyncResult {
                         synced: Vec::new(),
                         skipped: true,
@@ -164,7 +175,7 @@ impl MetaSnapshotService {
                 read_i64(&self.db, SETTING_LAST_ERROR_AT)?.filter(|value| *value > 0),
                 normalize_optional(&read_string(&self.db, SETTING_LAST_ERROR)?),
             ) {
-                if now.saturating_sub(failed_at) < META_FAILURE_RETRY_SECONDS {
+                if failure_within_backoff(failed_at, now) {
                     return Err(AppError::new(
                         "META_SYNC_RETRY_LATER",
                         format!(
@@ -322,6 +333,16 @@ fn normalize_optional(value: &Option<String>) -> Option<String> {
         .map(str::to_string)
 }
 
+/// Startup-only: a manifest check within the last 24h is skipped.
+fn checked_within_interval(checked_at: Option<i64>, now: i64) -> bool {
+    checked_at.is_some_and(|checked| now.saturating_sub(checked) < META_CHECK_INTERVAL_SECONDS)
+}
+
+/// Startup-only: after a failure, do not retry automatically for 24h.
+fn failure_within_backoff(failed_at: i64, now: i64) -> bool {
+    now.saturating_sub(failed_at) < META_FAILURE_RETRY_SECONDS
+}
+
 fn read_i64(db: &Database, key: &str) -> Result<Option<i64>, AppError> {
     match repo::get_setting(db, key)? {
         Some(raw) => Ok(serde_json::from_str::<i64>(&raw).ok()),
@@ -372,10 +393,11 @@ fn record_last_error(db: &Database, at: i64, message: &str) -> Result<(), AppErr
 #[cfg(test)]
 mod tests {
     use super::{
-        clear_last_error, format_status, record_last_error, write_i64, write_string,
-        MetaSnapshotService, SETTING_CHECKED_AT, SETTING_MANIFEST_JSON,
+        checked_within_interval, failure_within_backoff, format_status, write_i64, write_string,
+        MetaSnapshotService, SETTING_CHECKED_AT, SETTING_CUSTOM_URL, SETTING_MANIFEST_JSON,
     };
     use crate::db::{meta_repo, Database};
+    use std::sync::atomic::Ordering;
     use std::sync::Arc;
 
     fn service_with_db() -> (Arc<Database>, MetaSnapshotService) {
@@ -481,24 +503,58 @@ mod tests {
     }
 
     #[test]
-    fn recent_manifest_check_skips_network_sync() {
-        let (db, service) = service_with_db();
-        let now = chrono::Utc::now().timestamp();
-        write_i64(&db, SETTING_CHECKED_AT, now - 60).expect("write checked_at");
-        let result = block_on(service.sync_now(false)).expect("skip without network");
-        assert!(result.skipped);
-        assert!(result.synced.is_empty());
-        assert_eq!(result.checked_at, Some(now - 60));
+    fn startup_schedule_helpers_respect_intervals() {
+        let now = 1_700_000_000;
+        assert!(checked_within_interval(Some(now - 60), now));
+        assert!(!checked_within_interval(Some(now - 86_401), now));
+        assert!(!checked_within_interval(None, now));
+        assert!(failure_within_backoff(now - 60, now));
+        assert!(!failure_within_backoff(now - 86_401, now));
     }
 
     #[test]
-    fn failure_throttle_returns_retry_later_without_network() {
+    fn silent_check_skips_when_checked_recently() {
         let (db, service) = service_with_db();
         let now = chrono::Utc::now().timestamp();
-        record_last_error(&db, now - 60, "previous failure").expect("write failure");
-        let error = block_on(service.sync_now(false)).expect_err("must throttle");
-        assert_eq!(error.code, "META_SYNC_RETRY_LATER");
-        clear_last_error(&db).expect("clear failure");
+        write_i64(&db, SETTING_CHECKED_AT, now - 60).expect("write checked_at");
+        block_on(service.silent_check());
+        let status = service.status().expect("status");
+        assert_eq!(status.checked_at, Some(now - 60));
+        assert!(!status.in_flight);
+        assert!(status.last_error.is_none());
+    }
+
+    #[test]
+    fn silent_check_participates_in_the_single_flight_lock() {
+        let (_db, service) = service_with_db();
+        service.in_flight.store(true, Ordering::Release);
+        block_on(service.silent_check());
+        // It must return immediately without clearing someone else's lock.
+        assert!(service.in_flight.load(Ordering::Acquire));
+        service.in_flight.store(false, Ordering::Release);
+    }
+
+    #[test]
+    fn manual_sync_rejects_when_a_sync_is_already_in_flight() {
+        let (_db, service) = service_with_db();
+        service.in_flight.store(true, Ordering::Release);
+        let error = block_on(service.sync_now(false)).expect_err("must reject");
+        assert_eq!(error.code, "META_SYNC_IN_FLIGHT");
+        service.in_flight.store(false, Ordering::Release);
+    }
+
+    #[test]
+    fn manual_sync_is_not_blocked_by_recent_check_interval() {
+        let (db, service) = service_with_db();
+        let now = chrono::Utc::now().timestamp();
+        // A non-http custom URL makes the request fail deterministically without
+        // real network I/O; the important part is that it reaches the fetch path
+        // instead of returning the 24h `skipped` result.
+        write_string(&db, SETTING_CUSTOM_URL, "file:///tmp/manifest.json").expect("write url");
+        write_i64(&db, SETTING_CHECKED_AT, now - 60).expect("write checked_at");
+        let error = block_on(service.sync_now(false)).expect_err("must attempt fetch");
+        assert_ne!(error.code, "META_SYNC_RETRY_LATER");
+        assert_eq!(error.code, "NETWORK_ERROR");
     }
 
     #[test]

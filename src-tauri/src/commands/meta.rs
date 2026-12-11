@@ -18,12 +18,11 @@ pub async fn sync_meta_snapshot(
     state: State<'_, AppState>,
     force: Option<bool>,
 ) -> Result<MetaSnapshotSyncResult, AppError> {
-    // The command is only used by the explicit DevTools button. It must ignore the
-    // 24h silent-check interval and failure throttle; `force` (default true) also
-    // bypasses the generatedAt comparison for a full re-fetch.
+    // Explicit DevTools refresh: never respects the 24h silent-check interval or
+    // the failure throttle. `force` only bypasses the per-format generatedAt check.
     state
         .meta_snapshot
-        .sync_now(force.unwrap_or(true))
+        .sync_now(force.unwrap_or(false))
         .await
 }
 
