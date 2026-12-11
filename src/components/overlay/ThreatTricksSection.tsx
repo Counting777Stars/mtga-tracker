@@ -146,11 +146,9 @@ export function ThreatTricksSection() {
                     threatItem={threat}
                     highlightTier={tierOf(threat.tier)}
                     rightText={
-                      threat.count > 1
-                        ? `×${threat.count}`
-                        : threat.tier === "B" || threat.tier === "C"
-                          ? threat.tier
-                          : undefined
+                      threat.tier === "B" || threat.tier === "C"
+                        ? threat.tier
+                        : undefined
                     }
                   />
                 ))}

@@ -367,6 +367,17 @@ fn trick_reasons_follow_issue72_taxonomy() {
             &["instant"],
             &["protection"],
         ),
+        (
+            "Choose target noncreature spell an opponent controls. That player may exile it. If they don't, you may cast a noncreature spell from your hand without paying its mana cost.",
+            &["instant"],
+            &["counter"],
+        ),
+        ("Exile target noncreature spell.", &["instant"], &["counter"]),
+        (
+            "Return target spell to its owner's hand. Draw a card.",
+            &["instant"],
+            &["counter", "cardDraw"],
+        ),
     ];
     for (text, types, expected) in cases {
         let card = profile(71000, "Trick", types, "common", None, None, "{1}{U}", text);
