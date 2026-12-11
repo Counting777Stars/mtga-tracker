@@ -17,6 +17,7 @@ interface CardBarProps {
   context: HoverTargetPayload["context"];
   rightText?: string;
   rightSubtext?: string;
+  rightSubtextTitle?: string;
   /** Issue #72：功能标签 pill 的颜色/边框 class（由 reason key 映射，不含文案语义）。 */
   rightTagClassName?: string;
   /** 当前余量（用于检测数量变化并显示 −N/+N 标记）。 */
@@ -35,6 +36,7 @@ export function CardBar({
   context,
   rightText,
   rightSubtext,
+  rightSubtextTitle,
   rightTagClassName,
   remainingCount,
   depleted = false,
@@ -228,7 +230,9 @@ export function CardBar({
               </span>
             )}
             {rightSubtext && (
-              <span className="text-text-secondary">{rightSubtext}</span>
+              <span className="text-text-secondary" title={rightSubtextTitle}>
+                {rightSubtext}
+              </span>
             )}
           </div>
         )}

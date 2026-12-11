@@ -210,6 +210,12 @@ impl ThreatService {
         snapshot.ratings_source = evaluation.ratings_source;
         snapshot.items = evaluation.items;
         snapshot.archetype_candidates = evaluation.candidates;
+        snapshot.selected_archetype_locked = Some(
+            cache
+                .selected_archetype
+                .as_deref()
+                .is_some_and(|id| evaluation.selected_archetype_id.as_deref() == Some(id)),
+        );
         snapshot.selected_archetype_id = evaluation.selected_archetype_id;
         snapshot.opponent_commander_grp_id = state.opponent_commander_grp_id.map(i64::from);
         // Bomb alerts are the limited 4A affordance; constructed predictions stay

@@ -5,12 +5,17 @@ import { CardBar } from "@/components/card/CardBar";
 import { Hotzone } from "@/components/overlay/Hotzone";
 import { primaryTrickTag } from "@/lib/trickTags";
 import {
+  nextArchetypeSelection,
+  resolveArchetypeSelection,
+} from "@/lib/archetypeSelection";
+import { setSelectedArchetype } from "@/lib/tauri";
+import {
   loadPanelCollapseState,
   savePanelCollapseState,
 } from "@/lib/panelCollapse";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { useLayoutStore } from "@/stores/layoutStore";
-import { useOverlayMatchView, useOverlaySnapshot } from "@/lib/overlayView";
+import { useOverlayMatchView } from "@/lib/overlayView";
 import type { ManaColor, ThreatTier } from "@/types/tracker";
 
 const MANA_COLORS: { color: ManaColor; bg: string }[] = [
@@ -40,11 +45,38 @@ export function ThreatTricksSection() {
   const { t } = useTranslation();
   const match = useOverlayMatchView();
   const isEditMode = useLayoutStore((s) => s.isEditMode);
-  const ratingsSource = useOverlaySnapshot()?.threatPrediction?.ratingsSource;
 
   const mana = match.opponentOpenMana;
   const threats = match.opponentThreats;
   const tricks = match.limitedTricks;
+  const candidates = match.archetypeCandidates ?? [];
+  const selectedArchetypeId = match.selectedArchetypeId;
+  // Optimistic local highlight makes candidate switching visible immediately
+  // (including non-Tauri/mock preview where no backend broadcast follows).
+  const [optimisticSelected, setOptimisticSelected] = useState<
+    string | null | undefined
+  >(undefined);
+  const selection = resolveArchetypeSelection(
+    optimisticSelected,
+    selectedArchetypeId,
+    match.archetypeLocked
+  );
+  const effectiveSelectedId = selection.id;
+  const effectiveLocked = selection.locked;
+  const ratingsSource = match.threatRatingsSource;
+
+  // Once the backend broadcast catches up (or a new game/scenario starts), drop
+  // the optimistic override so the authoritative state wins again.
+  useEffect(() => {
+    setOptimisticSelected(undefined);
+  }, [
+    selectedArchetypeId,
+    match.archetypeLocked,
+    match.matchId,
+    match.gameNumber,
+    match.metaFormatKey,
+  ]);
+  const sideboardBadge = t("overlay.threatSection.sideboardBadge");
   const [collapsed, setCollapsed] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -67,10 +99,41 @@ export function ThreatTricksSection() {
     requestHotzoneResync();
   };
 
-  const resyncKey = `${expanded}:${threats.length}:${tricks.length}:${mana.totalOpenMana}`;
+  const resyncKey = `${expanded}:${threats.length}:${tricks.length}:${mana.totalOpenMana}:${candidates
+    .map((candidate) => candidate.id)
+    .join(",")}:${effectiveSelectedId ?? ""}`;
   useEffect(() => {
     requestHotzoneResync();
   }, [resyncKey]);
+
+  const handleSelectArchetype = (id: string) => {
+    if (isEditMode) {
+      return;
+    }
+    const next = nextArchetypeSelection(
+      id,
+      effectiveSelectedId,
+      effectiveLocked
+    );
+    setOptimisticSelected(next);
+    void setSelectedArchetype(next).catch(() => {
+      // The next match frame will re-sync the selection; a transient IPC failure
+      // must not break the overlay.
+      setOptimisticSelected(undefined);
+    });
+  };
+
+  const attribution = ratingsSource?.startsWith("meta_snapshot")
+    ? t("overlay.threatSection.attributionMeta", {
+        source: t(
+          ratingsSource === "meta_snapshot_proxy"
+            ? "overlay.threatSection.attributionMetaProxy"
+            : "overlay.threatSection.attributionMetaDirect"
+        ),
+      })
+    : ratingsSource === "17lands"
+      ? t("overlay.threatSection.attribution")
+      : t("overlay.threatSection.attributionLocal");
 
   const tierOf = (tier: string): ThreatTier =>
     tier === "S" || tier === "A" || tier === "B" ? tier : "C";
@@ -123,6 +186,50 @@ export function ThreatTricksSection() {
 
       {expanded && (
         <div id="threat-tricks-content" className="space-y-1.5">
+          {candidates.length > 0 && (
+            <Hotzone
+              id="threat-archetype-strip"
+              className="space-y-1 rounded border border-white/5 bg-black/25 px-1.5 py-1"
+              hoverHighlight={false}
+            >
+              <div className="flex items-center justify-between text-[9px] text-text-secondary">
+                <span>{t("overlay.threatSection.archetypeHeading")}</span>
+                <span className="truncate text-[8px] text-text-secondary/70">
+                  {effectiveLocked
+                    ? t("overlay.threatSection.archetypeLocked")
+                    : t("overlay.threatSection.archetypeAuto")}
+                </span>
+              </div>
+              <div className="flex gap-1">
+                {candidates.map((candidate) => {
+                  const selected = candidate.id === effectiveSelectedId;
+                  return (
+                    <button
+                      key={candidate.id}
+                      type="button"
+                      disabled={isEditMode}
+                      aria-pressed={selected}
+                      title={t("overlay.threatSection.archetypeConfidence", {
+                        value: Math.round(candidate.confidence * 100),
+                      })}
+                      onClick={() => handleSelectArchetype(candidate.id)}
+                      className={`min-w-0 flex-1 rounded border px-1 py-0.5 text-left text-[9px] leading-tight transition-colors ${
+                        selected
+                          ? "border-accent-trick/70 bg-accent-trick/15 text-text-primary"
+                          : "border-hairline bg-white/5 text-text-secondary hover:text-text-primary"
+                      } ${isEditMode ? "pointer-events-none" : ""}`}
+                    >
+                      <span className="block truncate">{candidate.name}</span>
+                      <span className="block tabular-nums text-[8px] text-text-secondary/80">
+                        {Math.round(candidate.confidence * 100)}%
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Hotzone>
+          )}
+
           {/* 高威胁监控（悬停由 30Hz 光标轮询驱动，不注册 Hotzone） */}
           <div className="space-y-0.5">
             <div className="flex items-center justify-between text-[9px] text-text-secondary">
@@ -146,6 +253,16 @@ export function ThreatTricksSection() {
                     rightText={
                       threat.tier === "B" || threat.tier === "C"
                         ? threat.tier
+                        : undefined
+                    }
+                    rightSubtext={
+                      threat.isSideboard ? sideboardBadge : undefined
+                    }
+                    rightSubtextTitle={
+                      threat.isSideboard
+                        ? t("overlay.threatSection.sideboardDetail", {
+                            value: Math.round((threat.inclusionRate ?? 0) * 100),
+                          })
                         : undefined
                     }
                   />
@@ -183,6 +300,16 @@ export function ThreatTricksSection() {
                         }
                         rightTagClassName={primary?.className}
                         trickTags={trick.tags}
+                        rightSubtext={
+                          trick.isSideboard ? sideboardBadge : undefined
+                        }
+                        rightSubtextTitle={
+                          trick.isSideboard
+                            ? t("overlay.threatSection.sideboardDetail", {
+                                value: Math.round((trick.inclusionRate ?? 0) * 100),
+                              })
+                            : undefined
+                        }
                       />
                     );
                   })}
@@ -192,9 +319,7 @@ export function ThreatTricksSection() {
           )}
 
           <p className="text-[9px] leading-tight text-text-secondary/70">
-            {ratingsSource === "17lands"
-              ? t("overlay.threatSection.attribution")
-              : t("overlay.threatSection.attributionLocal")}
+            {attribution}
           </p>
         </div>
       )}

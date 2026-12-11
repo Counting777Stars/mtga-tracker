@@ -280,6 +280,9 @@ function buildPredictionThreats(
       isToken: false,
       count: Math.max(1, item.count ?? 1),
       reasons: translateReasons(item.reasons, t),
+      isSideboard: item.isSideboard,
+      inclusionRate: item.inclusionRate,
+      sourceKind: item.sourceKind,
     });
   }
   return threats;
@@ -307,6 +310,9 @@ function buildPredictionTricks(
       card,
       tags: translateReasons(item.reasons, t),
       tagKeys: item.reasons.map((reason) => reason.key),
+      isSideboard: item.isSideboard,
+      inclusionRate: item.inclusionRate,
+      sourceKind: item.sourceKind,
     });
   }
   // 4A-3 实机反馈：互动牌按常规列表规则（CMC 升序 → 名称）展示，不按评分排序。
@@ -395,6 +401,7 @@ export function adaptLiveSnapshotToOverlayState(
     formatCategory: snapshot.formatCategory,
     formatLabel,
     setCode: snapshot.setCode,
+    gameNumber: snapshot.gameNumber,
     turnNumber: snapshot.turnNumber,
     onPlay: snapshot.onPlay,
     playerLibraryCount: snapshot.playerLibraryCount,
@@ -414,5 +421,10 @@ export function adaptLiveSnapshotToOverlayState(
       cardCache,
       t
     ),
+    archetypeCandidates: snapshot.threatPrediction?.archetypeCandidates ?? [],
+    selectedArchetypeId: snapshot.threatPrediction?.selectedArchetypeId,
+    archetypeLocked: snapshot.threatPrediction?.selectedArchetypeLocked,
+    metaFormatKey: snapshot.threatPrediction?.metaFormatKey,
+    threatRatingsSource: snapshot.threatPrediction?.ratingsSource,
   };
 }

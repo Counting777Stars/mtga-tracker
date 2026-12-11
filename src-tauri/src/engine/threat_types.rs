@@ -87,6 +87,9 @@ pub struct ThreatPredictionSnapshot {
     pub archetype_candidates: Vec<ArchetypeCandidate>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub selected_archetype_id: Option<String>,
+    /// 4B-3：`Some(true)` = manual lock applied, `Some(false)` = auto Top-1.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub selected_archetype_locked: Option<bool>,
     /// Bomb alert requested by the backend; the frontend shows it until `bomb_alert_until_ms`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub bomb_alert: Option<ThreatPredictionItem>,
@@ -105,6 +108,7 @@ impl ThreatPredictionSnapshot {
             items: Vec::new(),
             archetype_candidates: Vec::new(),
             selected_archetype_id: None,
+            selected_archetype_locked: None,
             bomb_alert: None,
             bomb_alert_until_ms: None,
         }

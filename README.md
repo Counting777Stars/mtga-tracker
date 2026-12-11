@@ -14,7 +14,7 @@ MTGA（万智牌：竞技场）只读记牌器与限制赛助手 —— **Tauri 
 | Phase 2 悬浮窗 UI + Win32 高 DPI 穿透 | ✅ 已验收 |
 | Phase 3 实时对局（`Player.log` 尾追 + GRE 状态机 + 悬浮窗）与 Dashboard/调试台/导出 | ✅ 已验收（发布标签见 [Tags](https://github.com/Counting777Stars/mtga-tracker/tags)） |
 | Phase 4A 限制赛战术引擎（17Lands 评分 / 威胁与开放费用互动 / 轮抓落库） | 🚧 施工中（4A-1/2/3 已合入；4A-4 待实机复核） |
-| Phase 4B 全赛制 Meta 原型识别与构筑/争锋威胁预测 | 🚧 施工中（4B-1 已验收；4B-2 原型推断/构筑威胁） |
+| Phase 4B 全赛制 Meta 原型识别与构筑/争锋威胁预测 | 🚧 施工中（4B-1/4B-2 已合并；4B-3 悬浮窗 UI） |
 | Phase 5 [Pro] 账号中心 / 轮抓选牌 / 三栏组牌 | ⏳ 待施工 |
 | Phase 6 轮抓复盘 / 战绩 / 双语打包 | ⏳ 待施工 |
 
