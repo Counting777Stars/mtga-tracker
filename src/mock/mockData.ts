@@ -334,6 +334,24 @@ export const MOCK_CARDS: Record<string, CardMeta> = {
     zhText: "选择两个由不同牌手操控的目标生物。将这些生物移回其拥有者手上。",
     limitedRating: { gihWr: 0.562, iwd: 0.025, alsa: 5.0, grade: "B-" },
   }),
+  brazenBluff: makeCard({
+    arenaId: 106717,
+    nameEn: "Brazen Bluff",
+    nameZh: "大胆诈唬",
+    manaCost: "{R}{R}",
+    cmc: 2,
+    colors: ["R"],
+    types: ["instant"],
+    typeLineZh: "瞬间",
+    rarity: "rare",
+    orderMythic: 1,
+    orderColor: 3,
+    enText:
+      "Choose target noncreature spell an opponent controls. That player may exile it. If they don't, you may cast a noncreature spell from your hand without paying its mana cost.",
+    zhText:
+      "选择目标由对手操控的非生物咒语。该牌手可以将它放逐。如果其未如此作，你可以从你手上施放一个非生物咒语，且不需支付其法术力费用。",
+    limitedRating: { gihWr: 0.556, iwd: 0.018, alsa: 5.1, grade: "B-" },
+  }),
   spellSnare: makeCard({
     arenaId: 98389,
     nameEn: "Spell Snare",
@@ -611,6 +629,11 @@ export const MOCK_CARDS: Record<string, CardMeta> = {
 
 export const MOCK_LIMITED_TRICKS_POOL: CombatTrickCandidate[] = [
   {
+    card: MOCK_CARDS.brazenBluff,
+    tags: ["软反击", "放逐咒语"],
+    tagKeys: ["overlay.threatReasons.counter"],
+  },
+  {
     card: MOCK_CARDS.spellSnare,
     tags: ["1费反击", "反击2费"],
     tagKeys: ["overlay.threatReasons.counter"],
@@ -724,7 +747,7 @@ export function createMockMatchState(): MatchOverlayState {
     W: 1,
     U: 2,
     B: 0,
-    R: 0,
+    R: 2,
     G: 0,
     C: 0,
   };
@@ -772,10 +795,10 @@ export function createMockMatchState(): MatchOverlayState {
     opponentThreats: MOCK_BOMB_THREATS,
     opponentOpenMana: {
       isAutoMode: true,
-      totalOpenMana: 3,
+      totalOpenMana: 5,
       availableColors: openManaColors,
     },
-    limitedTricks: filterTricksByOpenMana(MOCK_LIMITED_TRICKS_POOL, 3, openManaColors),
+    limitedTricks: filterTricksByOpenMana(MOCK_LIMITED_TRICKS_POOL, 5, openManaColors),
     recentBombAlert: MOCK_BOMB_THREATS[0],
   };
 }
