@@ -14,19 +14,21 @@ import {
 } from "@/lib/panelCollapse";
 import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useLayoutStore } from "@/stores/layoutStore";
-import { useMatchStore } from "@/stores/matchStore";
+import { useOverlayMatchView, useOverlaySnapshot } from "@/lib/overlayView";
+import { useReplayActive } from "@/stores/replayStore";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { mergeOpponentCards } from "@/lib/opponentCards";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 import { Hotzone } from "./Hotzone";
+import { ReplayOpponentHandSection } from "./ReplayHandSections";
 import { ThreatTricksSection } from "./ThreatTricksSection";
 
 export function OpponentPanel() {
   const { t } = useTranslation();
-  const match = useMatchStore((s) => s.matchState);
-  const opponentHandCount = useMatchStore(
-    (s) => s.liveSnapshot?.opponentHandCount ?? 0
-  );
+  const match = useOverlayMatchView();
+  const overlaySnapshot = useOverlaySnapshot();
+  const isReplay = useReplayActive();
+  const opponentHandCount = overlaySnapshot?.opponentHandCount ?? 0;
   const isLimited = match.formatCategory === "limited";
   const [category, setCategory] = useState<DeckFilterCategory>("all");
   // Issue #69：外层不再整块折叠；牌库信息子区独立折叠，威胁区由 ThreatTricksSection 自己管理。
@@ -119,6 +121,9 @@ export function OpponentPanel() {
 
         {/* 区块 1：威胁分析 + 互动（自身 Header/折叠由 ThreatTricksSection 管理） */}
         {isLimited && <ThreatTricksSection />}
+
+        {/* 回放专属：对手手牌变化区（仅回放模式挂载） */}
+        {isReplay && <ReplayOpponentHandSection />}
 
         {/* 区块 2：牌库信息（筛选 + 明牌列表，独立折叠） */}
         <div className="space-y-2 border-t border-hairline pt-2">

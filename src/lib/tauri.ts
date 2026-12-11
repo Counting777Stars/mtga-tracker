@@ -24,6 +24,12 @@ import type {
   OverlayAppearance,
   SavedExportFile,
   OverlayLayoutConfig,
+  ReplayArchiveOverview,
+  ReplayArchiveSettings,
+  ReplayControl,
+  ReplayFrame,
+  ReplayImportOverview,
+  ReplayStartResult,
   SyncSummary,
 } from "@/types/tracker";
 
@@ -474,4 +480,114 @@ export function onCardsRatingsSynced(
   handler: (setCode: string) => void
 ): Promise<UnlistenFn> {
   return safeListen<string>("cards:ratings_synced", handler);
+}
+
+// ---------------------------------------------------------------------------
+// Issue #82 PR 82-2：调试台历史对局回放。
+// ---------------------------------------------------------------------------
+
+export async function replayArchiveOverview(): Promise<ReplayArchiveOverview> {
+  return invoke("replay_archive_overview");
+}
+
+export async function replayDeleteEntry(
+  fileName: string
+): Promise<ReplayArchiveOverview> {
+  return invoke("replay_delete_entry", { fileName });
+}
+
+export async function replayClearArchive(): Promise<ReplayArchiveOverview> {
+  return invoke("replay_clear_archive");
+}
+
+export async function replayImportLog(
+  path: string
+): Promise<ReplayImportOverview> {
+  return invoke("replay_import_log", { path });
+}
+
+export async function replayStartArchive(
+  fileName: string
+): Promise<ReplayStartResult> {
+  return invoke("replay_start_archive", { fileName });
+}
+
+export async function replayStartImport(
+  path: string,
+  matchIndex: number
+): Promise<ReplayStartResult> {
+  return invoke("replay_start_import", { path, matchIndex });
+}
+
+export async function replayPlay(): Promise<void> {
+  return invoke("replay_play");
+}
+
+export async function replayPause(): Promise<void> {
+  return invoke("replay_pause");
+}
+
+export async function replayTogglePlay(): Promise<void> {
+  return invoke("replay_toggle_play");
+}
+
+export async function replayStep(delta: number): Promise<void> {
+  return invoke("replay_step", { delta });
+}
+
+export async function replaySeek(index: number): Promise<void> {
+  return invoke("replay_seek", { index });
+}
+
+export async function replaySetSpeed(speed: number): Promise<void> {
+  return invoke("replay_set_speed", { speed });
+}
+
+export async function replaySetSyncOverlay(enabled: boolean): Promise<void> {
+  return invoke("replay_set_sync_overlay", { enabled });
+}
+
+export async function replayStop(): Promise<void> {
+  return invoke("replay_stop");
+}
+
+export async function replayControlState(): Promise<ReplayControl> {
+  return invoke("replay_control_state");
+}
+
+export async function replayCurrentFrame(): Promise<ReplayFrame | null> {
+  return invoke("replay_current_frame");
+}
+
+export async function replayGetSettings(): Promise<ReplayArchiveSettings> {
+  return invoke("replay_get_settings");
+}
+
+export async function replaySaveSettings(
+  settings: ReplayArchiveSettings
+): Promise<ReplayArchiveSettings> {
+  return invoke("replay_save_settings", { settings });
+}
+
+export async function replayOpenArchiveDir(): Promise<string> {
+  return invoke("replay_open_archive_dir");
+}
+
+export function onReplayFrame(
+  handler: (payload: ReplayFrame) => void
+): Promise<UnlistenFn> {
+  return safeListen<ReplayFrame>("overlay:replay_frame", handler);
+}
+
+export function onReplayControl(
+  handler: (payload: ReplayControl) => void
+): Promise<UnlistenFn> {
+  return safeListen<ReplayControl>("overlay:replay_control", handler);
+}
+
+/** 真实对局开始：后端抢占回放，双端立即退出回放模式。 */
+export function onReplayForceStop(
+  handler: (payload: { reason: string }) => void
+): Promise<UnlistenFn> {
+  return safeListen<{ reason: string }>("replay_force_stop", handler);
 }

@@ -15,13 +15,16 @@ import {
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { useLayoutStore } from "@/stores/layoutStore";
 import { useAppearanceStore } from "@/stores/appearanceStore";
-import { useMatchStore } from "@/stores/matchStore";
+import { useOverlayMatchView } from "@/lib/overlayView";
+import { useReplayActive } from "@/stores/replayStore";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 import { Hotzone } from "./Hotzone";
+import { ReplayPlayerHandSection } from "./ReplayHandSections";
 
 export function PlayerDeckPanel() {
   const { t } = useTranslation();
-  const match = useMatchStore((s) => s.matchState);
+  const match = useOverlayMatchView();
+  const isReplay = useReplayActive();
   const safeHeight = useLayoutStore((s) => s.gameRect.safeViewport.height);
   const isEditMode = useLayoutStore((s) => s.isEditMode);
   const panelWidth = useAppearanceStore((s) => s.appearance.panelWidth);
@@ -205,6 +208,9 @@ export function PlayerDeckPanel() {
             </>
           )}
         </div>
+
+        {/* 回放专属：己方手牌变化区（仅回放模式挂载，live 面板零变化） */}
+        {isReplay && <ReplayPlayerHandSection />}
 
         {/* Deck Card Bars + 溢出时的滚动条热区（16px） */}
         {!collapsed && (
