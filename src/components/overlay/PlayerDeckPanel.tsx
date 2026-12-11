@@ -20,6 +20,7 @@ import { useReplayActive } from "@/stores/replayStore";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 import { Hotzone } from "./Hotzone";
 import { ReplayPlayerHandSection } from "./ReplayHandSections";
+import { ReplayPlayerZones } from "./ReplayZoneSections";
 
 export function PlayerDeckPanel() {
   const { t } = useTranslation();
@@ -209,8 +210,16 @@ export function PlayerDeckPanel() {
           )}
         </div>
 
-        {/* 回放专属：己方手牌变化区（仅回放模式挂载，live 面板零变化） */}
+        {/* 回放专属：己方手牌变化区（独立卡片区块，与下方牌库列表区分） */}
         {isReplay && <ReplayPlayerHandSection />}
+        {isReplay && (
+          <div className="flex items-center justify-between border-t border-hairline px-1 pt-2 text-[10px] font-semibold text-text-secondary">
+            <span>{t("overlay.replay.deckSection", { count: lib })}</span>
+            <span className="tabular-nums">
+              {t("overlay.libraryCount", { count: lib })}
+            </span>
+          </div>
+        )}
 
         {/* Deck Card Bars + 溢出时的滚动条热区（16px） */}
         {!collapsed && (
@@ -254,6 +263,9 @@ export function PlayerDeckPanel() {
           )}
         </div>
         )}
+
+        {/* 回放专属：己方战场/坟场/放逐紧凑列表 */}
+        {isReplay && <ReplayPlayerZones />}
       </div>
     </DraggableOverlayPanel>
   );

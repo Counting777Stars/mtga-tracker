@@ -310,11 +310,15 @@ export interface MatchLiveSnapshot {
   playerDeck: MatchLiveCardCount[];
   /** Issue #82：己方手牌（回放/调试消费；旧载荷可能缺省） */
   playerHand?: MatchLiveCardCount[];
+  /** Issue #87：己方战场（回放信息区消费；旧载荷缺省） */
+  playerBattlefield?: MatchLiveCardCount[];
   opponentPlayed: MatchLiveCardCount[];
   playerGraveyard: MatchLiveCardCount[];
   playerExile: MatchLiveCardCount[];
   opponentGraveyard: MatchLiveCardCount[];
   opponentExile: MatchLiveCardCount[];
+  /** Issue #87：对手战场（回放信息区消费） */
+  opponentBattlefield?: MatchLiveCardCount[];
   opponentHandCount: number;
   opponentRevealedHandGrpIds: number[];
   opponentOpenManaTotal: number;

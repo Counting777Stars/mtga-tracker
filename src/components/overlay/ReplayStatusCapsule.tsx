@@ -45,6 +45,7 @@ export function ReplayStatusCapsule() {
       zIndexClass="z-20"
       compactFrame
       zeroPaddingWhenLocked
+      alwaysDraggable
     >
       <Hotzone
         id="replay-capsule"

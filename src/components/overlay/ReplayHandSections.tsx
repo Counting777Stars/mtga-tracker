@@ -10,7 +10,10 @@ import { useReplayStore } from "@/stores/replayStore";
 import { useMatchStore } from "@/stores/matchStore";
 import type { CardMeta } from "@/types/tracker";
 
-/** 回放专属：己方手牌区（+NEW 高亮本帧新抓；仅回放模式挂载）。 */
+/**
+ * 回放专属：己方手牌区（Issue #87 改为独立卡片区块，与下方牌库列表明显区分）。
+ * 标题显示手牌总数，本帧新抓牌标 +NEW，同名多张按 ×N 展示。
+ */
 export function ReplayPlayerHandSection() {
   const { t } = useTranslation();
   const frame = useReplayStore((s) => s.frame);
@@ -28,45 +31,49 @@ export function ReplayPlayerHandSection() {
     [delta.addedPlayer]
   );
   const entries = useMemo(() => {
-    const hand = snapshot?.playerHand ?? [];
-    const rows = hand
-      .map((card) => cardCache[card.arenaId])
-      .filter((card): card is CardMeta => Boolean(card))
-      .map((card) => ({
-        card,
-        initialCount: 1,
-        remainingCount: 1,
-        drawProbability: 0,
-        justChanged: addedIds.has(card.arenaId)
-          ? ("added" as const)
-          : undefined,
-      }));
+    const rows = (snapshot?.playerHand ?? [])
+      .map((entry) => {
+        const card = cardCache[entry.arenaId];
+        if (!card) {
+          return null;
+        }
+        return {
+          card,
+          count: Math.max(entry.initialCount, entry.remainingCount, 1),
+        };
+      })
+      .filter((row): row is { card: CardMeta; count: number } => row !== null);
     return sortDeckEntries(rows);
-  }, [snapshot, cardCache, addedIds]);
+  }, [snapshot, cardCache]);
   const handCount = snapshot?.playerHand?.reduce(
-    (sum, card) => sum + card.remainingCount,
+    (sum, card) => sum + Math.max(card.remainingCount, card.initialCount, 1),
     0
   ) ?? 0;
 
   return (
-    <div className="space-y-1 border-t border-hairline pt-2">
-      <Hotzone id="replay-player-hand-header" className="px-1">
+    <div className="space-y-1.5 rounded-lg border border-accent-trick/30 bg-accent-trick/[0.06] p-1.5">
+      <Hotzone id="replay-player-hand-header" hoverHighlight={false}>
         <button
           type="button"
           onClick={() => setCollapsed((value) => !value)}
           className="flex w-full items-center justify-between gap-2 text-left"
         >
-          <span className="flex items-center gap-1 text-[10px] font-semibold text-text-secondary">
-            <Sparkles className="h-3 w-3 text-accent-trick" />
+          <span className="flex items-center gap-1 text-[10px] font-semibold text-accent-trick">
+            <Sparkles className="h-3 w-3" />
             {t("overlay.replay.playerHand")}
-          </span>
-          <span className="flex items-center gap-1 text-[10px] tabular-nums">
-            <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-text-secondary">
+            <span className="rounded-full bg-accent-trick/15 px-1.5 py-0.5 tabular-nums">
               {handCount}
             </span>
+          </span>
+          <span className="flex items-center gap-1 text-[10px] tabular-nums">
             {delta.addedPlayer.length > 0 && (
               <span className="rounded-full bg-accent-picked/20 px-1.5 py-0.5 text-accent-picked">
                 +{delta.addedPlayer.length} {t("overlay.replay.newBadge")}
+              </span>
+            )}
+            {delta.removedPlayer.length > 0 && (
+              <span className="rounded-full bg-threat-A/20 px-1.5 py-0.5 text-threat-A">
+                −{delta.removedPlayer.length}
               </span>
             )}
             {collapsed ? (
@@ -78,7 +85,7 @@ export function ReplayPlayerHandSection() {
         </button>
       </Hotzone>
       {!collapsed && (
-        <div className="overlay-scroll max-h-[220px] space-y-1 overflow-y-auto pr-0.5">
+        <div className="overlay-scroll max-h-[200px] space-y-1 overflow-y-auto pr-0.5">
           {entries.length === 0 ? (
             <div className="rounded-lg border border-dashed border-hairline px-2 py-2 text-center text-[10px] text-text-secondary">
               {t("overlay.replay.noCards")}
@@ -90,7 +97,10 @@ export function ReplayPlayerHandSection() {
                 hoverId={`replay-hand-${entry.card.arenaId}`}
                 card={entry.card}
                 context="match"
-                justChanged={entry.justChanged}
+                rightText={entry.count > 1 ? `×${entry.count}` : undefined}
+                justChanged={
+                  addedIds.has(entry.card.arenaId) ? "added" : undefined
+                }
               />
             ))
           )}
@@ -117,8 +127,8 @@ export function ReplayOpponentHandSection() {
   const hiddenSlots = Math.max(0, count - revealedCards.length);
 
   return (
-    <div className="space-y-1 border-t border-hairline pt-2">
-      <Hotzone id="replay-opponent-hand-header" className="px-1">
+    <div className="space-y-1.5 rounded-lg border border-hairline bg-black/25 p-1.5">
+      <Hotzone id="replay-opponent-hand-header" hoverHighlight={false}>
         <button
           type="button"
           onClick={() => setCollapsed((value) => !value)}
@@ -127,11 +137,11 @@ export function ReplayOpponentHandSection() {
           <span className="flex items-center gap-1 text-[10px] font-semibold text-text-secondary">
             <Layers className="h-3 w-3 text-accent-pick" />
             {t("overlay.replay.opponentHand")}
-          </span>
-          <span className="flex items-center gap-1 text-[10px] tabular-nums">
-            <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-text-secondary">
+            <span className="rounded-full bg-white/10 px-1.5 py-0.5 tabular-nums">
               {count}
             </span>
+          </span>
+          <span className="flex items-center gap-1 text-[10px] tabular-nums">
             {delta.opponentDelta !== 0 && (
               <span
                 className={`rounded-full px-1.5 py-0.5 ${
@@ -155,7 +165,7 @@ export function ReplayOpponentHandSection() {
       {!collapsed && (
         <div className="space-y-1">
           {revealedCards.length > 0 && (
-            <div className="overlay-scroll max-h-[160px] space-y-1 overflow-y-auto pr-0.5">
+            <div className="overlay-scroll max-h-[140px] space-y-1 overflow-y-auto pr-0.5">
               {revealedCards.map((card) => (
                 <CardBar
                   key={`replay-opp-revealed-${card.arenaId}`}

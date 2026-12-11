@@ -21,6 +21,7 @@ import { mergeOpponentCards } from "@/lib/opponentCards";
 import { DraggableOverlayPanel } from "./DraggableOverlayPanel";
 import { Hotzone } from "./Hotzone";
 import { ReplayOpponentHandSection } from "./ReplayHandSections";
+import { ReplayOpponentZones } from "./ReplayZoneSections";
 import { ThreatTricksSection } from "./ThreatTricksSection";
 
 export function OpponentPanel() {
@@ -124,6 +125,9 @@ export function OpponentPanel() {
 
         {/* 回放专属：对手手牌变化区（仅回放模式挂载） */}
         {isReplay && <ReplayOpponentHandSection />}
+
+        {/* 回放专属：对手战场/坟场/放逐紧凑列表 */}
+        {isReplay && <ReplayOpponentZones />}
 
         {/* 区块 2：牌库信息（筛选 + 明牌列表，独立折叠） */}
         <div className="space-y-2 border-t border-hairline pt-2">

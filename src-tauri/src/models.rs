@@ -506,11 +506,17 @@ pub struct MatchLiveSnapshot {
     /// Issue #82：己方手牌（仅回放/调试消费；live 面板暂不依赖）。
     #[serde(default)]
     pub player_hand: Vec<MatchLiveCardCount>,
+    /// Issue #87：己方战场（回放信息区消费；live 面板保持现状）。
+    #[serde(default)]
+    pub player_battlefield: Vec<MatchLiveCardCount>,
     pub opponent_played: Vec<MatchLiveCardCount>,
     pub player_graveyard: Vec<MatchLiveCardCount>,
     pub player_exile: Vec<MatchLiveCardCount>,
     pub opponent_graveyard: Vec<MatchLiveCardCount>,
     pub opponent_exile: Vec<MatchLiveCardCount>,
+    /// Issue #87：对手战场（回放信息区消费）。
+    #[serde(default)]
+    pub opponent_battlefield: Vec<MatchLiveCardCount>,
     pub opponent_hand_count: i32,
     pub opponent_revealed_hand_grp_ids: Vec<i32>,
     pub opponent_open_mana_total: i32,

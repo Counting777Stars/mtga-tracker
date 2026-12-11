@@ -189,7 +189,11 @@
       "newBadge": "NEW",
       "noCards": "暂无手牌",
       "revealed": "已明牌",
-      "hiddenSlots": "暗牌 {{count}}"
+      "hiddenSlots": "暗牌 {{count}}",
+      "battlefield": "战场",
+      "graveyard": "坟场",
+      "exile": "放逐",
+      "deckSection": "牌库 · {{count}}"
     }
   },
   "health": {
@@ -429,7 +433,10 @@
       "noFrame": "选择一局开始回放",
       "stopForced": "真实对局已开始，回放自动退出",
       "archiveOnly": "仅 Tauri 桌面环境可用",
-      "loading": "处理中…"
+      "loading": "处理中…",
+      "pageInfo": "第 {{page}}/{{pages}} 页 · 共 {{count}} 条",
+      "prevPage": "上一页",
+      "nextPage": "下一页"
     },
     "title": "开发者调试台",
     "subtitle": "仅开发者模式可见：驱动真实悬浮窗、对照数据口径、查看诊断信息。",

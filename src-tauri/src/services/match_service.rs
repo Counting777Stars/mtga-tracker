@@ -19,6 +19,7 @@ use crate::log_parser::watcher::PlayerLogWatcher;
 use crate::models::{ManualOpenManaPayload, MatchLiveSnapshot};
 
 use super::draft_tracker::DraftTracker;
+use super::history_gate::HistoryGate;
 use super::replay_archive::ReplayArchive;
 use super::replay_service::ReplayEngine;
 use super::replay_session::ReplayService;
@@ -133,21 +134,37 @@ impl MatchService {
         let mut last_in_match = initial.in_match;
         let mut last: Option<MatchLiveSnapshot> = Some(initial);
 
+        // Issue #87：启动时若 Player.log 已很大，watcher 会分块追读历史；记录初始长度，
+        // 历史阶段内只重建引擎状态，不落库/不归档/不喂 draft（否则旧完赛会被反复归档）。
+        let startup_len = std::fs::metadata(&self.log_path)
+            .map(|meta| meta.len())
+            .unwrap_or(0);
+        let mut history_gate = HistoryGate::new(startup_len);
+
         while !self.shutdown.load(Ordering::Acquire) {
+            let offset_before = watcher.offset();
             match watcher.poll() {
                 Ok(batch) => {
+                    let historical = history_gate.observe(offset_before, batch.restarted);
                     let outcome = pump.ingest(&batch);
-                    // Issue #82 PR 82-1：累积当前对局白名单原始日志，MatchCompleted 时归档。
-                    // 完赛批次 `outcome.match_id` 已被引擎清空，由 `observe_outcome` 回退到
-                    // `completed.last().match_id`；重启清缓冲也在其内部先于累积执行。
-                    replay_archive.observe_outcome(&batch, &outcome);
-                    // Phase 4A-4：同一批日志交给草稿解析/落库（独立于对局状态机）。
-                    if outcome.restarted {
-                        draft.reset();
-                    }
-                    for line in &batch.lines {
-                        if let Err(err) = draft.ingest_line(line, Utc::now().timestamp()) {
-                            warn!(error = %err.message, "draft persistence failed");
+                    if historical {
+                        // 引擎照常重建状态；丢弃历史完赛并清掉历史起始时间，避免污染 live 时长。
+                        if !outcome.completed.is_empty() {
+                            pump.clear_started();
+                        }
+                    } else {
+                        // Issue #82 PR 82-1：累积当前对局白名单原始日志，MatchCompleted 时归档。
+                        // 完赛批次 `outcome.match_id` 已被引擎清空，由 `observe_outcome` 回退到
+                        // `completed.last().match_id`；重启清缓冲也在其内部先于累积执行。
+                        replay_archive.observe_outcome(&batch, &outcome);
+                        // Phase 4A-4：同一批日志交给草稿解析/落库（独立于对局状态机）。
+                        if outcome.restarted {
+                            draft.reset();
+                        }
+                        for line in &batch.lines {
+                            if let Err(err) = draft.ingest_line(line, Utc::now().timestamp()) {
+                                warn!(error = %err.message, "draft persistence failed");
+                            }
                         }
                     }
                     if batch.dropped_lines > 0 {
@@ -172,10 +189,12 @@ impl MatchService {
                     if let Ok(mut guard) = self.last_state.lock() {
                         *guard = Some(pump.state().clone());
                     }
-                    for completed in &outcome.completed {
-                        self.persist(completed, pump.started());
-                        if let Err(err) = replay_archive.archive_completed(completed) {
-                            warn!(error = %err.message, "replay archive write failed");
+                    if !historical {
+                        for completed in &outcome.completed {
+                            self.persist(completed, pump.started());
+                            if let Err(err) = replay_archive.archive_completed(completed) {
+                                warn!(error = %err.message, "replay archive write failed");
+                            }
                         }
                     }
                     if !outcome.completed.is_empty() {
