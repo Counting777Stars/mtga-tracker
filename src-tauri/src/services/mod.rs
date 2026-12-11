@@ -1,6 +1,7 @@
 //! Long-running services that bridge pure logic (`engine`/`log_parser`) with the Tauri runtime.
 
 pub mod draft_tracker;
+pub(crate) mod history_gate;
 pub mod limited_ratings_service;
 pub mod match_service;
 pub(crate) mod replay_archive;

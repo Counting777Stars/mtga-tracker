@@ -89,11 +89,13 @@ pub fn build_snapshot(
         player_lands_remaining,
         player_deck,
         player_hand,
+        player_battlefield: own_zone_cards(state.my_zones.get("battlefield")),
         opponent_played,
         player_graveyard: own_zone_cards(state.my_zones.get("graveyard")),
         player_exile: own_zone_cards(state.my_zones.get("exile")),
         opponent_graveyard: opponent_zone_cards(state, "graveyard"),
         opponent_exile: opponent_zone_cards(state, "exile"),
+        opponent_battlefield: opponent_zone_cards(state, "battlefield"),
         opponent_hand_count: state.opponent_hand_total,
         opponent_revealed_hand_grp_ids: revealed,
         opponent_open_mana_total: state.opponent_open_mana_total,
@@ -301,11 +303,13 @@ fn snapshot_tempdir() -> tempfile::TempDir {
             player_lands_remaining: 17,
             player_deck: deck.into_iter().map(|(id, left)| card(id, left)).collect(),
             player_hand: Vec::new(),
+            player_battlefield: Vec::new(),
             opponent_played: played.into_iter().map(|id| card(id, 0)).collect(),
             player_graveyard: Vec::new(),
             player_exile: Vec::new(),
             opponent_graveyard: Vec::new(),
             opponent_exile: Vec::new(),
+            opponent_battlefield: Vec::new(),
             opponent_hand_count: 0,
             opponent_revealed_hand_grp_ids: Vec::new(),
             opponent_open_mana_total: 0,
@@ -315,6 +319,34 @@ fn snapshot_tempdir() -> tempfile::TempDir {
             last_result: String::new(),
             threat_prediction: None,
         }
+    }
+
+    #[test]
+    fn battlefield_sections_follow_engine_zones() {
+        let tmp = snapshot_tempdir();
+        let db = Database::open(&tmp.path().join("snapshot-battlefield.sqlite")).expect("open db");
+        let mut state = MatchState::default();
+        state.my_zones.insert(
+            "battlefield".to_string(),
+            std::collections::BTreeMap::from([(101, 2), (102, 1)]),
+        );
+        state.opponent_played_cards = vec![
+            OpponentPlayed { grp_id: 21, count: 1, zone: "battlefield".to_string() },
+            OpponentPlayed { grp_id: 22, count: 1, zone: "graveyard".to_string() },
+        ];
+        let snapshot = super::build_snapshot(
+            &db,
+            &state,
+            &std::collections::BTreeMap::new(),
+            None,
+            ManualOpenManaPayload::default(),
+            None,
+            None,
+        );
+        let player_ids: Vec<i64> = snapshot.player_battlefield.iter().map(|c| c.arena_id).collect();
+        let opponent_ids: Vec<i64> = snapshot.opponent_battlefield.iter().map(|c| c.arena_id).collect();
+        assert_eq!(player_ids, vec![101, 102]);
+        assert_eq!(opponent_ids, vec![21]);
     }
 
     #[test]

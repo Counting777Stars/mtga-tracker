@@ -42,8 +42,8 @@ pub const REPLAY_FRAME_EVENT: &str = "overlay:replay_frame";
 pub const REPLAY_CONTROL_EVENT: &str = "overlay:replay_control";
 pub const REPLAY_FORCE_STOP_EVENT: &str = "replay_force_stop";
 
-/// 回放帧间隔（1x 速度）；倍速在 0.25x–8x 之间钳制。
-const BASE_FRAME_INTERVAL_MS: f64 = 160.0;
+/// 回放帧间隔（1x 速度 = 1 秒/帧）；倍速在 0.25x–8x 之间钳制（Issue #87 用户口径）。
+const BASE_FRAME_INTERVAL_MS: f64 = 1000.0;
 
 #[derive(Debug, Clone)]
 struct Session {
@@ -281,7 +281,8 @@ impl ReplayService {
         {
             let mut shared = self.lock();
             shared.session = Some(session);
-            shared.playing = true;
+            // Issue #87：默认暂停，由用户显式点播放（避免一进回放就自动跑）。
+            shared.playing = false;
             shared.speed = 1.0;
             shared.generation = shared.generation.wrapping_add(1);
         }
