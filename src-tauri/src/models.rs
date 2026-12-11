@@ -503,36 +503,6 @@ impl Default for AppPreferences {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct DraftReplayPickSample {
-    pub pack_number: i64,
-    pub pick_number: i64,
-    pub picked_arena_id: i64,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct DraftReplaySessionSummary {
-    pub event_name: String,
-    pub set_code: String,
-    pub draft_type: String,
-    pub pick_count: i64,
-    pub pool_count: usize,
-    pub sample_picks: Vec<DraftReplayPickSample>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct DraftReplaySummary {
-    pub sessions: Vec<DraftReplaySessionSummary>,
-    pub idempotent_ok: bool,
-    pub no_draft_sessions: bool,
-    pub line_count: usize,
-    pub official_session_count: i64,
-    pub official_pick_count: i64,
-}
-
 /// Per-card live counter pushed to the overlay.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]

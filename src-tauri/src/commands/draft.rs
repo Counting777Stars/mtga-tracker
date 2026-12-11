@@ -13,13 +13,40 @@ use tauri::State;
 
 use crate::db::{draft_repo, Database};
 use crate::error::AppError;
-use crate::models::{
-    DraftReplayPickSample, DraftReplaySessionSummary, DraftReplaySummary,
-};
 use crate::services::DraftTracker;
 use crate::state::AppState;
 
 const MAX_REPLAY_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftReplayPickSample {
+    pub pack_number: i64,
+    pub pick_number: i64,
+    pub picked_arena_id: i64,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftReplaySessionSummary {
+    pub event_name: String,
+    pub set_code: String,
+    pub draft_type: String,
+    pub pick_count: i64,
+    pub pool_count: usize,
+    pub sample_picks: Vec<DraftReplayPickSample>,
+}
+
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DraftReplaySummary {
+    pub sessions: Vec<DraftReplaySessionSummary>,
+    pub idempotent_ok: bool,
+    pub no_draft_sessions: bool,
+    pub line_count: usize,
+    pub official_session_count: i64,
+    pub official_pick_count: i64,
+}
 
 fn replay_once(db: &Arc<Database>, path: &PathBuf) -> Result<(usize, HashMap<String, i64>), AppError> {
     let file = File::open(path).map_err(|e| AppError::io(e.to_string()))?;
