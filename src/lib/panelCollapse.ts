@@ -1,15 +1,22 @@
 /**
- * Issue #65：双方牌库面板折叠状态（Overlay 本地持久化）。
- * 不写入 overlay_layout_config / SQLite；Dashboard 预览使用默认展开。
+ * Issue #65 / #69：Overlay 面板折叠状态（本地持久化）。
+ *
+ * - `playerDeck`：玩家侧整块面板折叠（#65 PR-A 行为不变）；
+ * - `opponentThreat` / `opponentDeck`：对手侧的威胁分析+互动 / 牌库信息两个独立子区；
+ * - 旧版本 `opponent` 键在读取时忽略，零 schema/IPC 变更。
  */
 export const PANEL_COLLAPSE_STORAGE_KEY = "mtga_tracker_panel_collapsed_v1";
 
-export type CollapsiblePanelKey = "playerDeck" | "opponent";
+export type CollapsiblePanelKey =
+  | "playerDeck"
+  | "opponentThreat"
+  | "opponentDeck";
 export type PanelCollapseState = Record<CollapsiblePanelKey, boolean>;
 
 const DEFAULT_STATE: PanelCollapseState = {
   playerDeck: false,
-  opponent: false,
+  opponentThreat: false,
+  opponentDeck: false,
 };
 
 type ReadonlyStorage = Pick<Storage, "getItem">;
@@ -33,7 +40,8 @@ export function loadPanelCollapseState(
     const record = parsed as Record<string, unknown>;
     return {
       playerDeck: record.playerDeck === true,
-      opponent: record.opponent === true,
+      opponentThreat: record.opponentThreat === true,
+      opponentDeck: record.opponentDeck === true,
     };
   } catch {
     return { ...DEFAULT_STATE };
@@ -59,7 +67,13 @@ export function savePanelCollapseState(
   return next;
 }
 
-/** 面板 key → 折叠状态键（仅两个主面板可折叠；Draft brief 不参与）。 */
-export function isCollapsiblePanel(panel: string): panel is CollapsiblePanelKey {
-  return panel === "playerDeck" || panel === "opponent";
+/** 旧 `opponent` 键已拆分为 `opponentThreat` / `opponentDeck`，读取时忽略。 */
+export function isCollapsiblePanel(
+  panel: string
+): panel is CollapsiblePanelKey {
+  return (
+    panel === "playerDeck" ||
+    panel === "opponentThreat" ||
+    panel === "opponentDeck"
+  );
 }

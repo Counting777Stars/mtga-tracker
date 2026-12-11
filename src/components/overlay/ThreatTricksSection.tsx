@@ -1,9 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDown, ChevronUp, Zap } from "lucide-react";
 import { CardBar } from "@/components/card/CardBar";
 import { Hotzone } from "@/components/overlay/Hotzone";
 import { setManualOpenMana, isTauriRuntime } from "@/lib/tauri";
+import {
+  loadPanelCollapseState,
+  savePanelCollapseState,
+} from "@/lib/panelCollapse";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { useMatchStore } from "@/stores/matchStore";
 import type { ManaColor, ThreatTier } from "@/types/tracker";
@@ -33,6 +37,8 @@ function clampTotal(total: number): number {
  * - 自动模式：对手未横置地开放费用 > 0 时自动展开；0 费可折叠为单行。
  * - 手动模式：WUBRG 圆点 / 费用步进 / Auto 复位（live 走 `set_manual_open_mana` IPC，
  *   Mock 走 matchStore 的本地 Mock 动作）。
+ * - Issue #69：折叠状态持久化到 localStorage（`opponentThreat`），默认展开；用户手动
+ *   折叠后不再因留费变化自动弹开（旧 0→>0 自动展开副作用已移除）。
  * - 威胁/互动数据来自 4A-2 的 `threatPrediction`，经 `matchAdapter` 派生；17Lands 署名
  *   在数据来源为 `17lands` 时显示。
  */
@@ -47,19 +53,24 @@ export function ThreatTricksSection() {
   const mana = match.opponentOpenMana;
   const threats = match.opponentThreats;
   const tricks = match.limitedTricks;
-  const [expanded, setExpanded] = useState(
-    () => mana.totalOpenMana > 0 || !mana.isAutoMode
+  const [collapsed, setCollapsed] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      loadPanelCollapseState(window.localStorage).opponentThreat
   );
+  const expanded = !collapsed;
 
-  // 仅在「无留费 → 有留费 / 进入手动」的跃迁时自动展开；留费数值抖动不重置用户的折叠。
-  const prevSignalRef = useRef(mana.totalOpenMana > 0 || !mana.isAutoMode);
-  useEffect(() => {
-    const signal = mana.totalOpenMana > 0 || !mana.isAutoMode;
-    if (signal && !prevSignalRef.current) {
-      setExpanded(true);
-    }
-    prevSignalRef.current = signal;
-  }, [mana.totalOpenMana, mana.isAutoMode]);
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    savePanelCollapseState(
+      "opponentThreat",
+      next,
+      typeof window !== "undefined" ? window.localStorage : null
+    );
+    // 折叠会卸载手动留费/威胁列表热区，必须立刻重同步。
+    requestHotzoneResync();
+  };
 
   const resyncKey = `${expanded}:${threats.length}:${tricks.length}:${mana.totalOpenMana}:${mana.isAutoMode}`;
   useEffect(() => {
@@ -129,7 +140,7 @@ export function ThreatTricksSection() {
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
-            onClick={() => setExpanded((current) => !current)}
+            onClick={toggleCollapsed}
             aria-expanded={expanded}
             aria-controls="threat-tricks-content"
             className="flex min-w-0 flex-1 items-center gap-1.5 text-left text-[10px] font-semibold text-text-secondary transition-colors hover:text-text-primary"
@@ -138,6 +149,12 @@ export function ThreatTricksSection() {
             <span className="truncate">{t("overlay.threatSection.title")}</span>
             <span className="shrink-0 rounded-full bg-white/10 px-1.5 py-0.5 tabular-nums">
               {t("overlay.openManaLabel", { total: mana.totalOpenMana })}
+            </span>
+            <span className="shrink-0 text-[9px] text-text-secondary/80">
+              {t("overlay.threatSection.headerCounts", {
+                threats: threats.length,
+                tricks: tricks.length,
+              })}
             </span>
             {!mana.isAutoMode && (
               <span className="shrink-0 rounded-full bg-accent-trick/15 px-1.5 py-0.5 text-[9px] text-accent-trick">
@@ -150,13 +167,6 @@ export function ThreatTricksSection() {
               <ChevronDown className="h-3 w-3 shrink-0" />
             )}
           </button>
-          {!expanded && tricks.length > 0 && (
-            <span className="shrink-0 text-[9px] text-accent-trick">
-              {t("overlay.threatSection.collapsedTricks", {
-                count: tricks.length,
-              })}
-            </span>
-          )}
         </div>
 
         {expanded && (
