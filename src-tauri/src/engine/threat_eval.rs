@@ -240,7 +240,7 @@ fn push_trick_reason(reasons: &mut Vec<ThreatPredictionReason>, key: &str) {
     });
 }
 
-fn trick_reasons(card: &CardProfile, rating: Option<&RatingProfile>) -> Vec<ThreatPredictionReason> {
+pub(crate) fn trick_reasons(card: &CardProfile, rating: Option<&RatingProfile>) -> Vec<ThreatPredictionReason> {
     let mut reasons = Vec::new();
 
     // 按 Issue #72/#77 规范的战术优先级输出功能类标签；仅命中 8 类中的第 1 个会用于行内 pill。

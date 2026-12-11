@@ -43,6 +43,7 @@ use crate::commands::{
     save_overlay_appearance, save_overlay_layout,
     set_app_preferences, set_export_dir, set_interactive_hotzones, set_manual_open_mana,
     set_match_deck_view, set_meta_snapshot_url,
+    set_selected_archetype,
     set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window, sync_limited_set,
     sync_local_and_mtgch, sync_meta_snapshot,
     toggle_overlay_window,
@@ -223,6 +224,7 @@ pub fn run() {
                 paths.app_data_dir.join("replays"),
                 Arc::clone(&replay_service),
                 Arc::clone(&threat_service),
+                Arc::clone(&meta_snapshot),
             ));
             match_service.start();
 
@@ -321,6 +323,7 @@ pub fn run() {
             get_meta_snapshot_status,
             sync_meta_snapshot,
             set_meta_snapshot_url,
+            set_selected_archetype,
             retry_missing_card_images,
             lookup_card,
             lookup_cards_batch,

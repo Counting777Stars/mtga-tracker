@@ -106,6 +106,123 @@ pub struct MetaSnapshotEnvelope {
     pub sample_size: i64,
 }
 
+/// Full per-format snapshot used by the 4B-2 archetype/threat engine.
+///
+/// `source/license/attribution` are kept for the UI attribution pass; the engine
+/// only consumes the aggregate rates.
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MetaSnapshotFile {
+    pub schema_version: u32,
+    pub format: String,
+    pub generated_at: i64,
+    #[serde(default)]
+    pub source: String,
+    #[serde(default)]
+    pub license: String,
+    #[serde(default)]
+    pub attribution: String,
+    #[serde(default)]
+    pub quality: String,
+    #[serde(default)]
+    pub sample_size: i64,
+    #[serde(default)]
+    pub archetypes: Vec<MetaArchetype>,
+    #[serde(default)]
+    pub staples: Vec<MetaStaple>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MetaArchetype {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub meta_share: f64,
+    #[serde(default)]
+    pub signature_cards: Vec<MetaCardRate>,
+    #[serde(default)]
+    pub mainboard_cards: Vec<MetaCardRate>,
+    #[serde(default)]
+    pub sideboard_cards: Vec<MetaCardRate>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MetaCardRate {
+    pub name_en: String,
+    #[serde(default)]
+    pub inclusion_rate: f64,
+    #[serde(default)]
+    pub avg_copies: Option<f64>,
+}
+
+#[derive(Debug, Clone, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct MetaStaple {
+    pub name_en: String,
+    #[serde(default)]
+    pub inclusion_rate: f64,
+}
+
+/// Parse a cached per-format payload and validate the aggregate schema.
+pub fn parse_snapshot(payload_json: &str) -> Result<MetaSnapshotFile, String> {
+    let snapshot: MetaSnapshotFile = serde_json::from_str(payload_json)
+        .map_err(|err| format!("meta snapshot is not valid JSON: {err}"))?;
+    if snapshot.schema_version != META_SCHEMA_VERSION {
+        return Err(format!(
+            "snapshot schemaVersion {} is not supported (expected {META_SCHEMA_VERSION})",
+            snapshot.schema_version
+        ));
+    }
+    if snapshot.format.trim().is_empty() {
+        return Err("snapshot format must not be empty".to_string());
+    }
+    if snapshot.generated_at <= 0 {
+        return Err("snapshot generatedAt must be positive".to_string());
+    }
+    if !snapshot.quality.is_empty() && !is_known_quality(&snapshot.quality) {
+        return Err(format!("unknown snapshot quality {:?}", snapshot.quality));
+    }
+    if snapshot.sample_size < 0 {
+        return Err("snapshot sampleSize must be non-negative".to_string());
+    }
+    for archetype in &snapshot.archetypes {
+        if archetype.id.trim().is_empty() || archetype.name.trim().is_empty() {
+            return Err("archetype id/name must not be empty".to_string());
+        }
+        if !valid_rate(archetype.meta_share) {
+            return Err(format!("archetype {} metaShare is out of range", archetype.id));
+        }
+        for card in archetype
+            .mainboard_cards
+            .iter()
+            .chain(archetype.sideboard_cards.iter())
+            .chain(archetype.signature_cards.iter())
+        {
+            if card.name_en.trim().is_empty() {
+                return Err(format!("archetype {} has an empty card name", archetype.id));
+            }
+            if !valid_rate(card.inclusion_rate) {
+                return Err(format!(
+                    "archetype {} card {} inclusionRate is out of range",
+                    archetype.id, card.name_en
+                ));
+            }
+        }
+    }
+    for staple in &snapshot.staples {
+        if staple.name_en.trim().is_empty() || !valid_rate(staple.inclusion_rate) {
+            return Err("historic_brawl staple name/inclusionRate is invalid".to_string());
+        }
+    }
+    Ok(snapshot)
+}
+
+fn valid_rate(value: f64) -> bool {
+    value.is_finite() && (0.0..=1.0).contains(&value)
+}
+
 fn is_known_quality(value: &str) -> bool {
     matches!(
         value,
@@ -175,7 +292,9 @@ pub fn validate_format(payload: &MetaSnapshotEnvelope, expected_format: &str) ->
 
 #[cfg(test)]
 mod tests {
-    use super::{validate_format, validate_manifest, MetaSnapshotEnvelope};
+    use super::{
+        parse_snapshot, validate_format, validate_manifest, MetaSnapshotEnvelope,
+    };
 
     fn manifest_json() -> &'static str {
         r#"{
@@ -227,5 +346,45 @@ mod tests {
         )
         .expect("parse");
         validate_format(&payload, "historic").expect("valid");
+    }
+
+    #[test]
+    fn parse_snapshot_reads_archetypes_and_staples() {
+        let snapshot = parse_snapshot(
+            r#"{
+              "schemaVersion": 1,
+              "format": "standard",
+              "generatedAt": 1700000000,
+              "source": "MTGTop8",
+              "license": "aggregate-only",
+              "attribution": "https://mtgtop8.com/format?f=ST",
+              "quality": "direct",
+              "sampleSize": 64,
+              "archetypes": [{
+                "id": "a1", "name": "Azorius Aggro", "metaShare": 0.25,
+                "signatureCards": [{"nameEn": "Elite Vanguard", "inclusionRate": 0.9, "avgCopies": 4.0}],
+                "mainboardCards": [{"nameEn": "Elite Vanguard", "inclusionRate": 0.9}],
+                "sideboardCards": [{"nameEn": "Spell Pierce", "inclusionRate": 0.4}]
+              }],
+              "staples": []
+            }"#,
+        )
+        .expect("parse");
+        assert_eq!(snapshot.format, "standard");
+        assert_eq!(snapshot.archetypes.len(), 1);
+        assert_eq!(snapshot.archetypes[0].mainboard_cards[0].name_en, "Elite Vanguard");
+        assert_eq!(snapshot.archetypes[0].mainboard_cards[0].inclusion_rate, 0.9);
+    }
+
+    #[test]
+    fn parse_snapshot_rejects_invalid_rates_and_empty_format() {
+        assert!(parse_snapshot(
+            r#"{"schemaVersion":1,"format":"standard","generatedAt":1700000000,"quality":"direct","sampleSize":1,"archetypes":[{"id":"a","name":"A","metaShare":1.5}]}"#
+        )
+        .is_err());
+        assert!(parse_snapshot(
+            r#"{"schemaVersion":1,"format":"","generatedAt":1700000000,"quality":"none","sampleSize":0}"#
+        )
+        .is_err());
     }
 }
