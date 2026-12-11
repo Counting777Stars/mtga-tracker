@@ -23,6 +23,7 @@ export function PlayerDeckPanel() {
   const { t } = useTranslation();
   const match = useMatchStore((s) => s.matchState);
   const safeHeight = useLayoutStore((s) => s.gameRect.safeViewport.height);
+  const isEditMode = useLayoutStore((s) => s.isEditMode);
   const panelWidth = useAppearanceStore((s) => s.appearance.panelWidth);
 
   const [category, setCategory] = useState<DeckFilterCategory>("all");
@@ -35,6 +36,10 @@ export function PlayerDeckPanel() {
   const [overflowing, setOverflowing] = useState(false);
 
   const toggleCollapsed = () => {
+    if (isEditMode) {
+      // 编辑态整块 Header 让给拖拽，避免一拖就误折叠。
+      return;
+    }
     const next = !collapsed;
     setCollapsed(next);
     savePanelCollapseState(
@@ -112,31 +117,31 @@ export function PlayerDeckPanel() {
             id="player-deck-header"
             className="flex items-center justify-between gap-2"
           >
-            <span className="truncate text-xs font-semibold text-text-primary">
-              {t("overlay.playerDeckTitle")}
-            </span>
-            <div className="flex shrink-0 items-center gap-1 text-[10px] tabular-nums">
-              <span className="rounded-full bg-white/10 px-1.5 py-0.5 font-semibold text-text-primary">
-                {t("overlay.libraryCount", { count: lib })}
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              aria-label={t(
+                collapsed ? "overlay.panelExpand" : "overlay.panelCollapse"
+              )}
+              onClick={toggleCollapsed}
+              className={`flex w-full min-w-0 items-center justify-between gap-2 text-left ${
+                isEditMode ? "pointer-events-none" : ""
+              }`}
+            >
+              <span className="min-w-0 truncate text-xs font-semibold text-text-primary">
+                {t("overlay.playerDeckTitle")}
               </span>
-              <button
-                type="button"
-                aria-expanded={!collapsed}
-                aria-label={t(
-                  collapsed
-                    ? "overlay.panelExpand"
-                    : "overlay.panelCollapse"
-                )}
-                onClick={toggleCollapsed}
-                className="flex h-4 w-4 items-center justify-center rounded text-text-secondary transition-colors hover:bg-white/10 hover:text-text-primary"
-              >
+              <span className="flex shrink-0 items-center gap-1 text-[10px] tabular-nums">
+                <span className="rounded-full bg-white/10 px-1.5 py-0.5 font-semibold text-text-primary">
+                  {t("overlay.libraryCount", { count: lib })}
+                </span>
                 {collapsed ? (
-                  <ChevronDown className="h-3 w-3" />
+                  <ChevronDown className="h-3 w-3 text-text-secondary" />
                 ) : (
-                  <ChevronUp className="h-3 w-3" />
+                  <ChevronUp className="h-3 w-3 text-text-secondary" />
                 )}
-              </button>
-            </div>
+              </span>
+            </button>
           </Hotzone>
 
           {!collapsed && (
