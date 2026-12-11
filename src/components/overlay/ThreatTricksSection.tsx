@@ -74,6 +74,7 @@ export function ThreatTricksSection() {
     match.archetypeLocked,
     match.matchId,
     match.gameNumber,
+    match.metaFormatKey,
   ]);
   const sideboardBadge = t("overlay.threatSection.sideboardBadge");
   const [collapsed, setCollapsed] = useState(
