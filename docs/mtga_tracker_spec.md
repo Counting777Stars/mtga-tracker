@@ -437,6 +437,8 @@ CREATE TABLE IF NOT EXISTS draft_picks (
     picked_at       INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_draft_picks_session ON draft_picks(draft_id, pack_number, pick_number);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_draft_picks_unique
+    ON draft_picks(draft_id, pack_number, pick_number, picked_arena_id);
 
 CREATE TABLE IF NOT EXISTS app_settings (
     key             TEXT PRIMARY KEY,
@@ -704,7 +706,7 @@ export interface MatchOverlayState {
 
 * **4A-3 内嵌互动区**：`ThreatTricksSection` 嵌入 `OpponentPanel`（自动展开/折叠、live 手动留费覆盖、i18n/a11y），不新增独立挂件与布局锚点。
 
-* **4A-4 轮抓/现开落库**：`log_parser/draft_events.rs` + `db/draft_repo.rs` + schema v2 幂等约束；**sample-gated**：无真实轮抓/现开日志样本前不宣称完成（见 Issue #53）。
+* **4A-4 轮抓/现开落库**：`log_parser/draft.rs`（多行响应配对）+ `services/draft_tracker.rs`（幂等编排）+ `db/draft_repo.rs` + schema v2 唯一约束；Quick Draft 已用真实 42 抓脱敏 fixture 回放验证，Premier Draft / Sealed 的 `Draft.Notify` / `EventPlayerDraftMakePick` 仍 **sample-gated**（抓到真实样本后另开 Issue 扩展，不宣称完成）。
 
 * **验收标准**：限制赛对手留费变化时内嵌互动区自动展开/收缩并刷新威胁；高威胁单卡触发高亮与微提示；17Lands 缓存可手动刷新且失败不污染旧数据；完整轮抓与现开牌池准确落库（需真实样本验证）。
 
