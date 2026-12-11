@@ -102,6 +102,12 @@
     "hoverScore": "推荐分",
     "hoverSynergy": "协同分",
     "hoverAlsa": "ALSA",
+    "cardInsight": {
+      "noRating": "暂无 17Lands 评分",
+      "threat": "威胁评估",
+      "threatScore": "威胁分 {{score}}/99",
+      "tricks": "互动提示"
+    },
     "sortCmc": "费用",
     "sortType": "类型",
     "sortColor": "颜色",

@@ -45,6 +45,17 @@ const CARD_LOOKUP_BATCH_LIMIT = 250;
 const pendingCardIds = new Set<number>();
 let cardRequestToken = 0;
 
+// Issue #64：当前对局赛制键 → 17Lands 多赛制优先级提示；切换 Premier/Sealed 时刷新缓存评分。
+let currentFormatKey: string | null = null;
+let currentCardRatingKind: "premier" | "sealed" | null = null;
+
+function ratingFormatKind(formatKey: string | null | undefined): "premier" | "sealed" | null {
+  if (!formatKey || !formatKey.toLowerCase().startsWith("limited")) {
+    return null;
+  }
+  return formatKey.toLowerCase().includes("sealed") ? "sealed" : "premier";
+}
+
 // Issue #57：图片已随 CardMeta 缓存但本地图缺失时，按退避重新入队（新对局/手动重试重置）。
 // P2 优化：所有到期 arenaId 合并为一次批量 lookup，而不是每张卡各发一次 IPC。
 const imageRetryAttempts = new Map<number, number>();
@@ -130,7 +141,13 @@ async function requestImageRetry(
   }
   const lang = useSettingsStore.getState().preferredArtLang;
   try {
-    const items = await lookupCardsBatch(arenaIds, lang, true, manual);
+    const items = await lookupCardsBatch(
+      arenaIds,
+      lang,
+      true,
+      manual,
+      currentFormatKey ?? undefined
+    );
     if (items.length > 0) {
       useMatchStore.getState().hydrateCards(items);
     }
@@ -160,6 +177,8 @@ interface MatchStoreState {
   toggleLandsLast: () => void;
   loadDeckView: () => Promise<void>;
   ensureCards: (arenaIds: number[]) => void;
+  /** Issue #64：17Lands 评分同步 / 赛制切换后，按 set 重新回填 cardCache 评分。 */
+  refreshRatingsForSet: (setCode: string) => Promise<void>;
   /** Issue #57：手动重试所有「已缓存但无本地图」的卡。返回成功拿到元数据的数量。 */
   retryMissingImages: () => Promise<number>;
   refreshCardsForLang: (preferredArtLang: "zh" | "en") => Promise<void>;
@@ -391,7 +410,13 @@ async function loadCardsIntoStore(
     const batch = arenaIds.slice(offset, offset + CARD_LOOKUP_BATCH_LIMIT);
     for (const arenaId of batch) pendingCardIds.add(arenaId);
     try {
-      const items = await lookupCardsBatch(batch, preferredArtLang, true);
+      const items = await lookupCardsBatch(
+        batch,
+        preferredArtLang,
+        true,
+        undefined,
+        currentFormatKey ?? undefined
+      );
       if (token !== cardRequestToken) {
         return;
       }
@@ -417,6 +442,21 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
   tricksPool: MOCK_LIMITED_TRICKS_POOL.map((trick) => ({ ...trick })),
 
   applyMatchUpdate: (snapshot) => {
+    // Issue #64：记录当前赛制键；Premier↔Sealed 切换时用新优先级重查已缓存卡评分。
+    currentFormatKey = snapshot.formatKey || null;
+    const nextKind = ratingFormatKind(snapshot.formatKey);
+    if (
+      snapshot.inMatch &&
+      snapshot.setCode &&
+      nextKind &&
+      nextKind !== currentCardRatingKind
+    ) {
+      currentCardRatingKind = nextKind;
+      const setCode = snapshot.setCode;
+      queueMicrotask(() => {
+        void get().refreshRatingsForSet(setCode);
+      });
+    }
     if (snapshot.inMatch && snapshot.matchId !== lastImageMatchId) {
       // 新对局：重置图片退避计数，并给仍缺图的已缓存卡一轮新机会（Issue #57）。
       lastImageMatchId = snapshot.matchId;
@@ -622,6 +662,42 @@ export const useMatchStore = create<MatchStoreState>((set, get) => ({
       `requested=${ids.length} hydrated=${hydrated}`
     );
     return hydrated;
+  },
+
+  refreshRatingsForSet: async (setCode) => {
+    const normalized = setCode.trim().toUpperCase();
+    if (!normalized || !isTauriRuntime()) {
+      return;
+    }
+    const ids = Object.values(get().cardCache)
+      .filter((card) => card.setCode.trim().toUpperCase() === normalized)
+      .map((card) => card.arenaId);
+    if (ids.length === 0) {
+      return;
+    }
+    const lang = useSettingsStore.getState().preferredArtLang;
+    for (
+      let offset = 0;
+      offset < ids.length;
+      offset += CARD_LOOKUP_BATCH_LIMIT
+    ) {
+      const batch = ids.slice(offset, offset + CARD_LOOKUP_BATCH_LIMIT);
+      try {
+        const items = await lookupCardsBatch(
+          batch,
+          lang,
+          false,
+          false,
+          currentFormatKey ?? undefined
+        );
+        if (items.length > 0) {
+          get().hydrateCards(items);
+        }
+      } catch {
+        // 评分刷新是装饰性增强：失败保留旧评分，下次同步/对局再试。
+      }
+    }
+    recordDevtoolsEvent("ipc", "refresh_ratings_for_set", `${normalized} ids=${ids.length}`);
   },
 
   refreshCardsForLang: async (preferredArtLang) => {
