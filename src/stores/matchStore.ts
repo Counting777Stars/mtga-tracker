@@ -373,6 +373,8 @@ function collectMockArenaIds(
 export function collectSnapshotArenaIds(snapshot: MatchLiveSnapshot): number[] {
   const ids: number[] = [];
   for (const count of snapshot.playerDeck) ids.push(count.arenaId);
+  // Issue #82 PR 82-2：回放面板需要己方手牌卡面；live 快照也可能携带该字段。
+  for (const count of snapshot.playerHand ?? []) ids.push(count.arenaId);
   for (const count of snapshot.opponentPlayed) ids.push(count.arenaId);
   for (const entry of snapshot.playerGraveyard) ids.push(entry.arenaId);
   for (const entry of snapshot.playerExile) ids.push(entry.arenaId);

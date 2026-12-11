@@ -26,6 +26,7 @@ const DEBUG_HOTZONES_ENABLED = (() => {
 })();
 import { OpponentPanel } from "@/components/overlay/OpponentPanel";
 import { PlayerDeckPanel } from "@/components/overlay/PlayerDeckPanel";
+import { ReplayStatusCapsule } from "@/components/overlay/ReplayStatusCapsule";
 import { WaitingStatusCapsule } from "@/components/overlay/WaitingStatusCapsule";
 import {
   getLiveMatchSnapshot,
@@ -47,6 +48,7 @@ import {
   requestOverlayMatchAutoshow,
 } from "@/lib/tauri";
 import { overlayAppearanceCssVars } from "@/lib/overlayAppearance";
+import { useReplayOverlayBridge } from "@/lib/useReplayOverlayBridge";
 import { buildScenarioSnapshot } from "@/mock/matchScenarios";
 import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useDraftStore } from "@/stores/draftStore";
@@ -59,6 +61,7 @@ import {
   collectSnapshotArenaIds,
   useMatchStore,
 } from "@/stores/matchStore";
+import { useReplayStore } from "@/stores/replayStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import type { CalibrationState } from "@/types/tracker";
 
@@ -102,6 +105,10 @@ export function OverlayApp() {
   const hydratedArtLangRef = useRef<"zh" | "en" | null>(null);
   // Issue #65 PR-B：每个 match_id 只请求一次自动唤醒（后端再判手动隐藏/编辑态/前台）。
   const autoShowMatchRef = useRef<string | null>(null);
+  // Issue #82 PR 82-2：回放帧存在时面板改读回放快照（live store 不被污染）。
+  const replayFrame = useReplayStore((s) => s.frame);
+  // 回放事件桥独立成 Hook，控制本文件体积。
+  useReplayOverlayBridge();
 
   // Phase 3d-3：外观（app_settings.overlay_appearance）水合 + 跨窗口实时同步。
   useEffect(() => {
@@ -346,6 +353,7 @@ export function OverlayApp() {
   ]);
 
   const showMatchPanels =
+    replayFrame !== null ||
     dataMode === "mock" ||
     (liveSnapshot?.inMatch === true && liveSnapshot.playerDeck.length > 0);
 
@@ -425,6 +433,7 @@ export function OverlayApp() {
             <BombAlertToast />
             <OpponentPanel />
             <PlayerDeckPanel />
+            <ReplayStatusCapsule />
           </>
         ) : (
           <>

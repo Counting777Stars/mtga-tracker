@@ -10,7 +10,7 @@ import {
 } from "@/lib/panelCollapse";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { useLayoutStore } from "@/stores/layoutStore";
-import { useMatchStore } from "@/stores/matchStore";
+import { useOverlayMatchView, useOverlaySnapshot } from "@/lib/overlayView";
 import type { ManaColor, ThreatTier } from "@/types/tracker";
 
 const MANA_COLORS: { color: ManaColor; bg: string }[] = [
@@ -38,11 +38,9 @@ const MAX_ROWS = 4;
  */
 export function ThreatTricksSection() {
   const { t } = useTranslation();
-  const match = useMatchStore((s) => s.matchState);
+  const match = useOverlayMatchView();
   const isEditMode = useLayoutStore((s) => s.isEditMode);
-  const ratingsSource = useMatchStore(
-    (s) => s.liveSnapshot?.threatPrediction?.ratingsSource
-  );
+  const ratingsSource = useOverlaySnapshot()?.threatPrediction?.ratingsSource;
 
   const mana = match.opponentOpenMana;
   const threats = match.opponentThreats;

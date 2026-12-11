@@ -517,3 +517,83 @@ export interface HoverTargetPayload {
   threatItem?: ThreatItem;
   trickTags?: string[];
 }
+
+/** Issue #82 PR 82-2：历史对局回放 IPC 载荷（与 Rust `services/replay_types.rs` 对齐）。 */
+export interface ReplayArchiveEntry {
+  fileName: string;
+  eventName: string;
+  formatCategory: string;
+  result: string;
+  turns: number;
+  createdAt: number;
+  bytes: number;
+}
+
+export interface ReplayArchiveOverview {
+  dir: string;
+  entries: ReplayArchiveEntry[];
+  totalBytes: number;
+  count: number;
+  autoArchive: boolean;
+  maxMatches: number;
+  maxBytes: number;
+}
+
+export interface ReplayMatchSummary {
+  index: number;
+  matchId: string | null;
+  eventName: string;
+  result: string;
+  turns: number;
+  lineStart: number;
+  lineEnd: number;
+  byteLen: number;
+}
+
+export interface ReplayImportOverview {
+  source: string;
+  matches: ReplayMatchSummary[];
+}
+
+export interface ReplayFrameSummary {
+  index: number;
+  turn: number;
+  label: string;
+}
+
+export interface ReplayStartResult {
+  source: string;
+  matchLabel: string;
+  frames: ReplayFrameSummary[];
+}
+
+export interface ReplayFrame {
+  snapshot: MatchLiveSnapshot;
+  frameIndex: number;
+  frameTotal: number;
+  turn: number;
+  label: string;
+  matchLabel: string;
+  source: string;
+  playing: boolean;
+  speed: number;
+  syncOverlay: boolean;
+}
+
+export interface ReplayControl {
+  active: boolean;
+  playing: boolean;
+  frameIndex: number;
+  frameTotal: number;
+  speed: number;
+  source: string;
+  matchLabel: string;
+  syncOverlay: boolean;
+}
+
+export interface ReplayArchiveSettings {
+  autoArchive: boolean;
+  archiveDir: string | null;
+  maxMatches: number;
+  maxBytes: number;
+}
