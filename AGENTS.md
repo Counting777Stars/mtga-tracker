@@ -180,7 +180,7 @@ python tools\rules\fixture_redaction_guard.py
 | 悬浮窗、卡牌条、悬停预览 | `src/components/` |
 | Dashboard 四导航 / 设置页 / 开发者模式 | `src/windows/DashboardApp.tsx`、`src/pages/`、`src/components/dashboard/` |
 | 外观参数与实时预览 | `src/lib/overlayAppearance.ts`、`src/stores/appearanceStore.ts`、`src/components/dashboard/AppearanceSettingsPanel.tsx` |
-| 调试台（开发者模式第 5 导航 / 4 Tab） | `src/pages/DevToolsPage.tsx`、`src/components/dashboard/{MatchDebuggerPanel,LimitedDebuggerPanel}.tsx` |
+| 调试台（开发者模式第 5 导航 / 5 Tab） | `src/pages/DevToolsPage.tsx`、`src/components/dashboard/{MatchDebuggerPanel,LimitedDebuggerPanel,ReplayPanel}.tsx` |
 | 调试台共享场景 / 事件流 / 诊断包 | `src/mock/matchScenarios.ts`、`src/lib/devtoolsTelemetry.ts`、`src/lib/devtoolsDiagnostics.ts` |
 | 导出目录与落盘（Issue #31） | `src-tauri/src/commands/export.rs`、`src/components/dashboard/ExportSettingsSection.tsx` |
 | 全局状态（Zustand） | `src/stores/` |
@@ -191,6 +191,8 @@ python tools\rules\fixture_redaction_guard.py
 | 17Lands 评分拉取/缓存/状态（Phase 4A-1） | `src-tauri/src/sync/seventeen_lands.rs`、`src-tauri/src/services/limited_ratings_service.rs`、`src-tauri/src/db/limited_ratings_repo.rs`（合规约束见 ADR-004） |
 | 威胁/开放费用互动预测契约（Phase 4A-2） | `src-tauri/src/engine/threat_eval.rs`、`src-tauri/src/engine/mana_cost.rs`、`src-tauri/src/services/threat_service.rs`、`src-tauri/src/db/threat_repo.rs`（契约见 ADR-004） |
 | 轮抓/现开落库（Phase 4A-4） | `src-tauri/src/log_parser/draft.rs`、`src-tauri/src/services/draft_tracker.rs`、`src-tauri/src/db/draft_repo.rs`、`src-tauri/src/services/match_service.rs`（schema v2 幂等键） |
+| 历史对局回放（调试台 + 真实悬浮窗，Issue #82 PR 82-2） | `src-tauri/src/services/replay_session.rs`、`src-tauri/src/services/replay_frames.rs`、`src-tauri/src/commands/replay.rs`、`src/components/dashboard/ReplayPanel.tsx`、`src/components/overlay/ReplayStatusCapsule.tsx` |
+| 回放帧/手牌差异/视图取数 | `src-tauri/src/services/replay_frames.rs`、`src/lib/replayHandDelta.ts`、`src/lib/overlayView.ts`、`src/lib/useReplayPanel.ts`、`src/lib/useReplayOverlayBridge.ts` |
 | Win32 穿透、DPI、热区 | `src-tauri/src/overlay/`（见 ADR-001） |
 | SQLite 表结构与迁移 | `src-tauri/src/db/` |
 | 架构红线 / 文件行数封顶 | `tools/arch_rules.json`（插件放 `tools/rules/`） |
@@ -215,4 +217,5 @@ python tools\rules\fixture_redaction_guard.py
 - **Python 参考实现与 FastAPI 后端**：未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - **协作架构 v2**：PR-A/PR-B 均已合入 `main`；`neon/exchange` 已删除（2026-12-09），历史指针 `16a5f06` 见归档 README 与 Issue #15。
 - **安全守则（#84）**：AGENTS 安全小节 + owner 查询 helper + `REDACT-001` fixture 守卫已落地并进门禁；外部 Fork 的 Actions 审批（`Require approval for all outside collaborators`）由用户在 GitHub Settings 开启，属待用户操作项。
+- **调试台历史回放（#82）**：PR 82-1（ReplayEngine + 归档 + `player_hand`）已合入；PR 82-2（调试台回放 Tab + 真实悬浮窗联动 + 抢占）已实施，待独立代码审查与用户实机验收。
 - **历史里程碑索引**：Batch 2C-2、UX-1/UX-2、IMG-1/IMG-2、FIX-OPP-COUNT、Issue #23/#28/#31、#35 文档防漂移、#38–#41 历史复核与三阶段加固、#42–#50 Tier 1 收尾等均已验收关闭；详细记录见 GitHub Issues/Releases 与 `reviews/`（只读），不在此展开。

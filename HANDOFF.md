@@ -48,6 +48,7 @@
 | `log_parser/{mod,tokenizer,watcher,events,draft}.rs` | 括号平衡 JSON 提取（引号/转义感知）、`Player.log` 增量尾追（偏移/截断/跨轮 partial/4MB 单行上限）、房间与 GRE 事件解码；4A-4 Quick Draft 多行响应配对（`EventJoin`/`BotDraftDraftStatus`/`BotDraftDraftPick`）。 |
 | `engine/{mod,completed,format,match_state,probability,mana_cost,threat_eval,threat_types}.rs` | 赛制分类（i18n key）、GRE 状态机（`ConnectResp` 先行、血缘去重、守恒计数、胜负归档）、完成队列、超几何抽牌概率；4A：费用串解析、0–99 威胁评分/开放费用互动、轻量预测 IPC 类型与 `metaFormatKey` 映射。 |
 | `services/{match_service,match_snapshot,limited_ratings_service,threat_service,draft_tracker}.rs` | 250ms 独立线程尾追、节流广播 `overlay:match_update`、`manual_open_mana` 唯一所有者、完赛快照组装与落库；17Lands 评分 TTL/单飞/失败节流/embargo 编排（网络永不跑在 match 线程）；威胁/互动预测缓存（只读 SQLite + 每局炸弹去重，随快照下发）；4A-4 轮抓事件幂等落库（复用同一条日志尾追线程）。 |
+| `services/{replay_session,replay_frames,replay_archive_fs,replay_types}.rs`、`commands/replay.rs` | Issue #82 PR 82-2：历史对局离线回放（归档列表 / 外部 `Player.log` 导入 / 按事件帧重建 `MatchLiveSnapshot` 并复用 `ThreatService`）、独立 `overlay:replay_frame` / `overlay:replay_control` 事件、真实对局开始时抢占；只读，绝不写正式 DB。 |
 | `commands/{mod,overlay,settings,sync,system,match_cmd,export}.rs` | 按领域拆分的 IPC 命令层；`export.rs` 负责导出目录、落盘（文件名清洗/越界防护）与「打开文件夹」。 |
 | `overlay/{mod,win32,manager,poll_loop,appearance,calibration}.rs` | Win32 穿透/焦点、双窗口布局与持久化、轮询循环、`OverlayAppearance` 外观参数、轮抓网格校准。 |
 | `sync/{mod,mtga_db,mtgch,scryfall,image_cache,seventeen_lands}.rs` | 三层混建：只读 `.mtga` → `mtgch.com` → Scryfall；魔数校验与原子写盘；17Lands 评分拉取/归一化（显式触发，合规约束见 ADR-004）。 |
@@ -60,10 +61,10 @@
 ## 4. 前端（`src/`）
 
 - **窗口与导航**：`windows/{DashboardApp,OverlayApp}.tsx`、`pages/{HomePage,LimitedPage,MatchesPage,SettingsPage,DevToolsPage}.tsx`、`lib/dashboardNav.ts`（基础四导航 + 开发者模式下的「调试台」）。
-- **Dashboard 组件**：`components/dashboard/{DashboardHeader,DashboardSidebar,DashboardFooter,ErrorBanner,StatusRow,StatTile,CardImageSlot,AppearanceSettingsPanel,ExportSettingsSection,DevToolsControlBar,DevToolsTelemetryTab,MatchDebuggerPanel,LimitedDebuggerPanel}.tsx`；系统面板 `pages/{HealthCheckPanel,SyncPanel,CardLookupPanel}.tsx`。
+- **Dashboard 组件**：`components/dashboard/{DashboardHeader,DashboardSidebar,DashboardFooter,ErrorBanner,StatusRow,StatTile,CardImageSlot,AppearanceSettingsPanel,ExportSettingsSection,DevToolsControlBar,DevToolsTelemetryTab,MatchDebuggerPanel,LimitedDebuggerPanel,ReplayPanel}.tsx`；系统面板 `pages/{HealthCheckPanel,SyncPanel,CardLookupPanel}.tsx`。
 - **悬浮窗组件**：`components/overlay/{DraggableOverlayPanel,PlayerDeckPanel,OpponentPanel,ThreatTricksSection,BombAlertToast,DraftCardOverlays,DraftBriefPanel,HotzoneDebugLayer}.tsx`（`ThreatTricksSection` 内嵌 `OpponentPanel`，无独立挂件/锚点）、`components/card/{CardBar,CardHoverPreview,ManaCost}.tsx`。
-- **共享层**：`lib/{tauri,matchAdapter,deckSort,opponentCards,overlayAppearance,dashboardNav,devtoolsTelemetry,devtoolsDiagnostics}.ts`；`stores/{settings,match,draft,layout,hover,hotzone,appearance}Store.ts`；`i18n/{index.ts,zh.json,en.json}`；`mock/{mockData,matchScenarios}.ts`；`types/tracker.ts`。
-- **调试台链路**：`src/mock/matchScenarios.ts` 产出标准 `MatchLiveSnapshot` → `matchStore.applyMockSnapshot` → 真实适配链；`devtoolsTelemetry.ts` 内存事件流；`devtoolsDiagnostics.ts` 白名单脱敏诊断包；`LimitedDebuggerPanel` 自 4A-1 起提供 17Lands 评分缓存状态/手动同步（只读观察）；导出走 `commands/export.rs`。
+- **共享层**：`lib/{tauri,matchAdapter,deckSort,opponentCards,overlayAppearance,dashboardNav,devtoolsTelemetry,devtoolsDiagnostics,overlayView,replayHandDelta,useReplayPanel,useReplayOverlayBridge}.ts`；`stores/{settings,match,draft,layout,hover,hotzone,appearance,replay}Store.ts`；`i18n/{index.ts,zh.json,en.json}`；`mock/{mockData,matchScenarios}.ts`；`types/tracker.ts`。
+- **调试台链路**：`src/mock/matchScenarios.ts` 产出标准 `MatchLiveSnapshot` → `matchStore.applyMockSnapshot` → 真实适配链；`devtoolsTelemetry.ts` 内存事件流；`devtoolsDiagnostics.ts` 白名单脱敏诊断包；`LimitedDebuggerPanel` 自 4A-1 起提供 17Lands 评分缓存状态/手动同步（只读观察）；`ReplayPanel` 驱动离线回放（归档/导入/时间轴/手牌 Diff），回放帧经 `overlayView` 优先于 live 渲染且由 `replay_force_stop` 抢占退出；导出走 `commands/export.rs`。
 - **测试**：`src/lib/*.test.ts`（Vitest；跑 `pnpm run test:unit`）。
 
 ## 5. 开发与验收命令（Windows PowerShell）
