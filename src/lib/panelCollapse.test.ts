@@ -17,42 +17,52 @@ function memoryStorage(initial?: string) {
 }
 
 describe("panel collapse persistence", () => {
-  it("defaults both panels to expanded", () => {
+  it("defaults all sections to expanded", () => {
     expect(loadPanelCollapseState(memoryStorage())).toEqual({
       playerDeck: false,
-      opponent: false,
+      opponentThreat: false,
+      opponentDeck: false,
     });
   });
 
-  it("persists independent panel states under the versioned key", () => {
+  it("persists the three sections independently", () => {
     const storage = memoryStorage();
-    const next = savePanelCollapseState("opponent", true, storage);
-    expect(next).toEqual({ playerDeck: false, opponent: true });
-    expect(storage.current()).toContain('"opponent":true');
+    expect(savePanelCollapseState("opponentThreat", true, storage)).toEqual({
+      playerDeck: false,
+      opponentThreat: true,
+      opponentDeck: false,
+    });
+    expect(savePanelCollapseState("opponentDeck", true, storage)).toEqual({
+      playerDeck: false,
+      opponentThreat: true,
+      opponentDeck: true,
+    });
     expect(loadPanelCollapseState(storage)).toEqual({
       playerDeck: false,
-      opponent: true,
-    });
-    expect(savePanelCollapseState("playerDeck", true, storage)).toEqual({
-      playerDeck: true,
-      opponent: true,
+      opponentThreat: true,
+      opponentDeck: true,
     });
   });
 
-  it("falls back to expanded on malformed storage", () => {
+  it("ignores the legacy opponent key and malformed storage", () => {
+    const legacy = memoryStorage(JSON.stringify({ playerDeck: true, opponent: true }));
+    expect(loadPanelCollapseState(legacy)).toEqual({
+      playerDeck: true,
+      opponentThreat: false,
+      opponentDeck: false,
+    });
     expect(loadPanelCollapseState(memoryStorage("not-json"))).toEqual({
       playerDeck: false,
-      opponent: false,
+      opponentThreat: false,
+      opponentDeck: false,
     });
-    expect(
-      loadPanelCollapseState(memoryStorage(JSON.stringify({ opponent: 1 })))
-    ).toEqual({ playerDeck: false, opponent: false });
   });
 
-  it("only the two main panels are collapsible", () => {
+  it("only the three known section keys are collapsible", () => {
     expect(isCollapsiblePanel("playerDeck")).toBe(true);
-    expect(isCollapsiblePanel("opponent")).toBe(true);
+    expect(isCollapsiblePanel("opponentThreat")).toBe(true);
+    expect(isCollapsiblePanel("opponentDeck")).toBe(true);
+    expect(isCollapsiblePanel("opponent")).toBe(false);
     expect(isCollapsiblePanel("draftBrief")).toBe(false);
-    expect(isCollapsiblePanel("waitingStatus")).toBe(false);
   });
 });

@@ -28,22 +28,23 @@ export function OpponentPanel() {
   );
   const isLimited = match.formatCategory === "limited";
   const [category, setCategory] = useState<DeckFilterCategory>("all");
-  const [collapsed, setCollapsed] = useState(
+  // Issue #69：外层不再整块折叠；牌库信息子区独立折叠，威胁区由 ThreatTricksSection 自己管理。
+  const [deckCollapsed, setDeckCollapsed] = useState(
     () =>
       typeof window !== "undefined" &&
-      loadPanelCollapseState(window.localStorage).opponent
+      loadPanelCollapseState(window.localStorage).opponentDeck
   );
   const panelWidth = useAppearanceStore((s) => s.appearance.panelWidth);
 
-  const toggleCollapsed = () => {
-    const next = !collapsed;
-    setCollapsed(next);
+  const toggleDeckCollapsed = () => {
+    const next = !deckCollapsed;
+    setDeckCollapsed(next);
     savePanelCollapseState(
-      "opponent",
+      "opponentDeck",
       next,
       typeof window !== "undefined" ? window.localStorage : null
     );
-    // 折叠会卸载 ThreatTricksSection/筛选栏热区，必须立刻重同步。
+    // 折叠会卸载筛选栏/列表/滚动条热区，必须立刻重同步。
     requestHotzoneResync();
   };
 
@@ -95,98 +96,107 @@ export function OpponentPanel() {
       zIndexClass="z-10"
     >
       <div className="space-y-2">
-        {/* Header */}
-        <Hotzone
-          id="opponent-header"
-          className="flex items-center justify-between border-b border-hairline px-1 pb-1.5"
-        >
+        {/* 固定外层 Header：不做整块折叠（#69） */}
+        <div className="flex items-center justify-between border-b border-hairline px-1 pb-1.5">
           <span className="min-w-0 truncate text-xs font-semibold text-text-primary">
             {t("overlay.opponentDeckTitle")}
           </span>
-          <div className="flex shrink-0 items-center gap-1">
-            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-text-secondary tabular-nums">
+          <div className="flex shrink-0 items-center gap-1 text-[10px] tabular-nums">
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-text-secondary">
               {t("overlay.cardCount", { count: visibleCards.length })}
             </span>
-            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-text-secondary tabular-nums">
-              {t("overlay.opponentHandCount", {
-                count: opponentHandCount,
-              })}
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-text-secondary">
+              {t("overlay.opponentHandCount", { count: opponentHandCount })}
             </span>
-            <button
-              type="button"
-              aria-expanded={!collapsed}
-              aria-label={t(
-                collapsed ? "overlay.panelExpand" : "overlay.panelCollapse"
-              )}
-              onClick={toggleCollapsed}
-              className="flex h-4 w-4 items-center justify-center rounded text-text-secondary transition-colors hover:bg-white/10 hover:text-text-primary"
-            >
-              {collapsed ? (
-                <ChevronDown className="h-3 w-3" />
-              ) : (
-                <ChevronUp className="h-3 w-3" />
-              )}
-            </button>
           </div>
-        </Hotzone>
+        </div>
 
-        {!collapsed && (
-          <>
-        {/* Phase 4A-3：限制赛开放费用 + 威胁互动区（内嵌，无独立挂件/锚点） */}
+        {/* 区块 1：威胁分析 + 互动（自身 Header/折叠由 ThreatTricksSection 管理） */}
         {isLimited && <ThreatTricksSection />}
 
-        {/* UX-2：3×2 等宽网格分类栏（与己方一致，无横向滚动条、锁定态可直接点） */}
-        <Hotzone
-          id="opp-type-filter"
-          className="grid grid-cols-3 gap-1 rounded-lg border border-white/5 bg-black/30 p-1 text-[10px]"
-        >
-          {DECK_FILTER_OPTIONS.map((option) => (
-            <button
-              key={option.key}
-              type="button"
-              onClick={() => setCategory(option.key)}
-              className={`flex items-center justify-between gap-1 rounded px-1.5 py-0.5 leading-tight transition-colors ${
-                category === option.key
-                  ? "bg-accent-trick/20 font-medium text-accent-trick ring-1 ring-inset ring-accent-trick/35"
-                  : "text-text-secondary hover:bg-white/5 hover:text-text-primary"
-              }`}
-            >
-              <span className="truncate">{t(option.labelKey)}</span>
-              <span
-                className={`text-[9px] tabular-nums ${
-                  category === option.key ? "opacity-95" : "opacity-75"
-                }`}
-              >
-                {categoryCounts[option.key]}
+        {/* 区块 2：牌库信息（筛选 + 明牌列表，独立折叠） */}
+        <div className="space-y-2 border-t border-hairline pt-2">
+          <Hotzone
+            id="opponent-deck-header"
+            className="flex items-center justify-between gap-2 px-1"
+          >
+            <span className="min-w-0 truncate text-[10px] font-semibold text-text-secondary">
+              {t("overlay.opponentDeckInfo")}
+            </span>
+            <div className="flex shrink-0 items-center gap-1 text-[10px] tabular-nums">
+              <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-text-secondary">
+                {t("overlay.cardCount", { count: visibleCards.length })}
               </span>
-            </button>
-          ))}
-        </Hotzone>
+              <button
+                type="button"
+                aria-expanded={!deckCollapsed}
+                aria-label={t(
+                  deckCollapsed ? "overlay.panelExpand" : "overlay.panelCollapse"
+                )}
+                onClick={toggleDeckCollapsed}
+                className="flex h-4 w-4 items-center justify-center rounded text-text-secondary transition-colors hover:bg-white/10 hover:text-text-primary"
+              >
+                {deckCollapsed ? (
+                  <ChevronDown className="h-3 w-3" />
+                ) : (
+                  <ChevronUp className="h-3 w-3" />
+                )}
+              </button>
+            </div>
+          </Hotzone>
 
-        {/* 对方牌库：所有已暴露明牌统一列表 */}
-        <div className="space-y-1 border-t border-hairline pt-2">
-          {visibleCards.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-hairline px-2 py-3 text-center text-[10px] text-text-secondary">
-              {t("overlay.opponentDeckEmpty")}
-            </div>
-          ) : (
-            <div className="overlay-scroll max-h-[280px] space-y-1 overflow-y-auto pr-0.5">
-              {visibleCards.map((entry) => (
-                <CardBar
-                  key={`opp-merged-${entry.card.arenaId}`}
-                  hoverId={`opp-merged-${entry.card.arenaId}`}
-                  card={entry.card}
-                  context="match"
-                  rightText={`×${entry.count}`}
-                  remainingCount={entry.count}
-                  justChanged={entry.justChanged}
-                />
-              ))}
-            </div>
+          {!deckCollapsed && (
+            <>
+              {/* UX-2：3×2 等宽网格分类栏（与己方一致，无横向滚动条、锁定态可直接点） */}
+              <Hotzone
+                id="opp-type-filter"
+                className="grid grid-cols-3 gap-1 rounded-lg border border-white/5 bg-black/30 p-1 text-[10px]"
+              >
+                {DECK_FILTER_OPTIONS.map((option) => (
+                  <button
+                    key={option.key}
+                    type="button"
+                    onClick={() => setCategory(option.key)}
+                    className={`flex items-center justify-between gap-1 rounded px-1.5 py-0.5 leading-tight transition-colors ${
+                      category === option.key
+                        ? "bg-accent-trick/20 font-medium text-accent-trick ring-1 ring-inset ring-accent-trick/35"
+                        : "text-text-secondary hover:bg-white/5 hover:text-text-primary"
+                    }`}
+                  >
+                    <span className="truncate">{t(option.labelKey)}</span>
+                    <span
+                      className={`text-[9px] tabular-nums ${
+                        category === option.key ? "opacity-95" : "opacity-75"
+                      }`}
+                    >
+                      {categoryCounts[option.key]}
+                    </span>
+                  </button>
+                ))}
+              </Hotzone>
+
+              {visibleCards.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-hairline px-2 py-3 text-center text-[10px] text-text-secondary">
+                  {t("overlay.opponentDeckEmpty")}
+                </div>
+              ) : (
+                <div className="overlay-scroll max-h-[280px] space-y-1 overflow-y-auto pr-0.5">
+                  {visibleCards.map((entry) => (
+                    <CardBar
+                      key={`opp-merged-${entry.card.arenaId}`}
+                      hoverId={`opp-merged-${entry.card.arenaId}`}
+                      card={entry.card}
+                      context="match"
+                      rightText={`×${entry.count}`}
+                      remainingCount={entry.count}
+                      justChanged={entry.justChanged}
+                    />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
-        </>
-        )}
       </div>
     </DraggableOverlayPanel>
   );
