@@ -19,6 +19,7 @@ use crate::log_parser::events::parse_line;
 use crate::log_parser::watcher::{PlayerLogWatcher, PollBatch};
 use crate::models::{ManualOpenManaPayload, MatchLiveSnapshot};
 
+use super::draft_tracker::DraftTracker;
 use super::match_snapshot::build_snapshot;
 use super::threat_service::ThreatService;
 
@@ -109,6 +110,7 @@ impl MatchService {
     fn run(&self) {
         let mut pump = EnginePump::new();
         let mut watcher = PlayerLogWatcher::new(self.log_path.clone());
+        let mut draft = DraftTracker::new(Arc::clone(&self.db));
         info!(path = %self.log_path.display(), "match service tailing Player.log");
 
         // Push one baseline frame so the overlay never boots into stale mock data.
@@ -123,6 +125,15 @@ impl MatchService {
             match watcher.poll() {
                 Ok(batch) => {
                     let outcome = pump.ingest(&batch);
+                    // Phase 4A-4：同一批日志交给草稿解析/落库（独立于对局状态机）。
+                    if outcome.restarted {
+                        draft.reset();
+                    }
+                    for line in &batch.lines {
+                        if let Err(err) = draft.ingest_line(line, Utc::now().timestamp()) {
+                            warn!(error = %err.message, "draft persistence failed");
+                        }
+                    }
                     if batch.dropped_lines > 0 {
                         warn!(
                             dropped = batch.dropped_lines,

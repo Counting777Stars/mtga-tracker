@@ -1,3 +1,4 @@
+pub mod draft_repo;
 pub mod limited_ratings_repo;
 pub mod match_repo;
 pub mod repo;
@@ -18,7 +19,7 @@ use serde::Deserialize;
 use crate::error::AppError;
 use crate::models::ProviderCardData;
 
-pub const LATEST_SCHEMA_VERSION: i64 = 1;
+pub const LATEST_SCHEMA_VERSION: i64 = 2;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct SeedOracleEntry {
@@ -141,6 +142,19 @@ impl Database {
             tx.execute_batch(include_str!("schema.sql"))
                 .map_err(|e| AppError::db(e.to_string()))?;
             tx.pragma_update(None, "user_version", 1i64)
+                .map_err(|e| AppError::db(e.to_string()))?;
+            tx.commit().map_err(|e| AppError::db(e.to_string()))?;
+        }
+
+        if current_version < 2 {
+            // 4A-4：同一 (draft,pack,pick,picked card) 只允许一行；重复回放/日志重叠幂等。
+            let tx = conn.transaction().map_err(|e| AppError::db(e.to_string()))?;
+            tx.execute_batch(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_draft_picks_unique
+                 ON draft_picks(draft_id, pack_number, pick_number, picked_arena_id);",
+            )
+            .map_err(|e| AppError::db(e.to_string()))?;
+            tx.pragma_update(None, "user_version", 2i64)
                 .map_err(|e| AppError::db(e.to_string()))?;
             tx.commit().map_err(|e| AppError::db(e.to_string()))?;
         }

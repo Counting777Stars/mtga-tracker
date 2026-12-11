@@ -172,6 +172,7 @@ python tools\debug_phase3f_verify.py .
 | 实时对局推送、完赛落库、手动费用 | `src-tauri/src/services/match_service.rs` |
 | 17Lands 评分拉取/缓存/状态（Phase 4A-1） | `src-tauri/src/sync/seventeen_lands.rs`、`src-tauri/src/services/limited_ratings_service.rs`、`src-tauri/src/db/limited_ratings_repo.rs`（合规约束见 ADR-004） |
 | 威胁/开放费用互动预测契约（Phase 4A-2） | `src-tauri/src/engine/threat_eval.rs`、`src-tauri/src/engine/mana_cost.rs`、`src-tauri/src/services/threat_service.rs`、`src-tauri/src/db/threat_repo.rs`（契约见 ADR-004） |
+| 轮抓/现开落库（Phase 4A-4） | `src-tauri/src/log_parser/draft.rs`、`src-tauri/src/services/draft_tracker.rs`、`src-tauri/src/db/draft_repo.rs`、`src-tauri/src/services/match_service.rs`（schema v2 幂等键） |
 | Win32 穿透、DPI、热区 | `src-tauri/src/overlay/`（见 ADR-001） |
 | SQLite 表结构与迁移 | `src-tauri/src/db/` |
 | 架构红线 / 文件行数封顶 | `tools/arch_rules.json`（插件放 `tools/rules/`） |
@@ -188,7 +189,7 @@ python tools\debug_phase3f_verify.py .
 - **当前阶段**：Phase 1/2/3 已验收，发布标签见 `git tag`（`v0.3.0-workflow-v2`、`v0.3.1-phase3d3`、`v0.3.2-devtools`、**`v0.3.3-hardening`**）；`v0.3.3-hardening`（2026-12-10）为历史 Issue 清理与稳定性/合规加固：修复 #1–#14 中全部真实缺陷（含真实完赛 fixture #8）、#39 P0 合规（字体/能力/seed 路线 B/NOTICE）、#40 标识迁移、#41 比赛边界与日志连续性、#49 Tier 1 收尾；Phase 3a 历史审查记录冻结于 `reviews/`（只读）；3g/3h 已回退（tag `rollback-phase3g-3h`）。
 - **延期待办**：Dashboard 四个子栏目的信息架构与视觉细节待 Phase 4B（Meta）与 Phase 5（战绩/组牌/账号）落地后集中敲定。
 - **Phase 4A/4B 边界与前置约束**：4A 只做限制赛（17Lands 评分、威胁/开放费用互动、轮抓落库），4B 才做全赛制 Meta 与构筑/争锋预测（契约与数据源见 ADR-004）。`engine/match_state.rs` 行数只降不增（上限见 `tools/arch_rules.json` 的 `baseline_caps`）；`threat_eval`、费用解析、17Lands 同步等新逻辑必须落在独立模块，禁止向该文件追加行数。
-- **4A 进度与阻塞**：4A-1、4A-2 已合入（PR #54 / #55：显式触发 + 7 天 TTL + 12 天 embargo（`force` 不绕过）+ 全 null 拒绝落库；威胁评分/费用解析/预测 IPC/BombAlert live 去重；17Lands 大陆可达性待实机验证）；4A-3 实施中（`ThreatTricksSection` 内嵌 `OpponentPanel` + live 手动留费覆盖 + i18n/a11y/署名）；4A-4 轮抓/现开落库为 **sample-gated**——需用户实机抓取一次轮抓/现开日志（本地脱敏为 fixture）后才可完成验收。
+- **4A 进度与阻塞**：4A-1/2/3 已合入并完成独立代码审查；#57/#58 实机反馈修复已合入，等待用户实机复核。4A-4 已用真实 TRK Quick Draft 42 抓脱敏 fixture 实现幂等落库（parser→tracker→`draft_repo`，schema v2 唯一索引）；仅覆盖 Quick Draft（`BotDraft`），Premier Draft / Sealed 无真实样本，保持 sample-gated。
 - **架构欠账**：`arch_guard` 现存 0 FAIL、1 条既有 WARN（`PORT-001`）与 `baseline_caps` 内的 SIZE-002 DEBT（见 `tools/arch_rules.json`，只降不增；具体数字以 `python tools\arch_guard.py .` 输出为准）。
 - **非 seed 卡卡图**：IMG-1/IMG-2 已修复；后续若再出现缺图，先按 ADR-002 的取证口径排查，不并发加新源。
 - **Python 参考实现与 FastAPI 后端**：未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。

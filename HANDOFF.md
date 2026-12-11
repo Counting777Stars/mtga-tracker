@@ -18,7 +18,7 @@
 | Phase 1 工程脚手架、Seed、三层混合建库 | ✅ 已验收 |
 | Phase 2 悬浮窗 UI、Win32 高 DPI 穿透 | ✅ 已验收 |
 | Phase 3 `Player.log` 尾追、GRE 状态机、实时悬浮窗、Dashboard/调试台、导出文件 | ✅ 已验收（发布标签见 git tags） |
-| Phase 4A 限制赛战术引擎（17Lands 评分 / 威胁与开放费用互动 / 轮抓落库） | 🚧 施工中（4A-1/4A-2 已合入；4A-3 实施中） |
+| Phase 4A 限制赛战术引擎（17Lands 评分 / 威胁与开放费用互动 / 轮抓落库） | 🚧 施工中（4A-1/2/3 已合入；4A-4 已实现，待实机复核） |
 | Phase 4B 全赛制 Meta 原型识别与构筑/争锋威胁预测 | ⏳ 待施工（4A 验收后单开子 RFC） |
 | Phase 5 [Pro] 账号中心、轮抓选牌、三栏组牌 | ⏳ 待施工 |
 | Phase 6 轮抓复盘、战绩、双语打包 | ⏳ 待施工 |
@@ -44,15 +44,15 @@
 | `lib.rs`、`main.rs`、`app.manifest` | Tauri v2 双窗口初始化、Per-Monitor DPI v2、`Alt+L` 全局热键、单实例（二次启动聚焦 dashboard）、关窗退出；**IPC 注册清单以 `generate_handler!` 为准**（领域：悬浮窗显隐/编辑/布局/外观、轮抓校准、偏好、同步/健康、卡片批量查询、牌桌排序偏好、导出目录/落盘/打开文件夹）。插件：single-instance / shell / fs / global-shortcut / dialog。 |
 | `state.rs`、`error.rs`、`models.rs`、`traits.rs`、`logging.rs` | 全局 `AppState`、`AppError`、全部 IPC 结构体、平台/数据 Provider Trait、滚动日志与 Token/Bearer/JSON/KV/Cookie 脱敏。 |
 | `config.rs` | 应用目录解析（SQLite、图片缓存、日志）、Steam VDF 与 MTGA 安装/BepInEx/`Player.log` 健康检查。 |
-| `db/{schema.sql,mod.rs,repo.rs,match_repo.rs,limited_ratings_repo.rs,threat_repo.rs}` | `PRAGMA user_version` 迁移、轻量 Seed（名称/系列映射）导入、`cards`/`alt_to_base`/`app_settings` CRUD、`MatchRecord` 幂等落库与批量查卡（alt→base 归一化）、17Lands `limited_ratings` 缓存读写、威胁引擎的只读卡牌/异画查询。 |
-| `log_parser/{mod,tokenizer,watcher,events}.rs` | 括号平衡 JSON 提取（引号/转义感知）、`Player.log` 增量尾追（偏移/截断/跨轮 partial/4MB 单行上限）、房间与 GRE 事件解码。 |
+| `db/{schema.sql,mod.rs,repo.rs,match_repo.rs,draft_repo.rs,limited_ratings_repo.rs,threat_repo.rs}` | `PRAGMA user_version` 迁移、轻量 Seed（名称/系列映射）导入、`cards`/`alt_to_base`/`app_settings` CRUD、`MatchRecord` 幂等落库与批量查卡（alt→base 归一化）、轮抓 session/pick 幂等落库（schema v2 唯一索引）、17Lands `limited_ratings` 缓存读写、威胁引擎的只读卡牌/异画查询。 |
+| `log_parser/{mod,tokenizer,watcher,events,draft}.rs` | 括号平衡 JSON 提取（引号/转义感知）、`Player.log` 增量尾追（偏移/截断/跨轮 partial/4MB 单行上限）、房间与 GRE 事件解码；4A-4 Quick Draft 多行响应配对（`EventJoin`/`BotDraftDraftStatus`/`BotDraftDraftPick`）。 |
 | `engine/{mod,completed,format,match_state,probability,mana_cost,threat_eval,threat_types}.rs` | 赛制分类（i18n key）、GRE 状态机（`ConnectResp` 先行、血缘去重、守恒计数、胜负归档）、完成队列、超几何抽牌概率；4A：费用串解析、0–99 威胁评分/开放费用互动、轻量预测 IPC 类型与 `metaFormatKey` 映射。 |
-| `services/{match_service,match_snapshot,limited_ratings_service,threat_service}.rs` | 250ms 独立线程尾追、节流广播 `overlay:match_update`、`manual_open_mana` 唯一所有者、完赛快照组装与落库；17Lands 评分 TTL/单飞/失败节流/embargo 编排（网络永不跑在 match 线程）；威胁/互动预测缓存（只读 SQLite + 每局炸弹去重，随快照下发）。 |
+| `services/{match_service,match_snapshot,limited_ratings_service,threat_service,draft_tracker}.rs` | 250ms 独立线程尾追、节流广播 `overlay:match_update`、`manual_open_mana` 唯一所有者、完赛快照组装与落库；17Lands 评分 TTL/单飞/失败节流/embargo 编排（网络永不跑在 match 线程）；威胁/互动预测缓存（只读 SQLite + 每局炸弹去重，随快照下发）；4A-4 轮抓事件幂等落库（复用同一条日志尾追线程）。 |
 | `commands/{mod,overlay,settings,sync,system,match_cmd,export}.rs` | 按领域拆分的 IPC 命令层；`export.rs` 负责导出目录、落盘（文件名清洗/越界防护）与「打开文件夹」。 |
 | `overlay/{mod,win32,manager,poll_loop,appearance,calibration}.rs` | Win32 穿透/焦点、双窗口布局与持久化、轮询循环、`OverlayAppearance` 外观参数、轮抓网格校准。 |
 | `sync/{mod,mtga_db,mtgch,scryfall,image_cache,seventeen_lands}.rs` | 三层混建：只读 `.mtga` → `mtgch.com` → Scryfall；魔数校验与原子写盘；17Lands 评分拉取/归一化（显式触发，合规约束见 ADR-004）。 |
 | `capabilities/{default,overlay}.json`、`tauri.conf.json` | 双窗口最小权限（overlay 零多余权限；dashboard 含 `dialog:allow-open` 等）、`assetProtocol` 图片范围。 |
-| `tests/{log_replay,phase1_pipeline,phase2_overlay,phase3b,phase4a_pipeline}.rs` + 模块内 `#[cfg(test)]` | 离线日志回放、合成 `.mtga`/HTTP、穿透/DPI 矩阵、落库幂等与计数边界、17Lands 响应归一化/缓存幂等与"全 null 指标"防护等回归测试。 |
+| `tests/{log_replay,phase1_pipeline,phase2_overlay,phase3b,phase4a_pipeline,phase4a_draft}.rs` + 模块内 `#[cfg(test)]` | 离线日志回放、合成 `.mtga`/HTTP、穿透/DPI 矩阵、落库幂等与计数边界、17Lands 响应归一化/缓存幂等与"全 null 指标"防护、真实 TRK Quick Draft 42 抓 fixture 回放与重复回放幂等等回归测试。 |
 
 **SQLite `app_settings` 键**（值结构见 `models.rs` 与对应模块）：
 `draft_grid_calibration`、`overlay_layout_config`、`app_preferences`、`match_deck_view`、`overlay_appearance`、`export_dir`。
@@ -126,8 +126,8 @@ python tools\arch_guard.py .
 
 - **Phase 4A/4B 边界**：4A 只做限制赛（17Lands 评分、威胁/开放费用互动、轮抓落库）；4B 才做全赛制 Meta 与构筑/争锋预测。`engine/match_state.rs` 行数只降不增（上限见 `tools/arch_rules.json` 的 `baseline_caps`），新逻辑必须落在独立模块（见 ADR-004）。
 - **17Lands 合规/可达性（4A-1 实测）**：17Lands 官方 Usage Guidelines 不鼓励自动抓取 API、要求新系列 12 天 embargo 与可见署名；本机网络实测无法直连 17Lands（TLS 失败），且接口可能返回 HTTP 200 但指标全 `null`。因此 4A 评分同步是**显式触发 + 7 天 TTL + 单飞 + 失败不覆盖缓存 + 全 null 拒绝落库 + embargo 硬约束（`force` 不绕过）**；是否改为离线评分快照/取得授权由 Neon + 用户后续裁定（ADR-004）。自动后台拉取不在 4A 范围。
-- **4A 实施进度**：4A-1、4A-2 已通过独立代码审查并合入 `develop`（PR #54 / #55：17Lands 显式同步、威胁/开放费用互动引擎、预测 IPC、BombAlert live 窗口去重）；4A-3 实施中（`ThreatTricksSection` 内嵌 `OpponentPanel`、live 手动留费覆盖、i18n/a11y/17Lands 署名）；4A-4 sample-gated（见下条）。
-- **轮抓/现开落库（4A-4）为 sample-gated**：当前仓库、`refs/` 与本机 `Player.log`/`Player-prev.log` 均无真实 `Draft.Notify`/`EventPlayerDraftMakePick` 样本，4A-4 需用户实机抓取一次轮抓/现开日志（本地脱敏为 fixture）后才可完成验收。
+- **4A 实施进度**：4A-1、4A-2、4A-3 已合入 `develop` 并通过独立代码审查；4A-3 的实机反馈（#57 热区/威胁展示/卡图重试、#58 焦点跟随）修复已合入，当前等待用户实机复核。4A-4 已用用户真实 TRK Quick Draft（42 抓）脱敏 fixture 实现：`EventJoin` 建立 session、每 pick 包序/选择/候选包幂等落库、完成时写 42 张 picked pool；schema v2 唯一索引保证日志重叠/重复回放不重复。当前仅覆盖 Quick Draft（`BotDraft`）真实样本；Premier Draft / Sealed（`Draft.Notify` / `EventPlayerDraftMakePick`）尚无真实样本，保持 sample-gated，抓到后再按独立 Issue 扩展。
+- **轮抓/现开落库（4A-4）真实样本约束**：Quick Draft 已用真实日志 fixture 覆盖；`Player.log` 只保留完全脱敏/裁剪后的 fixture（UUID 替换、删除 cosmetics/styles），原始 `Player.log` 不入库。若 app 在轮抓中途启动（错过 `EventJoin` 响应），该场 session 不会被补建；Premier Draft / Sealed 解析待真实样本另开 Issue。
 - **Dashboard 子栏目信息架构**：四个子栏目的具体视觉与信息架构待 Phase 4B（Meta）与 Phase 5（战绩/组牌/账号）落地后集中敲定；4A 期间只在调试台提供只读观察槽。
 - **卡图缺图自恢复（Issue #57）**：卡牌元数据已缓存但本地图缺失时，前端按有限次退避自动重试（新对局/手动触发重置）；Dashboard「同步」面板提供「重试缺失卡图」入口（同时清理 Rust 短 TTL 负缓存）。断网恢复后无需重启即可补图；源站确实无图的卡不做无限重试。
 - **历史 P3 观察项**：Phase 2 审校遗留的悬停预览高度/DPI、启动并发水合边界、`follow_focus` 默认值等低优先项记录在 `reviews/`（只读历史）；后续改动触及时再逐项复核，不在此重复维护。
