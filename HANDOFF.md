@@ -19,7 +19,7 @@
 | Phase 2 悬浮窗 UI、Win32 高 DPI 穿透 | ✅ 已验收 |
 | Phase 3 `Player.log` 尾追、GRE 状态机、实时悬浮窗、Dashboard/调试台、导出文件 | ✅ 已验收（发布标签见 git tags） |
 | Phase 4A 限制赛战术引擎（17Lands 评分 / 威胁与开放费用互动 / 轮抓落库） | 🚧 施工中（4A-1/2/3 已合入；4A-4 已实现，待实机复核） |
-| Phase 4B 全赛制 Meta 原型识别与构筑/争锋威胁预测 | 🚧 施工中（4B-1 Meta 快照管线/缓存/DevTools 验收面板） |
+| Phase 4B 全赛制 Meta 原型识别与构筑/争锋威胁预测 | 🚧 施工中（4B-1 已验收；4B-2 原型推断/构筑威胁施工中） |
 | Phase 5 [Pro] 账号中心、轮抓选牌、三栏组牌 | ⏳ 待施工 |
 | Phase 6 轮抓复盘、战绩、双语打包 | ⏳ 待施工 |
 
@@ -128,7 +128,8 @@ python tools\arch_guard.py .
 - **Phase 4A/4B 边界**：4A 只做限制赛（17Lands 评分、威胁/开放费用互动、轮抓落库）；4B 才做全赛制 Meta 与构筑/争锋预测。`engine/match_state.rs` 行数只降不增（上限见 `tools/arch_rules.json` 的 `baseline_caps`），新逻辑必须落在独立模块（见 ADR-004）。
 - **17Lands 合规/可达性（4A-1 实测）**：17Lands 官方 Usage Guidelines 不鼓励自动抓取 API、要求新系列 12 天 embargo 与可见署名；本机网络实测无法直连 17Lands（TLS 失败），且接口可能返回 HTTP 200 但指标全 `null`。因此 4A 评分同步是**显式触发 + 7 天 TTL + 单飞 + 失败不覆盖缓存 + 全 null 拒绝落库 + embargo 硬约束（`force` 不绕过）**；是否改为离线评分快照/取得授权由 Neon + 用户后续裁定（ADR-004）。自动后台拉取不在 4A 范围。
 - **4A 实施进度**：4A-1、4A-2、4A-3 已合入 `develop` 并通过独立代码审查；4A-3 的实机反馈（#57 热区/威胁展示/卡图重试、#58 焦点跟随）修复已合入，当前等待用户实机复核。4A-4 已用用户真实 TRK Quick Draft（42 抓）脱敏 fixture 实现：`EventJoin` 建立 session、每 pick 包序/选择/候选包幂等落库、完成时写 42 张 picked pool；schema v2 唯一索引保证日志重叠/重复回放不重复。当前仅覆盖 Quick Draft（`BotDraft`）真实样本；Premier Draft / Sealed（`Draft.Notify` / `EventPlayerDraftMakePick`）尚无真实样本，保持 sample-gated，抓到后再按独立 Issue 扩展。
-- **4B-1 实施进度（Issue #96 Mutual Go）**：离线管线仅抓 MTGTop8（`Crawl-delay: 5`、≤280 请求/周），产出 `meta-data` 分支静态 JSON；客户端启动仅静默检查 manifest，DevTools「立即更新」显式拉全部 5 个赛制（4B-2 起按当前赛制懒拉单文件）；SQLite v3 `meta_snapshots` 单表、7 天 stale、24h 检查/失败退避、自定义 manifest URL。5 赛制：`standard/pioneer/historic`（direct）、`historic_brawl`（proxy，sample-gated）、`timeless`（none，Issue #97 调研）；Standard Brawl 已移除。
+- **4B-1 实施进度（Issue #96 Mutual Go）**：已合并（PR #100）并经用户实机验收。离线管线仅抓 MTGTop8（`Crawl-delay: 5`、≤280 请求/周），产出 `meta-data` 分支静态 JSON；客户端启动仅静默检查 manifest，4B-2 起对局内按当前赛制懒拉单文件（DevTools「立即更新」仍可显式拉全部 5 个赛制）；SQLite v3 `meta_snapshots` 单表、7 天 stale、24h 检查/失败退避、自定义 manifest URL。5 赛制：`standard/pioneer/historic`（direct）、`historic_brawl`（proxy，sample-gated）、`timeless`（none，Issue #97 调研）；Standard Brawl 已移除。
+- **4B-2 实施进度（Issue #96 Mutual Go）**：`engine/archetype_matcher.rs` 按 Meta `metaShare` + 单卡 `inclusionRate` 计算归一化 Top-3 与 0.20 自动选择阈值；`engine/constructed_threats.rs` 输出现有 battlefield/stack 威胁、开放费用互动、未见核心威胁（mainboard ≥0.40 / BO3 备牌 ≥0.25）与 Brawl 指挥官色组 staples；`opp_tracker` 记录粘性对手指挥官，`MatchState` 仅只读暴露；`ThreatService` 从本地 Meta 缓存构建构筑上下文、支持手动原型锁定（每局重置），`MatchService` 在构筑对局开始时懒拉当前赛制并刷新快照。4B-3 再做悬浮窗原型栏与正式设置入口。
 - **轮抓/现开落库（4A-4）真实样本约束**：Quick Draft 已用真实日志 fixture 覆盖；`Player.log` 只保留完全脱敏/裁剪后的 fixture（UUID 替换、删除 cosmetics/styles），原始 `Player.log` 不入库。若 app 在轮抓中途启动（错过 `EventJoin` 响应），该场 session 不会被补建；Premier Draft / Sealed 解析待真实样本另开 Issue。
 - **Dashboard 子栏目信息架构**：四个子栏目的具体视觉与信息架构待 Phase 4B（Meta）与 Phase 5（战绩/组牌/账号）落地后集中敲定；4A 期间只在调试台提供只读观察槽。
 - **卡图缺图自恢复（Issue #57）**：卡牌元数据已缓存但本地图缺失时，前端按有限次退避自动重试（新对局/手动触发重置）；Dashboard「同步」面板提供「重试缺失卡图」入口（同时清理 Rust 短 TTL 负缓存）。断网恢复后无需重启即可补图；源站确实无图的卡不做无限重试。

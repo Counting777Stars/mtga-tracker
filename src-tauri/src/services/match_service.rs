@@ -14,12 +14,14 @@ use tauri::{AppHandle, Emitter};
 use tracing::{info, warn};
 
 use crate::db::{repo, Database};
+use crate::engine::format::meta_format_key;
 use crate::engine::{CompletedMatch, MatchState};
 use crate::log_parser::watcher::PlayerLogWatcher;
 use crate::models::{ManualOpenManaPayload, MatchLiveSnapshot};
 
 use super::draft_tracker::DraftTracker;
 use super::history_gate::HistoryGate;
+use super::meta_service::MetaSnapshotService;
 use super::replay_archive::ReplayArchive;
 use super::replay_service::ReplayEngine;
 use super::replay_session::ReplayService;
@@ -43,6 +45,12 @@ pub struct MatchService {
     replay: Arc<ReplayService>,
     /// Phase 4A-2: per-set card/rating cache + limited threat scoring (no network I/O).
     threat: Arc<ThreatService>,
+    /// Phase 4B-2: lazy single-format meta fetch when a constructed match starts.
+    meta_snapshot: Arc<MetaSnapshotService>,
+    /// Format already requested for the current match; avoids one fetch per frame.
+    lazy_meta_format: Mutex<Option<String>>,
+    /// Set by the lazy-fetch task; the match loop broadcasts one fresh frame.
+    lazy_meta_dirty: Arc<AtomicBool>,
 }
 
 impl MatchService {
@@ -54,6 +62,7 @@ impl MatchService {
         replay_dir: PathBuf,
         replay: Arc<ReplayService>,
         threat: Arc<ThreatService>,
+        meta_snapshot: Arc<MetaSnapshotService>,
     ) -> Self {
         Self {
             app,
@@ -67,6 +76,9 @@ impl MatchService {
             last_snapshot: Mutex::new(None),
             replay,
             threat,
+            meta_snapshot,
+            lazy_meta_format: Mutex::new(None),
+            lazy_meta_dirty: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -106,6 +118,47 @@ impl MatchService {
         }
     }
 
+    /// Phase 4B-2 M3: when a constructed/Brawl match starts, fetch only its format
+    /// once (manifest + one payload) off the match thread. The next match update
+    /// picks up the new cache; DevTools manual refresh remains the force path.
+    fn request_lazy_meta(&self, snapshot: &MatchLiveSnapshot) {
+        let wanted = if snapshot.in_match {
+            meta_format_key(&snapshot.format_key).map(str::to_string)
+        } else {
+            None
+        };
+        let mut guard = match self.lazy_meta_format.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        if guard.as_deref() == wanted.as_deref() {
+            return;
+        }
+        *guard = wanted.clone();
+        drop(guard);
+        let Some(format) = wanted else {
+            return;
+        };
+        let service = Arc::clone(&self.meta_snapshot);
+        let threat = Arc::clone(&self.threat);
+        let app = self.app.clone();
+        let dirty = Arc::clone(&self.lazy_meta_dirty);
+        tauri::async_runtime::spawn(async move {
+            match service.ensure_format(&format).await {
+                Ok(true) => {
+                    threat.invalidate();
+                    dirty.store(true, Ordering::Release);
+                    let _ = app.emit("meta:snapshot_updated", &format);
+                    info!(format = %format, "lazy meta format fetched");
+                }
+                Ok(false) => {}
+                Err(err) => {
+                    warn!(format = %format, code = %err.code, "lazy meta format fetch failed");
+                }
+            }
+        });
+    }
+
     /// Sync snapshot for a WebView that mounted after the last broadcast (boot race).
     pub fn latest_snapshot(&self) -> MatchLiveSnapshot {
         let state = self
@@ -131,6 +184,7 @@ impl MatchService {
             *guard = Some(pump.state().clone());
         }
         let _ = self.app.emit("overlay:match_update", &initial);
+        self.request_lazy_meta(&initial);
         let mut last_in_match = initial.in_match;
         let mut last: Option<MatchLiveSnapshot> = Some(initial);
 
@@ -210,11 +264,15 @@ impl MatchService {
                         last_in_match = snapshot.in_match;
                         if last.as_ref() != Some(&snapshot) {
                             let _ = self.app.emit("overlay:match_update", &snapshot);
+                            self.request_lazy_meta(&snapshot);
                             last = Some(snapshot);
                         }
                     }
                 }
                 Err(err) => warn!(error = %err, "Player.log poll failed"),
+            }
+            if self.lazy_meta_dirty.swap(false, Ordering::AcqRel) {
+                self.broadcast_now();
             }
             std::thread::sleep(Duration::from_millis(POLL_INTERVAL_MS));
         }
