@@ -217,5 +217,5 @@ python tools\rules\fixture_redaction_guard.py
 - **Python 参考实现与 FastAPI 后端**：未随迁，留在旧仓库 `MTGA-Coach`；Phase 5 联调前需迁入或远程调用。
 - **协作架构 v2**：PR-A/PR-B 均已合入 `main`；`neon/exchange` 已删除（2026-12-09），历史指针 `16a5f06` 见归档 README 与 Issue #15。
 - **安全守则（#84）**：AGENTS 安全小节 + owner 查询 helper + `REDACT-001` fixture 守卫已落地并进门禁；外部 Fork 的 Actions 审批（`Require approval for all outside collaborators`）由用户在 GitHub Settings 开启，属待用户操作项。
-- **调试台历史回放（#82）**：PR 82-1/82-2 均已合入 `develop`（回放 Tab + 真实悬浮窗联动 + 抢占）；#82 实机验收反馈（#87：启动历史门控/分页/默认播控/手牌分区/战场与坟场放逐展示）修复中，待独立审查与用户复测。
+- **调试台历史回放（#82）**：PR 82-1/82-2 均已合入 `develop`（回放 Tab + 真实悬浮窗联动 + 抢占）；#82 实机验收反馈（#87：启动历史门控/分页/默认播控/手牌分区/战场与坟场放逐展示）修复已合入；#89 折叠/滚动统一（`OverlaySection` + 锁定态整列表滚轮热区）已实施，待独立审查与用户复测。
 - **历史里程碑索引**：Batch 2C-2、UX-1/UX-2、IMG-1/IMG-2、FIX-OPP-COUNT、Issue #23/#28/#31、#35 文档防漂移、#38–#41 历史复核与三阶段加固、#42–#50 Tier 1 收尾等均已验收关闭；详细记录见 GitHub Issues/Releases 与 `reviews/`（只读），不在此展开。

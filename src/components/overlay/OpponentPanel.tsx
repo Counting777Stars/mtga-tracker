@@ -91,11 +91,36 @@ export function OpponentPanel() {
   );
 
   const resyncKey = visibleCards.map((entry) => entry.card.arenaId).join(",");
+  // P1（Neon #90）：`opponentDeck` 子区可折叠，滚动容器会卸载重建，使用 callback ref state
+  // 才能在每次展开后重新建立 ResizeObserver/溢出状态（否则锁定态滚轮热区永久失效）。
+  const [opponentScrollEl, setOpponentScrollEl] = useState<HTMLDivElement | null>(
+    null
+  );
+  const [opponentOverflowing, setOpponentOverflowing] = useState(false);
+  useEffect(() => {
+    if (!opponentScrollEl) {
+      setOpponentOverflowing(false);
+      return;
+    }
+    const sync = () => {
+      setOpponentOverflowing(
+        opponentScrollEl.scrollHeight > opponentScrollEl.clientHeight + 2
+      );
+    };
+    const rafId = window.requestAnimationFrame(sync);
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+    observer?.observe(opponentScrollEl);
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      observer?.disconnect();
+    };
+  }, [opponentScrollEl, visibleCards.length]);
   // 面板内容高度变化会把同面板热区推移，主动重同步一次。
   // 必须放 useEffect：渲染阶段调用副作用会违反 React 纯函数约束（Phase 3f P3-2）。
   useEffect(() => {
     requestHotzoneResync();
-  }, [resyncKey]);
+  }, [resyncKey, opponentOverflowing]);
 
   return (
     <DraggableOverlayPanel
@@ -197,19 +222,24 @@ export function OpponentPanel() {
                   {t("overlay.opponentDeckEmpty")}
                 </div>
               ) : (
-                <div className="overlay-scroll max-h-[280px] space-y-1 overflow-y-auto pr-0.5">
-                  {visibleCards.map((entry) => (
-                    <CardBar
-                      key={`opp-merged-${entry.card.arenaId}`}
-                      hoverId={`opp-merged-${entry.card.arenaId}`}
-                      card={entry.card}
-                      context="match"
-                      rightText={`×${entry.count}`}
-                      remainingCount={entry.count}
-                      justChanged={entry.justChanged}
-                    />
-                  ))}
-                </div>
+                <Hotzone id="opponent-deck-scroll" enabled={opponentOverflowing}>
+                  <div
+                    ref={setOpponentScrollEl}
+                    className="overlay-scroll max-h-[280px] space-y-1 overflow-y-auto pr-0.5"
+                  >
+                    {visibleCards.map((entry) => (
+                      <CardBar
+                        key={`opp-merged-${entry.card.arenaId}`}
+                        hoverId={`opp-merged-${entry.card.arenaId}`}
+                        card={entry.card}
+                        context="match"
+                        rightText={`×${entry.count}`}
+                        remainingCount={entry.count}
+                        justChanged={entry.justChanged}
+                      />
+                    ))}
+                  </div>
+                </Hotzone>
               )}
             </>
           )}

@@ -42,6 +42,7 @@ Phase 3g/3h 曾尝试改动该路径，直接引发「锁定态点击失效 + �
 - `poll_loop.rs` 每 **33ms** 采样前台窗口，`decide_focus_visibility(...)` 决定显隐；
 - 失焦有 **250ms** 去抖（防焦点乒乓闪烁）；
 - 热区进出用 **4px 迟滞 + 150ms 退出去抖**（`useInteractiveHotzone`），避免边缘抖动；
+- **列表滚动热区（Issue #89）**：牌库列表锁定态滚轮热区覆盖**整个可滚动列表矩形**（热区 id 以 `-scroll` 结尾，如 `match-deck-scroll` / `opponent-deck-scroll`），`sanitize_hotzones` 对该类热区允许 420×1400；非滚动热区仍受 420×120 上限。列表未溢出或折叠时热区自动注销，恢复穿透。
 - 编辑态强制显示、MTGA 聚焦自动现身、`showOverlayOnStart` 开关均为该状态机的输入。
 
 ### D4. DPI 一律用物理矩形
