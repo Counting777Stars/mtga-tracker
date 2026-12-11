@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { CardBar } from "@/components/card/CardBar";
@@ -34,7 +34,9 @@ export function PlayerDeckPanel() {
   const panelWidth = useAppearanceStore((s) => s.appearance.panelWidth);
 
   const [category, setCategory] = useState<DeckFilterCategory>("all");
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+  // P1（Neon #90）：折叠区内的滚动容器会随展开/折叠卸载重建，必须用 callback ref state，
+  // 否则首次挂载时容器不在 DOM 会让溢出检测永久卡 false，锁定态滚轮热区失效。
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null);
   const [overflowing, setOverflowing] = useState(false);
 
   // UX-1：统一默认排序（非地 CMC → 颜色序 → 名称；地牌置底且基本地按 平原→…→荒野 殿后）。
@@ -67,22 +69,22 @@ export function PlayerDeckPanel() {
   const listMaxHeight = Math.max(240, Math.round((safeHeight || 1080) - 200));
 
   useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) {
+    if (!scrollEl) {
+      setOverflowing(false);
       return;
     }
     const sync = () => {
-      setOverflowing(el.scrollHeight > el.clientHeight + 2);
+      setOverflowing(scrollEl.scrollHeight > scrollEl.clientHeight + 2);
     };
     const rafId = window.requestAnimationFrame(sync);
     const observer =
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
-    observer?.observe(el);
+    observer?.observe(scrollEl);
     return () => {
       window.cancelAnimationFrame(rafId);
       observer?.disconnect();
     };
-  }, [visibleDeck.length, listMaxHeight]);
+  }, [scrollEl, visibleDeck.length, listMaxHeight]);
 
   useEffect(() => {
     // 筛选项/列表行数变化会推移滚动条热区，主动重同步一次坐标。
@@ -123,9 +125,6 @@ export function PlayerDeckPanel() {
         >
           <div className="space-y-2">
             <div className="flex items-center justify-between text-[10px] tabular-nums text-text-secondary">
-              <span className="rounded-full bg-white/10 px-1.5 py-0.5">
-                {t("overlay.turn", { turn: match.turnNumber })}
-              </span>
               {match.onPlay !== null && (
                 <span className="rounded-full bg-accent-trick/15 px-1.5 py-0.5 text-accent-trick">
                   {match.onPlay ? t("overlay.onPlay") : t("overlay.onDraw")}
@@ -175,7 +174,7 @@ export function PlayerDeckPanel() {
             {/* 牌库列表：唯一的滚动区；锁定态滚轮热区覆盖整个列表 */}
             <Hotzone id="match-deck-scroll" enabled={overflowing}>
               <div
-                ref={scrollRef}
+                ref={setScrollEl}
                 className="overlay-scroll space-y-1 overflow-y-auto pr-0.5"
                 style={{ maxHeight: listMaxHeight }}
               >
