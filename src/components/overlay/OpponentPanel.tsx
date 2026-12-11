@@ -13,6 +13,7 @@ import {
   savePanelCollapseState,
 } from "@/lib/panelCollapse";
 import { useAppearanceStore } from "@/stores/appearanceStore";
+import { useLayoutStore } from "@/stores/layoutStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
 import { mergeOpponentCards } from "@/lib/opponentCards";
@@ -35,8 +36,13 @@ export function OpponentPanel() {
       loadPanelCollapseState(window.localStorage).opponentDeck
   );
   const panelWidth = useAppearanceStore((s) => s.appearance.panelWidth);
+  const isEditMode = useLayoutStore((s) => s.isEditMode);
 
   const toggleDeckCollapsed = () => {
+    if (isEditMode) {
+      // 编辑态整条 Header 让给拖拽，避免误折叠。
+      return;
+    }
     const next = !deckCollapsed;
     setDeckCollapsed(next);
     savePanelCollapseState(
@@ -120,29 +126,31 @@ export function OpponentPanel() {
             id="opponent-deck-header"
             className="flex items-center justify-between gap-2 px-1"
           >
-            <span className="min-w-0 truncate text-[10px] font-semibold text-text-secondary">
-              {t("overlay.opponentDeckInfo")}
-            </span>
-            <div className="flex shrink-0 items-center gap-1 text-[10px] tabular-nums">
-              <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-text-secondary">
-                {t("overlay.cardCount", { count: visibleCards.length })}
+            <button
+              type="button"
+              aria-expanded={!deckCollapsed}
+              aria-label={t(
+                deckCollapsed ? "overlay.panelExpand" : "overlay.panelCollapse"
+              )}
+              onClick={toggleDeckCollapsed}
+              className={`flex w-full min-w-0 items-center justify-between gap-2 text-left ${
+                isEditMode ? "pointer-events-none" : ""
+              }`}
+            >
+              <span className="min-w-0 truncate text-[10px] font-semibold text-text-secondary">
+                {t("overlay.opponentDeckInfo")}
               </span>
-              <button
-                type="button"
-                aria-expanded={!deckCollapsed}
-                aria-label={t(
-                  deckCollapsed ? "overlay.panelExpand" : "overlay.panelCollapse"
-                )}
-                onClick={toggleDeckCollapsed}
-                className="flex h-4 w-4 items-center justify-center rounded text-text-secondary transition-colors hover:bg-white/10 hover:text-text-primary"
-              >
+              <span className="flex shrink-0 items-center gap-1 text-[10px] tabular-nums">
+                <span className="rounded-full bg-white/10 px-1.5 py-0.5 text-text-secondary">
+                  {t("overlay.cardCount", { count: visibleCards.length })}
+                </span>
                 {deckCollapsed ? (
-                  <ChevronDown className="h-3 w-3" />
+                  <ChevronDown className="h-3 w-3 text-text-secondary" />
                 ) : (
-                  <ChevronUp className="h-3 w-3" />
+                  <ChevronUp className="h-3 w-3 text-text-secondary" />
                 )}
-              </button>
-            </div>
+              </span>
+            </button>
           </Hotzone>
 
           {!deckCollapsed && (

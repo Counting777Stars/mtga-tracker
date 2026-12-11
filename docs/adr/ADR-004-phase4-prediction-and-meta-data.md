@@ -60,6 +60,12 @@ Phase 4 拆成 4A（限制赛免费战术引擎）与 4B（全赛制 Meta 原型
 - 前端按 reason key 映射颜色（`src/lib/trickTags.ts`），不依赖翻译文案；`CombatTrickCandidate.tagKeys` 携带后端 key（不改变 IPC 契约），Mock 示例同步补 key。
 - 威胁行不再重复显示生物身材（`rightSubtext` 移除），身材统一在悬停卡面查看。
 
+### 3c. 开放费用自动识别（Issue #75）
+
+- 正式 UI **取消手动/自动模式**：威胁互动区始终使用后端自动识别的 `opponentOpenManaTotal/Colors`，不再提供 WUBRG/`−/+`/Auto 手动覆盖控件。
+- 前端不再读取 `MatchLiveSnapshot.manual_open_mana` 决定展示；后端 `set_manual_open_mana`、`manualOpenMana` 快照字段与 `ThreatService::predict(manual)` 入参**保留但标为 deprecated / internal-only**，避免破坏既有跨端契约与测试；运行期正式路径恒走自动值。
+- 牌库面板 Header 改为整条按钮点击折叠（锁定态），编辑态禁用按钮点击以保留拖拽。
+
 ### 4. 4B Meta 数据源与托管（方向冻结，4B 子 RFC 细化）
 
 - 数据源：**MTGTop8 + magic.gg / melee.gg 官方赛事牌表**离线汇总（用户拍板，规避 MTGGoldfish 条款/反爬风险）；不使用客户端直连抓取。

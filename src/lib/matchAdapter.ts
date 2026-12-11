@@ -348,21 +348,6 @@ function buildPredictionBombAlert(
   };
 }
 
-function buildManualOpenMana(
-  manual: MatchLiveSnapshot["manualOpenMana"]
-): MatchOverlayState["opponentOpenMana"] {
-  const availableColors = createEmptyManaColors();
-  for (const color of MANUAL_MANA_COLORS) {
-    const value = manual.colors[color];
-    availableColors[color] = typeof value === "number" ? value : 0;
-  }
-  return {
-    isAutoMode: false,
-    totalOpenMana: manual.total,
-    availableColors,
-  };
-}
-
 function buildAutoOpenMana(
   snapshot: MatchLiveSnapshot,
   cardCache: CardCache
@@ -422,9 +407,7 @@ export function adaptLiveSnapshotToOverlayState(
     opponentExile: buildZoneEntries(snapshot.opponentExile, cardCache),
     opponentHandSlots: buildOpponentHandSlots(snapshot, cardCache),
     opponentThreats: buildPredictionThreats(snapshot.threatPrediction, cardCache, t),
-    opponentOpenMana: snapshot.manualOpenMana.enabled
-      ? buildManualOpenMana(snapshot.manualOpenMana)
-      : buildAutoOpenMana(snapshot, cardCache),
+    opponentOpenMana: buildAutoOpenMana(snapshot, cardCache),
     limitedTricks: buildPredictionTricks(snapshot.threatPrediction, cardCache, t),
     recentBombAlert: buildPredictionBombAlert(
       snapshot.threatPrediction,
