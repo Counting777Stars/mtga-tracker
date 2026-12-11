@@ -436,7 +436,30 @@
       "loading": "Working…",
       "pageInfo": "Page {{page}}/{{pages}} · {{count}} total",
       "prevPage": "Previous",
-      "nextPage": "Next"
+      "nextPage": "Next",
+      "phase": {
+        "beginning": "Beginning",
+        "main1": "First main",
+        "combat": "Combat",
+        "main2": "Second main",
+        "ending": "Ending"
+      },
+      "step": {
+        "untap": "Untap",
+        "upkeep": "Upkeep",
+        "draw": "Draw",
+        "beginCombat": "Begin combat",
+        "declareAttack": "Declare attackers",
+        "declareBlock": "Declare blockers",
+        "firstStrikeDamage": "First strike damage",
+        "combatDamage": "Combat damage",
+        "endCombat": "End combat",
+        "end": "End step",
+        "cleanup": "Cleanup"
+      },
+      "phaseLabel": "Phase",
+      "matchEnded": "Match ended",
+      "phaseUnknown": "—"
     },
     "title": "Developer Debug Console",
     "subtitle": "Visible in developer mode only: drive the real overlay, compare data semantics and inspect diagnostics.",
