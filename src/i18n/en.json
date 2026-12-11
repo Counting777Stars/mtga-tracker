@@ -160,22 +160,12 @@
       "cardDraw": "Card draw",
       "removal": "Potential removal",
       "counter": "Counterspell",
-      "flash": "Flash",
-      "metaInclusion": "Inclusion {{value}}%"
+      "flash": "Flash"
     },
     "threatSection": {
       "title": "Threats & Open Mana",
       "manual": "Manual",
       "auto": "Auto",
-      "archetypeHeading": "Archetype candidates",
-      "archetypeAuto": "Auto top-1",
-      "archetypeLocked": "Manually locked",
-      "archetypeConfidence": "Confidence {{value}}%",
-      "sideboardBadge": "Side",
-      "sideboardDetail": "Sideboard · inclusion {{value}}%",
-      "attributionMeta": "Meta snapshot · {{source}}",
-      "attributionMetaDirect": "direct aggregate",
-      "attributionMetaProxy": "proxy sample",
       "collapsedTricks": "{{count}} tricks",
       "manaToggle": "{{color}} mana {{count}}",
       "decrease": "Decrease open mana",
@@ -608,10 +598,7 @@
       "sacredCatBounce": "Boundary · Sacred Cat Bounce (×1)",
       "sacredCatAfterPlay": "Boundary · Sacred Cat In Play",
       "twoCopies": "Boundary · Two Real Copies (×2)",
-      "emptyState": "Empty State · No Match",
-      "constructedMeta": "Constructed · Archetypes/Threats",
-      "constructedSideboard": "Constructed · BO3 Sideboard",
-      "brawlStaples": "Brawl · Commander Staples"
+      "emptyState": "Empty State · No Match"
     },
     "stepper": {
       "label": "Scenario Preset",

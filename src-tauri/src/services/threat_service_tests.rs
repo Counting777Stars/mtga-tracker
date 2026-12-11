@@ -356,7 +356,7 @@ fn constructed_state() -> MatchState {
 }
 
 #[test]
-fn constructed_snapshot_produces_archetypes_and_threat_items() {
+fn constructed_snapshot_keeps_candidates_without_interaction_items() {
     let db = seed_constructed_db();
     let service = ThreatService::new(db);
     let manual = ManualOpenManaPayload {
@@ -368,12 +368,11 @@ fn constructed_snapshot_produces_archetypes_and_threat_items() {
     assert_eq!(prediction.meta_format_key.as_deref(), Some("standard"));
     assert_eq!(prediction.ratings_source, "meta_snapshot");
     assert_eq!(prediction.selected_archetype_id.as_deref(), Some("azorius"));
-    assert_eq!(prediction.selected_archetype_locked, Some(false));
     assert!(!prediction.archetype_candidates.is_empty());
-    assert!(prediction
-        .items
-        .iter()
-        .any(|item| item.arena_id == 71001 && item.timing == "now"));
+    assert!(
+        prediction.items.is_empty(),
+        "4B-3 reduced scope removes non-limited interaction items"
+    );
 }
 
 #[test]
@@ -384,10 +383,8 @@ fn manual_archetype_lock_resets_when_the_game_key_changes() {
     service.set_selected_archetype(Some("dimir".to_string()));
     let locked = service.predict(&state, &ManualOpenManaPayload::default(), Some("m"));
     assert_eq!(locked.selected_archetype_id.as_deref(), Some("dimir"));
-    assert_eq!(locked.selected_archetype_locked, Some(true));
 
     state.game_number = 2;
     let next_game = service.predict(&state, &ManualOpenManaPayload::default(), Some("m"));
     assert_eq!(next_game.selected_archetype_id.as_deref(), Some("azorius"));
-    assert_eq!(next_game.selected_archetype_locked, Some(false));
 }

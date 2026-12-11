@@ -83,6 +83,14 @@ Phase 4 拆成 4A（限制赛免费战术引擎）与 4B（全赛制 Meta 原型
 - **SQLite/CI**：`PRAGMA user_version` 2 → 3，仅新增单表 `meta_snapshots(format_key, schema_version, generated_at, fetched_at, source_url, payload_json)`；manifest 检查时间与失败退避存 `app_settings`。`.github/workflows/meta-snapshot.yml` 每周生成，`permissions: contents: write`、`timeout-minutes: 45`、抓取预算 ≤280 请求、失败不发布；schedule 合入默认分支 `main` 后生效。
 - **本 ADR 原第 4 节的 6 赛制与 Release asset 兜底表述由本小节取代**；其余 4A 契约不变。
 
+### 4B-3 修订（2026-12-11，Issue #96，暂缓版）
+
+- **用户验收后决定**：非限制赛（Constructed / Historic Brawl）**只保留基本记牌器功能**；不展示威胁/开放费用互动、套牌候选、典型构筑或备牌提醒，也不渲染构筑/争锋预测 UI。
+- **限制赛 100% 不变**：`ThreatTricksSection` 仍只用于 limited，保留 17Lands 威胁与开放费用互动。
+- **后端**：非限制赛 `ThreatPredictionSnapshot.items` 返回空；4B-2 的候选推断/威胁评估代码保留但不提供 UI；前端不消费候选/指挥官字段。
+- **4B-3 远景目标后置**：聚合 `avgCopies` 的完整典型套牌、`get_meta_archetype_deck`、候选点击展开、Dashboard Meta 设置入口均未采用，后续另开 RFC；本次不新增 schema/IPC。
+- **本 ADR 原 4B-3 的威胁 UI/备牌 UI 表述由本小节取代**；4B-1/4B-2 的已合并后端能力不变。
+
 ## Consequences（后果、红线、禁止事项）
 
 - 4A 的所有新逻辑必须落在独立模块（`engine/threat_eval.rs`、`engine/mana_cost.rs`、`sync/seventeen_lands.rs`、`services/limited_ratings_service.rs`、`db/limited_ratings_repo.rs`），`engine/match_state.rs` 行数只降不增，`match_state.rs` 不得被本决策触碰。

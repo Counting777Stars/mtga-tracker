@@ -160,22 +160,12 @@
       "cardDraw": "抓牌",
       "removal": "潜在去除",
       "counter": "反击",
-      "flash": "闪现",
-      "metaInclusion": "纳入率 {{value}}%"
+      "flash": "闪现"
     },
     "threatSection": {
       "title": "威胁与开放费用互动",
       "manual": "手动",
       "auto": "自动",
-      "archetypeHeading": "原型候选",
-      "archetypeAuto": "自动 Top-1",
-      "archetypeLocked": "已手动锁定",
-      "archetypeConfidence": "置信度 {{value}}%",
-      "sideboardBadge": "备",
-      "sideboardDetail": "备牌 · 纳入率 {{value}}%",
-      "attributionMeta": "数据来自 Meta 快照 · {{source}}",
-      "attributionMetaDirect": "官方赛果聚合",
-      "attributionMetaProxy": "proxy 样本",
       "collapsedTricks": "留费互动 {{count}}",
       "manaToggle": "{{color}} 法力 {{count}}",
       "decrease": "减少开放费用",
@@ -608,10 +598,7 @@
       "sacredCatBounce": "边界 · 圣堂猫回手（应 ×1）",
       "sacredCatAfterPlay": "边界 · 圣堂猫在场",
       "twoCopies": "边界 · 真实两张同名牌（应 ×2）",
-      "emptyState": "空态 · 无对局",
-      "constructedMeta": "构筑 · 原型候选/威胁",
-      "constructedSideboard": "构筑 · BO3 备牌",
-      "brawlStaples": "争锋 · 指挥官 Staples"
+      "emptyState": "空态 · 无对局"
     },
     "stepper": {
       "label": "场景预设",

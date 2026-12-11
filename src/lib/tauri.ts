@@ -136,16 +136,6 @@ export async function setMetaSnapshotUrl(
   return invoke<MetaSnapshotStatus>("set_meta_snapshot_url", { url });
 }
 
-/** Phase 4B-2：同局锁定/解锁构筑原型候选（`null` = 恢复自动 Top-1）。 */
-export async function setSelectedArchetype(
-  archetypeId: string | null
-): Promise<void> {
-  if (!isTauriRuntime()) {
-    return;
-  }
-  await invoke("set_selected_archetype", { archetypeId });
-}
-
 export async function lookupCard(
   arenaId: number,
   preferredLang: "zh" | "en",
