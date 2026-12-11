@@ -424,7 +424,7 @@ impl Default for OverlayAppearance {
 }
 
 fn default_waiting_status_anchor() -> PanelAnchor {
-    PanelAnchor { x: 150.0, y: 44.0 }
+    PanelAnchor { x: 16.0, y: 68.0 }
 }
 
 impl Default for OverlayLayoutConfig {
@@ -437,6 +437,17 @@ impl Default for OverlayLayoutConfig {
             draft_brief: PanelAnchor { x: 16.0, y: 56.0 },
             waiting_status: default_waiting_status_anchor(),
         }
+    }
+}
+
+impl OverlayLayoutConfig {
+    /// Issue #65：仅把旧默认 `waitingStatus (150,44)` 精确迁移到新的安全区默认 `(16,68)`；
+    /// 用户自定义/其他坐标原样保留。
+    pub fn migrate_legacy_waiting_status(mut self) -> Self {
+        if self.waiting_status == (PanelAnchor { x: 150.0, y: 44.0 }) {
+            self.waiting_status = default_waiting_status_anchor();
+        }
+        self
     }
 }
 
@@ -584,6 +595,23 @@ mod tests {
         let layout: OverlayLayoutConfig =
             serde_json::from_str(legacy).expect("legacy layout must keep loading");
         assert_eq!(layout.waiting_status, default_waiting_status_anchor());
+    }
+
+    #[test]
+    fn legacy_waiting_status_is_migrated_only_when_exactly_old_default() {
+        let mut legacy = OverlayLayoutConfig::default();
+        legacy.waiting_status = PanelAnchor { x: 150.0, y: 44.0 };
+        assert_eq!(
+            legacy.migrate_legacy_waiting_status().waiting_status,
+            PanelAnchor { x: 16.0, y: 68.0 }
+        );
+
+        let mut custom = OverlayLayoutConfig::default();
+        custom.waiting_status = PanelAnchor { x: 300.0, y: 120.0 };
+        assert_eq!(
+            custom.migrate_legacy_waiting_status().waiting_status,
+            PanelAnchor { x: 300.0, y: 120.0 }
+        );
     }
 
     #[test]

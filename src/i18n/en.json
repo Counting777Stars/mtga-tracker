@@ -63,6 +63,13 @@
     "followFocus": "Auto-hide when leaving MTGA or this app",
     "browserPreview": "Standalone Browser Preview:",
     "playerDeckTitle": "Your Library",
+    "panelCollapse": "Collapse panel",
+    "panelExpand": "Expand panel",
+    "waitingStatus": {
+      "title": "Tracker status",
+      "ready": "Tracker ready · waiting for a match",
+      "syncing": "Match found · syncing deck…"
+    },
     "libraryCount": "{{count}} left",
     "landRatio": "Lands {{lands}} · Land {{pct}}%",
     "spellRatio": "Spell {{pct}}%",
@@ -126,6 +133,7 @@
     "showOnStart": "Show overlay on start",
     "openManaLabel": "Open mana {{total}}",
     "opponentDeckTitle": "Opponent Deck",
+    "opponentHandCount": "Hand {{count}}",
     "opponentDeckEmpty": "No revealed cards yet",
     "editHud": "Physical {{pw}}×{{ph}} @ {{dpr}}% · Logical {{lw}}×{{lh}}",
     "deckFilterAll": "All",

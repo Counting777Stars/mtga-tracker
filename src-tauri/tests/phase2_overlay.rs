@@ -294,7 +294,7 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
         player_deck: PanelAnchor { x: 1020.0, y: 64.0 },
         opponent: PanelAnchor { x: 24.0, y: 72.0 },
                 draft_brief: PanelAnchor { x: 20.0, y: 60.0 },
-                waiting_status: PanelAnchor { x: 150.0, y: 44.0 },
+                waiting_status: PanelAnchor { x: 151.0, y: 45.0 },
     };
     store_overlay_layout(&db, &custom_layout).expect("save layout");
     assert_eq!(load_overlay_layout(&db).expect("reload layout"), custom_layout);

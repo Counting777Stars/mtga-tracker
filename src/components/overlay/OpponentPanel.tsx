@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { CardBar } from "@/components/card/CardBar";
 import {
   DECK_FILTER_OPTIONS,
@@ -7,6 +8,10 @@ import {
   sortDeckEntries,
   type DeckFilterCategory,
 } from "@/lib/deckSort";
+import {
+  loadPanelCollapseState,
+  savePanelCollapseState,
+} from "@/lib/panelCollapse";
 import { useAppearanceStore } from "@/stores/appearanceStore";
 import { useMatchStore } from "@/stores/matchStore";
 import { requestHotzoneResync } from "@/stores/hotzoneStore";
@@ -18,9 +23,29 @@ import { ThreatTricksSection } from "./ThreatTricksSection";
 export function OpponentPanel() {
   const { t } = useTranslation();
   const match = useMatchStore((s) => s.matchState);
+  const opponentHandCount = useMatchStore(
+    (s) => s.liveSnapshot?.opponentHandCount ?? 0
+  );
   const isLimited = match.formatCategory === "limited";
   const [category, setCategory] = useState<DeckFilterCategory>("all");
+  const [collapsed, setCollapsed] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      loadPanelCollapseState(window.localStorage).opponent
+  );
   const panelWidth = useAppearanceStore((s) => s.appearance.panelWidth);
+
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    savePanelCollapseState(
+      "opponent",
+      next,
+      typeof window !== "undefined" ? window.localStorage : null
+    );
+    // 折叠会卸载 ThreatTricksSection/筛选栏热区，必须立刻重同步。
+    requestHotzoneResync();
+  };
 
   // F4：对方不再按坟场/放逐/手牌/战场拆区；FIX-OPP-COUNT：合并口径收敛到
   // `mergeOpponentCards`（revealed hand 与 opponentPlayed 同键取 Math.max，不再相加）。
@@ -71,15 +96,42 @@ export function OpponentPanel() {
     >
       <div className="space-y-2">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-hairline px-1 pb-1.5">
-          <span className="text-xs font-semibold text-text-primary">
+        <Hotzone
+          id="opponent-header"
+          className="flex items-center justify-between border-b border-hairline px-1 pb-1.5"
+        >
+          <span className="min-w-0 truncate text-xs font-semibold text-text-primary">
             {t("overlay.opponentDeckTitle")}
           </span>
-          <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-text-secondary tabular-nums">
-            {t("overlay.cardCount", { count: visibleCards.length })}
-          </span>
-        </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-text-secondary tabular-nums">
+              {t("overlay.cardCount", { count: visibleCards.length })}
+            </span>
+            <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-text-secondary tabular-nums">
+              {t("overlay.opponentHandCount", {
+                count: opponentHandCount,
+              })}
+            </span>
+            <button
+              type="button"
+              aria-expanded={!collapsed}
+              aria-label={t(
+                collapsed ? "overlay.panelExpand" : "overlay.panelCollapse"
+              )}
+              onClick={toggleCollapsed}
+              className="flex h-4 w-4 items-center justify-center rounded text-text-secondary transition-colors hover:bg-white/10 hover:text-text-primary"
+            >
+              {collapsed ? (
+                <ChevronDown className="h-3 w-3" />
+              ) : (
+                <ChevronUp className="h-3 w-3" />
+              )}
+            </button>
+          </div>
+        </Hotzone>
 
+        {!collapsed && (
+          <>
         {/* Phase 4A-3：限制赛开放费用 + 威胁互动区（内嵌，无独立挂件/锚点） */}
         {isLimited && <ThreatTricksSection />}
 
@@ -133,6 +185,8 @@ export function OpponentPanel() {
             </div>
           )}
         </div>
+        </>
+        )}
       </div>
     </DraggableOverlayPanel>
   );
