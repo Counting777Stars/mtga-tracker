@@ -89,8 +89,37 @@ pub fn insert_pick(
     Ok(rows > 0)
 }
 
-pub fn get_session(db: &Database, draft_id: &str) -> Result<Option<DraftSessionRow>, AppError> {
+/// Issue #79：只读列出所有 draft session（诊断/回放摘要用）。
+pub fn list_sessions(db: &Database) -> Result<Vec<DraftSessionRow>, AppError> {
     let conn = db.conn.lock().map_err(|e| AppError::db(e.to_string()))?;
+    let mut stmt = conn
+        .prepare(
+            "SELECT draft_id, event_name, set_code, draft_type, picked_pool_json, wins, losses, started_at
+             FROM draft_sessions ORDER BY started_at, draft_id",
+        )
+        .map_err(|e| AppError::db(e.to_string()))?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(DraftSessionRow {
+                draft_id: row.get(0)?,
+                event_name: row.get(1)?,
+                set_code: row.get(2)?,
+                draft_type: row.get(3)?,
+                picked_pool_json: row.get(4)?,
+                wins: row.get(5)?,
+                losses: row.get(6)?,
+                started_at: row.get(7)?,
+            })
+        })
+        .map_err(|e| AppError::db(e.to_string()))?;
+    let mut sessions = Vec::new();
+    for entry in rows {
+        sessions.push(entry.map_err(|e| AppError::db(e.to_string()))?);
+    }
+    Ok(sessions)
+}
+
+pub fn get_session(db: &Database, draft_id: &str) -> Result<Option<DraftSessionRow>, AppError> {    let conn = db.conn.lock().map_err(|e| AppError::db(e.to_string()))?;
     conn.query_row(
         "SELECT draft_id, event_name, set_code, draft_type, picked_pool_json, wins, losses, started_at
          FROM draft_sessions WHERE draft_id = ?1",

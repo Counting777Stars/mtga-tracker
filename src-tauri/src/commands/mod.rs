@@ -1,3 +1,4 @@
+pub mod draft;
 pub mod export;
 pub mod match_cmd;
 pub mod overlay;
@@ -5,6 +6,7 @@ pub mod settings;
 pub mod sync;
 pub mod system;
 
+pub use self::draft::preview_draft_log_replay;
 pub use self::export::{
     get_export_dir, open_export_dir, save_export_file, set_export_dir,
 };

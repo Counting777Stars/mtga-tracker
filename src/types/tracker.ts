@@ -357,6 +357,30 @@ export interface MatchOverlayState {
   recentBombAlert: ThreatItem | null;
 }
 
+export interface DraftReplayPickSample {
+  packNumber: number;
+  pickNumber: number;
+  pickedArenaId: number;
+}
+
+export interface DraftReplaySessionSummary {
+  eventName: string;
+  setCode: string;
+  draftType: string;
+  pickCount: number;
+  poolCount: number;
+  samplePicks: DraftReplayPickSample[];
+}
+
+export interface DraftReplaySummary {
+  sessions: DraftReplaySessionSummary[];
+  idempotentOk: boolean;
+  noDraftSessions: boolean;
+  lineCount: number;
+  officialSessionCount: number;
+  officialPickCount: number;
+}
+
 export interface AppError {
   code: string;
   message: string;

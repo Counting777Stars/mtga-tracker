@@ -357,6 +357,17 @@
     }
   },
   "devtools": {
+    "draftReplay": {
+      "title": "Draft log replay diagnostics",
+      "hint": "Pick a local Player.log or redacted fixture; replays in a temporary in-memory DB without touching the real DB.",
+      "choose": "Choose log file",
+      "loading": "Replaying…",
+      "sessions": "Sandbox sessions: {{count}}",
+      "idempotent": "Replay idempotent: {{ok}}",
+      "official": "Real DB: {{sessions}} sessions / {{picks}} picks",
+      "none": "No draft session found (missing EventJoin or not a draft log)",
+      "sessionStats": "{{picks}} picks · pool {{pool}}"
+    },
     "title": "Developer Debug Console",
     "subtitle": "Visible in developer mode only: drive the real overlay, compare data semantics and inspect diagnostics.",
     "tabs": {
