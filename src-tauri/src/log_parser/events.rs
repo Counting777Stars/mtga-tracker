@@ -417,7 +417,10 @@ mod tests {
         match parse_line(line) {
             Some(LogEvent::Gre(batch)) => {
                 let state = batch.messages[0].game_state.as_ref().unwrap();
-                
+                let turn = state.turn.as_ref().expect("turnInfo");
+                assert_eq!(turn.turn_number, Some(2));
+                assert_eq!(turn.phase.as_deref(), Some("Phase_Combat"));
+                assert_eq!(turn.step.as_deref(), Some("Step_DeclareAttack"));
                 assert_eq!(state.zones[0].object_instance_ids, vec![100, 101]);
                 assert_eq!(state.game_objects[0].power, Some(2));
                 assert_eq!(state.object_id_changes[0].orig_id, 502);

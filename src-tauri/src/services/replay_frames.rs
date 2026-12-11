@@ -98,18 +98,36 @@ pub(crate) fn build_frames(lines: &[String]) -> Vec<FrameMeta> {
                     } else {
                         last_step.clone().unwrap_or_default()
                     };
-                    frames.push(FrameMeta {
-                        line_end: index + 1,
-                        message_end: message_total,
-                        turn: engine.state().turn_number,
-                        label: if completed {
-                            "MatchCompleted".to_string()
-                        } else {
-                            "GameState".to_string()
-                        },
-                        phase,
-                        step,
-                    });
+                    let turn = engine.state().turn_number;
+                    // P1-1（Neon #92）：单条/末条 message 切阶段时，phase 帧与随后板面帧
+                    // 指向同一 (line_end, message_end)；合并到已存在帧，避免空点重复帧。
+                    let mut merged = false;
+                    if !completed {
+                        if let Some(last) = frames.last_mut() {
+                            if last.line_end == index + 1
+                                && last.message_end == message_total
+                            {
+                                last.turn = turn;
+                                last.phase = phase.clone();
+                                last.step = step.clone();
+                                merged = true;
+                            }
+                        }
+                    }
+                    if !merged {
+                        frames.push(FrameMeta {
+                            line_end: index + 1,
+                            message_end: message_total,
+                            turn,
+                            label: if completed {
+                                "MatchCompleted".to_string()
+                            } else {
+                                "GameState".to_string()
+                            },
+                            phase,
+                            step,
+                        });
+                    }
                     if completed {
                         last_phase = None;
                         last_step = None;
@@ -230,6 +248,98 @@ mod tests {
             .lines()
             .map(str::to_string)
             .collect()
+    }
+
+    fn gre_line(phase: &str, step: Option<&str>, library_ids: Vec<i32>) -> String {
+        let mut turn = serde_json::json!({
+            "turnNumber": 1,
+            "activePlayer": 1,
+            "phase": phase,
+        });
+        if let Some(step) = step {
+            turn["step"] = serde_json::json!(step);
+        }
+        serde_json::json!({
+            "greToClientEvent": {
+                "greToClientMessages": [{
+                    "type": "GREMessageType_GameStateMessage",
+                    "systemSeatIds": [1],
+                    "gameStateMessage": {
+                        "turnInfo": turn,
+                        "zones": [{
+                            "zoneId": 11,
+                            "type": "ZoneType_Library",
+                            "ownerSeatId": 1,
+                            "objectInstanceIds": library_ids,
+                        }],
+                        "gameObjects": [],
+                    }
+                }]
+            }
+        })
+        .to_string()
+    }
+
+    #[test]
+    fn frames_cover_engine_changes_and_phases() {
+        let lines = fixture("player_log_ai_bot_match.log");
+        let frames = build_frames(&lines);
+        assert!(
+            frames.len() >= 2,
+            "expected several frames, got {}",
+            frames.len()
+        );
+        assert!(
+            frames.iter().any(|frame| frame.turn > 0),
+            "frames must carry turns"
+        );
+        assert!(
+            frames
+                .last()
+                .is_some_and(|frame| frame.line_end > 0 && frame.line_end <= lines.len()),
+            "last frame must point inside the log"
+        );
+        assert!(
+            frames.iter().any(|frame| frame.phase == "Phase_Combat"),
+            "frames must carry GRE phase"
+        );
+        assert!(
+            frames.iter().any(|frame| frame.step == "Step_DeclareAttack"),
+            "frames must carry GRE step"
+        );
+        // Main1 的 GRE turnInfo 不含 step：不得串用上一阶段的 Step_Draw。
+        assert!(
+            frames
+                .iter()
+                .filter(|frame| frame.phase == "Phase_Main1")
+                .all(|frame| frame.step.is_empty()),
+            "main phase must clear stale step"
+        );
+    }
+
+    #[test]
+    fn phase_change_on_single_message_does_not_duplicate_frame_coordinates() {
+        let lines = vec![
+            gre_line("Phase_Beginning", Some("Step_Draw"), vec![100, 101]),
+            gre_line("Phase_Main1", None, vec![100]),
+            gre_line("Phase_Main1", None, vec![101, 102]),
+        ];
+        let frames = build_frames(&lines);
+        for pair in frames.windows(2) {
+            assert!(
+                !(pair[0].line_end == pair[1].line_end
+                    && pair[0].message_end == pair[1].message_end),
+                "duplicate (line_end, message_end) frames: {:?} -> {:?}",
+                pair[0],
+                pair[1]
+            );
+        }
+        assert!(
+            frames
+                .iter()
+                .any(|frame| frame.phase == "Phase_Main1" && frame.step.is_empty()),
+            "main phase frame must clear step"
+        );
     }
 
     #[test]
