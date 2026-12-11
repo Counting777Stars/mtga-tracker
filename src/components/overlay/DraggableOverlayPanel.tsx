@@ -14,6 +14,11 @@ interface DraggableOverlayPanelProps {
   zIndexClass?: string;
   compactFrame?: boolean;
   zeroPaddingWhenLocked?: boolean;
+  /**
+   * Issue #87：锁定态也允许直接拖动（默认 false，保持主面板锁定态防误触）。
+   * 用于回放胶囊/等待状态条等小面板，避免必须按 Alt+L 进编辑模式才能挪位置。
+   */
+  alwaysDraggable?: boolean;
   onMoved?: () => void;
   children: ReactNode;
 }
@@ -25,6 +30,7 @@ export function DraggableOverlayPanel({
   zIndexClass = "z-10",
   compactFrame = false,
   zeroPaddingWhenLocked = false,
+  alwaysDraggable = false,
   onMoved,
   children,
 }: DraggableOverlayPanelProps) {
@@ -58,7 +64,7 @@ export function DraggableOverlayPanel({
   }, [clampedX, clampedY, widthPx, isEditMode]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!isEditMode || e.button !== 0) {
+    if ((!isEditMode && !alwaysDraggable) || e.button !== 0) {
       return;
     }
     const target = e.target as HTMLElement | null;
@@ -161,9 +167,13 @@ export function DraggableOverlayPanel({
       className={`fixed ${zIndexClass} frosted-panel shadow-2xl transition-colors duration-180 ease-hdt-ease ${
         isEditMode
           ? "pointer-events-auto cursor-grab rounded-xl border border-dashed border-edit-mode ring-1 ring-accent-trick/30 select-none active:cursor-grabbing"
-          : zeroPaddingWhenLocked
-            ? "pointer-events-none rounded-full"
-            : "pointer-events-none rounded-xl"
+          : alwaysDraggable
+            ? `pointer-events-none cursor-grab select-none active:cursor-grabbing ${
+                zeroPaddingWhenLocked ? "rounded-full" : "rounded-xl"
+              }`
+            : zeroPaddingWhenLocked
+              ? "pointer-events-none rounded-full"
+              : "pointer-events-none rounded-xl"
       } ${!isEditMode && zeroPaddingWhenLocked ? "p-0" : compactFrame ? "p-1" : "p-2"} ${
         dragging ? "opacity-95" : "opacity-100"
       }`}
