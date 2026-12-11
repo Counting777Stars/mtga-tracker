@@ -153,6 +153,11 @@
       "flying": "飞行威胁",
       "bomb": "炸弹级威胁",
       "instantInteraction": "瞬间互动",
+      "bounce": "回手",
+      "protection": "保护",
+      "combatTrick": "诡计",
+      "tapControl": "横置",
+      "cardDraw": "抓牌",
       "removal": "潜在去除",
       "counter": "反击",
       "flash": "闪现"

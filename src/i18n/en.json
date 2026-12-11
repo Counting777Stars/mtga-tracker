@@ -153,6 +153,11 @@
       "flying": "Flying threat",
       "bomb": "Bomb-level threat",
       "instantInteraction": "Instant interaction",
+      "bounce": "Bounce",
+      "protection": "Protection",
+      "combatTrick": "Combat trick",
+      "tapControl": "Tap",
+      "cardDraw": "Card draw",
       "removal": "Potential removal",
       "counter": "Counterspell",
       "flash": "Flash"

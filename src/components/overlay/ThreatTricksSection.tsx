@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, Zap } from "lucide-react";
 import { CardBar } from "@/components/card/CardBar";
 import { Hotzone } from "@/components/overlay/Hotzone";
 import { setManualOpenMana, isTauriRuntime } from "@/lib/tauri";
+import { primaryTrickTag } from "@/lib/trickTags";
 import {
   loadPanelCollapseState,
   savePanelCollapseState,
@@ -259,7 +260,6 @@ export function ThreatTricksSection() {
                           ? threat.tier
                           : undefined
                     }
-                    rightSubtext={threat.ptText || undefined}
                   />
                 ))}
               </div>
@@ -279,19 +279,25 @@ export function ThreatTricksSection() {
                 </p>
               ) : (
                 <div className="space-y-0.5">
-                  {tricks.slice(0, MAX_ROWS).map((trick) => (
-                    <CardBar
-                      key={`trick-${trick.card.arenaId}`}
-                      hoverId={`trick-panel-${trick.card.arenaId}`}
-                      card={trick.card}
-                      context="trick"
-                      // 实机反馈：互动牌也需要小提示；行内只放首个标签，悬停显示全部。
-                      rightText={
-                        trick.tags[0] ?? t("overlay.threatSection.trick")
-                      }
-                      trickTags={trick.tags}
-                    />
-                  ))}
+                  {tricks.slice(0, MAX_ROWS).map((trick) => {
+                    // Issue #72：行内只取第一个功能类标签（无则无 pill）；悬停保留全部。
+                    const primary = primaryTrickTag(trick.tagKeys);
+                    return (
+                      <CardBar
+                        key={`trick-${trick.card.arenaId}`}
+                        hoverId={`trick-panel-${trick.card.arenaId}`}
+                        card={trick.card}
+                        context="trick"
+                        rightText={
+                          primary
+                            ? t(`overlay.threatReasons.${primary.key}`)
+                            : undefined
+                        }
+                        rightTagClassName={primary?.className}
+                        trickTags={trick.tags}
+                      />
+                    );
+                  })}
                 </div>
               )}
             </div>

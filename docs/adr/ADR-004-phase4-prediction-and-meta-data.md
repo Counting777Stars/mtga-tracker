@@ -53,6 +53,13 @@ Phase 4 拆成 4A（限制赛免费战术引擎）与 4B（全赛制 Meta 原型
 - `sync_limited_set` 成功后广播 `cards:ratings_synced`（setCode），Dashboard/Overlay 各自重查本窗口 `cardCache` 中该 set 的卡牌（`fetchImages:false`），保证同步后悬停评分即时刷新；Premier↔Sealed 赛制切换时按新 `formatKey` 重查一次。
 - 不引入人工手写卡评/外部攻略抓取；"卡牌简评"仅由 17Lands 量化指标与引擎结构化 reasons 组成，无数据时不伪造文案。
 
+### 3b. 互动 trick 功能标签（Issue #72）
+
+- `engine/threat_eval.rs::trick_reasons` 按固定战术优先级输出 8 类功能 key：`counter → removal → bounce → protection → combatTrick → tapControl → cardDraw → flash`，不再输出泛化 `instantInteraction`（可互动牌本来就是瞬间/闪现，无信息量）。
+- 行内 pill 只取第一个命中功能类；无功能类（仅 `rating`）时不渲染 pill。悬停仍展示全部命中标签 + 17Lands rating。
+- 前端按 reason key 映射颜色（`src/lib/trickTags.ts`），不依赖翻译文案；`CombatTrickCandidate.tagKeys` 携带后端 key（不改变 IPC 契约），Mock 示例同步补 key。
+- 威胁行不再重复显示生物身材（`rightSubtext` 移除），身材统一在悬停卡面查看。
+
 ### 4. 4B Meta 数据源与托管（方向冻结，4B 子 RFC 细化）
 
 - 数据源：**MTGTop8 + magic.gg / melee.gg 官方赛事牌表**离线汇总（用户拍板，规避 MTGGoldfish 条款/反爬风险）；不使用客户端直连抓取。

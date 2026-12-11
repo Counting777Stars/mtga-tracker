@@ -336,6 +336,53 @@ fn threat_items_are_capped_at_eight_but_keep_top_scores() {
 }
 
 #[test]
+fn trick_reasons_follow_issue72_taxonomy() {
+    let cases: &[(&str, &[&str], &[&str])] = &[
+        ("Counter target spell.", &["instant"], &["counter"]),
+        (
+            "Destroy target creature. Draw a card.",
+            &["instant"],
+            &["removal", "cardDraw"],
+        ),
+        (
+            "Return target creature to its owner's hand.",
+            &["instant"],
+            &["bounce"],
+        ),
+        (
+            "Target creature gains hexproof and indestructible until end of turn.",
+            &["instant"],
+            &["protection"],
+        ),
+        (
+            "Target creature gets +2/+2 and gains trample until end of turn.",
+            &["instant"],
+            &["combatTrick"],
+        ),
+        ("Draw two cards.", &["instant"], &["cardDraw"]),
+        ("Flash", &["creature"], &["flash"]),
+        ("You gain 4 life.", &["instant"], &[]),
+        (
+            "Exile target creature you control, then return it to the battlefield.",
+            &["instant"],
+            &["protection"],
+        ),
+    ];
+    for (text, types, expected) in cases {
+        let card = profile(71000, "Trick", types, "common", None, None, "{1}{U}", text);
+        let keys: Vec<String> = super::trick_reasons(&card, None)
+            .into_iter()
+            .map(|reason| reason.key)
+            .collect();
+        let expected: Vec<String> = expected
+            .iter()
+            .map(|key| format!("overlay.threatReasons.{key}"))
+            .collect();
+        assert_eq!(keys, expected, "unexpected reasons for {text}");
+    }
+}
+
+#[test]
 fn scores_are_clamped_and_tiered() {
     assert_eq!(tier_for_score(99), "S");
     assert_eq!(tier_for_score(85), "S");

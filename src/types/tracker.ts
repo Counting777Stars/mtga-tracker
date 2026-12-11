@@ -163,6 +163,8 @@ export interface ThreatItem {
 export interface CombatTrickCandidate {
   card: CardMeta;
   tags: string[];
+  /** Issue #72：后端 reason keys，用于行内功能标签/颜色映射（不依赖翻译文案）。 */
+  tagKeys?: string[];
 }
 
 export interface DraftPickCandidate {

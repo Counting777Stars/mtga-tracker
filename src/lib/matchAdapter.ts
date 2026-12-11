@@ -306,6 +306,7 @@ function buildPredictionTricks(
     tricks.push({
       card,
       tags: translateReasons(item.reasons, t),
+      tagKeys: item.reasons.map((reason) => reason.key),
     });
   }
   // 4A-3 实机反馈：互动牌按常规列表规则（CMC 升序 → 名称）展示，不按评分排序。

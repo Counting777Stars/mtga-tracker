@@ -610,13 +610,44 @@ export const MOCK_CARDS: Record<string, CardMeta> = {
 };
 
 export const MOCK_LIMITED_TRICKS_POOL: CombatTrickCandidate[] = [
-  { card: MOCK_CARDS.spellSnare, tags: ["1费反击", "反击2费"] },
-  { card: MOCK_CARDS.keepOut, tags: ["瞬间去除", "获得生命"] },
-  { card: MOCK_CARDS.riverguardReflexes, tags: ["战斗诡计", "不灭"] },
-  { card: MOCK_CARDS.runAwayTogether, tags: ["瞬间回手", "双目标"] },
-  { card: MOCK_CARDS.cribSwap, tags: ["瞬间放逐", "变形"] },
-  { card: MOCK_CARDS.thirstForIdentity, tags: ["瞬间抓牌", "滤牌"] },
-  { card: MOCK_CARDS.glenElendra, tags: ["反击", "派出仙灵"] },
+  {
+    card: MOCK_CARDS.spellSnare,
+    tags: ["1费反击", "反击2费"],
+    tagKeys: ["overlay.threatReasons.counter"],
+  },
+  {
+    card: MOCK_CARDS.keepOut,
+    tags: ["瞬间去除", "获得生命"],
+    tagKeys: ["overlay.threatReasons.removal"],
+  },
+  {
+    card: MOCK_CARDS.riverguardReflexes,
+    tags: ["战斗诡计", "不灭"],
+    tagKeys: [
+      "overlay.threatReasons.protection",
+      "overlay.threatReasons.combatTrick",
+    ],
+  },
+  {
+    card: MOCK_CARDS.runAwayTogether,
+    tags: ["瞬间回手", "双目标"],
+    tagKeys: ["overlay.threatReasons.bounce"],
+  },
+  {
+    card: MOCK_CARDS.cribSwap,
+    tags: ["瞬间放逐", "变形"],
+    tagKeys: ["overlay.threatReasons.removal"],
+  },
+  {
+    card: MOCK_CARDS.thirstForIdentity,
+    tags: ["瞬间抓牌", "滤牌"],
+    tagKeys: ["overlay.threatReasons.cardDraw"],
+  },
+  {
+    card: MOCK_CARDS.glenElendra,
+    tags: ["反击", "派出仙灵"],
+    tagKeys: ["overlay.threatReasons.counter"],
+  },
 ];
 
 // DevTools Mock 演示数据：仅用于预览 S/A 徽标与悬停信息布局，非实机威胁评分。
