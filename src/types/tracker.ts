@@ -398,10 +398,6 @@ export interface MatchOverlayState {
   };
   limitedTricks: CombatTrickCandidate[];
   recentBombAlert: ThreatItem | null;
-  /** Phase 4B-3 reduced：非限制赛基本牌库识别。 */
-  archetypeCandidates?: ArchetypeCandidate[];
-  metaFormatKey?: string;
-  opponentCommanderGrpId?: number;
 }
 
 export interface DraftReplayPickSample {

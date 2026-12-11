@@ -19,7 +19,7 @@
 | Phase 2 悬浮窗 UI、Win32 高 DPI 穿透 | ✅ 已验收 |
 | Phase 3 `Player.log` 尾追、GRE 状态机、实时悬浮窗、Dashboard/调试台、导出文件 | ✅ 已验收（发布标签见 git tags） |
 | Phase 4A 限制赛战术引擎（17Lands 评分 / 威胁与开放费用互动 / 轮抓落库） | 🚧 施工中（4A-1/2/3 已合入；4A-4 已实现，待实机复核） |
-| Phase 4B 全赛制 Meta 原型识别与构筑/争锋威胁预测 | 🚧 施工中（4B-1/4B-2 已验收合并；4B-3 收缩为基本套牌识别，完整典型构筑远景后置） |
+| Phase 4B 全赛制 Meta 原型识别与构筑/争锋威胁预测 | 🚧 施工中（4B-1/4B-2 已合并；4B-3 暂缓，非限制赛仅保留基本记牌器） |
 | Phase 5 [Pro] 账号中心、轮抓选牌、三栏组牌 | ⏳ 待施工 |
 | Phase 6 轮抓复盘、战绩、双语打包 | ⏳ 待施工 |
 
@@ -130,7 +130,7 @@ python tools\arch_guard.py .
 - **4A 实施进度**：4A-1、4A-2、4A-3 已合入 `develop` 并通过独立代码审查；4A-3 的实机反馈（#57 热区/威胁展示/卡图重试、#58 焦点跟随）修复已合入，当前等待用户实机复核。4A-4 已用用户真实 TRK Quick Draft（42 抓）脱敏 fixture 实现：`EventJoin` 建立 session、每 pick 包序/选择/候选包幂等落库、完成时写 42 张 picked pool；schema v2 唯一索引保证日志重叠/重复回放不重复。当前仅覆盖 Quick Draft（`BotDraft`）真实样本；Premier Draft / Sealed（`Draft.Notify` / `EventPlayerDraftMakePick`）尚无真实样本，保持 sample-gated，抓到后再按独立 Issue 扩展。
 - **4B-1 实施进度（Issue #96 Mutual Go）**：已合并（PR #100）并经用户实机验收。离线管线仅抓 MTGTop8（`Crawl-delay: 5`、≤280 请求/周），产出 `meta-data` 分支静态 JSON；客户端启动仅静默检查 manifest，4B-2 起对局内按当前赛制懒拉单文件（DevTools「立即更新」仍可显式拉全部 5 个赛制）；SQLite v3 `meta_snapshots` 单表、7 天 stale、24h 检查/失败退避、自定义 manifest URL。5 赛制：`standard/pioneer/historic`（direct）、`historic_brawl`（proxy，sample-gated）、`timeless`（none，Issue #97 调研）；Standard Brawl 已移除。
 - **4B-2 实施进度（Issue #96 Mutual Go）**：已合并（PR #101）。`engine/archetype_matcher.rs` 按 Meta `metaShare` + 单卡 `inclusionRate` 计算归一化 Top-3 与 0.20 自动选择阈值；`engine/constructed_threats.rs` 输出现有 battlefield/stack 威胁、开放费用互动、未见核心威胁（mainboard ≥0.40 / BO3 备牌 ≥0.25）与 Brawl 指挥官色组 staples；`opp_tracker` 记录粘性对手指挥官，`MatchState` 仅只读暴露；`ThreatService` 从本地 Meta 缓存构建构筑上下文、支持手动原型锁定（每局重置），`MatchService` 在构筑对局开始时懒拉当前赛制并刷新快照。
-- **4B-3 实施进度（Issue #96 Mutual Go，收缩版）**：非限制赛悬浮窗只保留 **基本对手套牌识别**——`ArchetypeCandidatesSection` 展示 Top-3 原型候选（名称 + 置信度）与已识别争锋指挥官；不展示威胁/开放费用互动/备牌提醒，不展示完整典型构筑。限制赛 `ThreatTricksSection` 行为 100% 不变。完整典型构筑（`avgCopies`、按需 deck IPC、候选点击展开）作为远景目标后置，未合入；#96 由用户实机验收基本识别后收口。
+- **4B-3 实施状态（Issue #96，暂缓）**：用户决定非限制赛只保留**基本记牌器功能**，不展示构筑/争锋的威胁、套牌候选、典型构筑或互动预测 UI；限制赛 `ThreatTricksSection` 行为 100% 不变。4B-3 的套牌识别/聚合典型构筑作为远景目标后置，未合入；#96 保持 open，待后续重开 RFC。
 - **轮抓/现开落库（4A-4）真实样本约束**：Quick Draft 已用真实日志 fixture 覆盖；`Player.log` 只保留完全脱敏/裁剪后的 fixture（UUID 替换、删除 cosmetics/styles），原始 `Player.log` 不入库。若 app 在轮抓中途启动（错过 `EventJoin` 响应），该场 session 不会被补建；Premier Draft / Sealed 解析待真实样本另开 Issue。
 - **Dashboard 子栏目信息架构**：四个子栏目的具体视觉与信息架构待 Phase 4B（Meta）与 Phase 5（战绩/组牌/账号）落地后集中敲定；4A 期间只在调试台提供只读观察槽。
 - **卡图缺图自恢复（Issue #57）**：卡牌元数据已缓存但本地图缺失时，前端按有限次退避自动重试（新对局/手动触发重置）；Dashboard「同步」面板提供「重试缺失卡图」入口（同时清理 Rust 短 TTL 负缓存）。断网恢复后无需重启即可补图；源站确实无图的卡不做无限重试。

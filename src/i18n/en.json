@@ -179,13 +179,6 @@
       "attribution": "Ratings from 17Lands cache",
       "attributionLocal": "Local heuristic (17Lands ratings not synced)"
     },
-    "archetypeIdentify": {
-      "title": "Opponent Deck ID",
-      "candidates": "Deck candidates",
-      "confidence": "Confidence {{value}}%",
-      "commander": "Opponent commander: {{name}}",
-      "notice": "Identified from revealed cards and Meta aggregate; for reference only."
-    },
     "replay": {
       "capsule": "REPLAY",
       "turnFrame": "T{{turn}} ({{index}}/{{total}})",
@@ -605,9 +598,7 @@
       "sacredCatBounce": "Boundary · Sacred Cat Bounce (×1)",
       "sacredCatAfterPlay": "Boundary · Sacred Cat In Play",
       "twoCopies": "Boundary · Two Real Copies (×2)",
-      "emptyState": "Empty State · No Match",
-      "constructedMeta": "Constructed · Deck ID",
-      "brawlStaples": "Brawl · Commander ID"
+      "emptyState": "Empty State · No Match"
     },
     "stepper": {
       "label": "Scenario Preset",

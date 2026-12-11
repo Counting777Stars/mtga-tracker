@@ -414,8 +414,5 @@ export function adaptLiveSnapshotToOverlayState(
       cardCache,
       t
     ),
-    archetypeCandidates: snapshot.threatPrediction?.archetypeCandidates ?? [],
-    metaFormatKey: snapshot.threatPrediction?.metaFormatKey,
-    opponentCommanderGrpId: snapshot.threatPrediction?.opponentCommanderGrpId,
   };
 }

@@ -125,23 +125,8 @@ function mockThreat(
   };
 }
 
-/** Phase 4B-3 reduced scope：构筑 Mock 只提供基本套牌识别候选。 */
-function mockConstructedPrediction(): ThreatPredictionSnapshot {
-  return {
-    schemaVersion: 1,
-    generatedAtMs: Date.now(),
-    ratingsSource: "meta_snapshot",
-    metaFormatKey: "standard",
-    archetypeCandidates: [
-      { id: "azorius_aggro", name: "Azorius Aggro", metaShare: 0.22, confidence: 0.62 },
-      { id: "dimir_control", name: "Dimir Control", metaShare: 0.18, confidence: 0.24 },
-      { id: "mono_red", name: "Mono-Red", metaShare: 0.15, confidence: 0.14 },
-    ],
-    items: [],
-  };
-}
-
-const EMPTY_SNAPSHOT: MatchLiveSnapshot = {  ...buildSnapshot({}),
+const EMPTY_SNAPSHOT: MatchLiveSnapshot = {
+  ...buildSnapshot({}),
   inMatch: false,
   matchId: null,
   turnNumber: 0,
@@ -172,11 +157,6 @@ export const MATCH_SCENARIOS: MatchScenario[] = [
   },
   { id: "two_copies", labelKey: "devtools.scenarios.twoCopies" },
   { id: "empty_state", labelKey: "devtools.scenarios.emptyState" },
-  {
-    id: "constructed_meta",
-    labelKey: "devtools.scenarios.constructedMeta",
-  },
-  { id: "brawl_staples", labelKey: "devtools.scenarios.brawlStaples" },
 ];
 
 const SCENARIO_INDEX = new Map(MATCH_SCENARIOS.map((item) => [item.id, item]));
@@ -255,40 +235,6 @@ export function buildScenarioSnapshot(id: string): MatchLiveSnapshot | null {
       });
     case "empty_state":
       return { ...EMPTY_SNAPSHOT };
-    case "constructed_meta":
-      return buildSnapshot({
-        formatCategory: "constructed",
-        formatKey: "constructed.play",
-        setCode: "ANB",
-        turnNumber: 4,
-        opponentPlayed: [count(CARD.charmedStray, 1)],
-        opponentHandCount: 4,
-        opponentOpenManaTotal: 3,
-        opponentOpenManaLandGrpIds: [CARD.plains],
-        opponentOpenManaColors: { W: 2, U: 1 },
-        threatPrediction: mockConstructedPrediction(),
-      });
-    case "brawl_staples":
-      return buildSnapshot({
-        formatCategory: "brawl",
-        formatKey: "brawl.historic",
-        setCode: "ANB",
-        turnNumber: 5,
-        opponentPlayed: [count(CARD.loxodon, 1)],
-        opponentHandCount: 5,
-        opponentOpenManaTotal: 4,
-        opponentOpenManaLandGrpIds: [CARD.plains],
-        opponentOpenManaColors: { W: 2, G: 2 },
-        threatPrediction: {
-          schemaVersion: 1,
-          generatedAtMs: Date.now(),
-          ratingsSource: "meta_snapshot_proxy",
-          metaFormatKey: "historic_brawl",
-          opponentCommanderGrpId: CARD.angelOfVitality,
-          archetypeCandidates: [],
-          items: [],
-        },
-      });
     default:
       return null;
   }
@@ -317,9 +263,6 @@ export function scenarioArenaIds(snapshot: MatchLiveSnapshot): number[] {
   }
   const prediction = snapshot.threatPrediction;
   if (prediction) {
-    if (typeof prediction.opponentCommanderGrpId === "number") {
-      ids.add(prediction.opponentCommanderGrpId);
-    }
     for (const item of prediction.items) {
       ids.add(item.arenaId);
     }

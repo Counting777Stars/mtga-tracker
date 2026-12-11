@@ -179,13 +179,6 @@
       "attribution": "数据来自 17Lands（评分缓存）",
       "attributionLocal": "本地启发式（17Lands 评分未同步）"
     },
-    "archetypeIdentify": {
-      "title": "对手套牌识别",
-      "candidates": "候选套牌",
-      "confidence": "置信度 {{value}}%",
-      "commander": "对手指挥官：{{name}}",
-      "notice": "基于对手已露牌与 Meta 聚合识别，仅供参考。"
-    },
     "replay": {
       "capsule": "REPLAY",
       "turnFrame": "T{{turn}} ({{index}}/{{total}})",
@@ -605,9 +598,7 @@
       "sacredCatBounce": "边界 · 圣堂猫回手（应 ×1）",
       "sacredCatAfterPlay": "边界 · 圣堂猫在场",
       "twoCopies": "边界 · 真实两张同名牌（应 ×2）",
-      "emptyState": "空态 · 无对局",
-      "constructedMeta": "构筑 · 套牌识别",
-      "brawlStaples": "争锋 · 指挥官识别"
+      "emptyState": "空态 · 无对局"
     },
     "stepper": {
       "label": "场景预设",
