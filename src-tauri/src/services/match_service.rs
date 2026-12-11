@@ -15,11 +15,12 @@ use tracing::{debug, info, warn};
 
 use crate::db::{repo, Database};
 use crate::engine::{CompletedMatch, MatchEngine, MatchState};
-use crate::log_parser::events::parse_line;
 use crate::log_parser::watcher::{PlayerLogWatcher, PollBatch};
 use crate::models::{ManualOpenManaPayload, MatchLiveSnapshot};
 
 use super::draft_tracker::DraftTracker;
+use super::replay_archive::ReplayArchive;
+use super::replay_service::{IngestOutcome, ReplayEngine};
 use super::match_snapshot::build_snapshot;
 use super::threat_service::ThreatService;
 
@@ -31,6 +32,7 @@ pub struct MatchService {
     db: Arc<Database>,
     shutdown: Arc<AtomicBool>,
     log_path: PathBuf,
+    replay_dir: PathBuf,
     manual_open_mana: Mutex<ManualOpenManaPayload>,
     last_state: Mutex<Option<MatchState>>,
     last_match_id: Mutex<Option<String>>,
@@ -45,6 +47,7 @@ impl MatchService {
         db: Arc<Database>,
         shutdown: Arc<AtomicBool>,
         log_path: PathBuf,
+        replay_dir: PathBuf,
         threat: Arc<ThreatService>,
     ) -> Self {
         Self {
@@ -52,6 +55,7 @@ impl MatchService {
             db,
             shutdown,
             log_path,
+            replay_dir,
             manual_open_mana: Mutex::new(ManualOpenManaPayload::default()),
             last_state: Mutex::new(None),
             last_match_id: Mutex::new(None),
@@ -108,9 +112,11 @@ impl MatchService {
     }
 
     fn run(&self) {
-        let mut pump = EnginePump::new();
+        let mut pump = ReplayEngine::new();
         let mut watcher = PlayerLogWatcher::new(self.log_path.clone());
         let mut draft = DraftTracker::new(Arc::clone(&self.db));
+        let mut replay_archive =
+            ReplayArchive::new(Arc::clone(&self.db), self.replay_dir.clone());
         info!(path = %self.log_path.display(), "match service tailing Player.log");
 
         // Push one baseline frame so the overlay never boots into stale mock data.
@@ -125,6 +131,11 @@ impl MatchService {
             match watcher.poll() {
                 Ok(batch) => {
                     let outcome = pump.ingest(&batch);
+                    // Issue #82 PR 82-1：累积当前对局白名单原始日志，MatchCompleted 时归档。
+                    replay_archive.observe_batch(&batch, outcome.match_id.as_deref());
+                    if outcome.restarted {
+                        replay_archive.reset();
+                    }
                     // Phase 4A-4：同一批日志交给草稿解析/落库（独立于对局状态机）。
                     if outcome.restarted {
                         draft.reset();
@@ -158,6 +169,9 @@ impl MatchService {
                     }
                     for completed in &outcome.completed {
                         self.persist(completed, pump.started());
+                        if let Err(err) = replay_archive.archive_completed(completed) {
+                            warn!(error = %err.message, "replay archive write failed");
+                        }
                     }
                     if !outcome.completed.is_empty() {
                         pump.clear_started();
@@ -275,82 +289,6 @@ pub fn build_match_record(
     })
 }
 
-/// Pure engine wrapper: everything that does not need `AppHandle`/DB, kept testable.
-pub(crate) struct EnginePump {
-    engine: MatchEngine,
-    started: Option<Instant>,
-    /// First poll replays the whole `Player.log`; completions from that replay must not be persisted.
-    initial_replay_done: bool,
-}
-
-pub(crate) struct IngestOutcome {
-    pub restarted: bool,
-    pub changed: bool,
-    pub match_id: Option<String>,
-    pub completed: Vec<CompletedMatch>,
-}
-
-impl EnginePump {
-    fn new() -> Self {
-        Self {
-            engine: MatchEngine::new(),
-            started: None,
-            initial_replay_done: false,
-        }
-    }
-
-    fn ingest(&mut self, batch: &PollBatch) -> IngestOutcome {
-        let mut changed = false;
-        if batch.restarted {
-            self.engine.reset();
-            self.started = None;
-            changed = true;
-        }
-        for line in &batch.lines {
-            if let Some(event) = parse_line(line) {
-                if self.engine.feed(&event).is_some() {
-                    changed = true;
-                }
-            }
-        }
-        if self.engine.state().active && self.started.is_none() {
-            self.started = Some(Instant::now());
-        }
-        let mut completed = self.engine.drain_completed_matches();
-        if !self.initial_replay_done {
-            if !completed.is_empty() {
-                debug!(
-                    dropped = completed.len(),
-                    "dropping completions produced by the initial Player.log replay"
-                );
-                completed.clear();
-            }
-            self.initial_replay_done = true;
-        }
-        if !completed.is_empty() {
-            changed = true;
-        }
-        IngestOutcome {
-            restarted: batch.restarted,
-            changed,
-            match_id: self.engine.match_id().map(str::to_string),
-            completed,
-        }
-    }
-
-    fn state(&self) -> &MatchState {
-        self.engine.state()
-    }
-
-    fn started(&self) -> Option<Instant> {
-        self.started
-    }
-
-    fn clear_started(&mut self) {
-        self.started = None;
-    }
-}
-
 /// `MatchState::remaining_deck()` only decrements ids present in the initial deck, so an alternate
 /// printing of a deck card is silently ignored. Spec v4 §2.4: resolve the alt id through
 /// `alt_to_base` first, then fall back to a case-insensitive `name_en` match against the deck.
@@ -433,7 +371,7 @@ fn colors_of(rows: &HashMap<i64, repo::StoredCardRow>, ids: &[i64]) -> Option<St
 
 #[cfg(test)]
 mod tests {
-    use super::{colors_of, EnginePump};
+    use super::{colors_of, ReplayEngine};
     use crate::db::repo::StoredCardRow;
     use crate::log_parser::watcher::PollBatch;
     use serde_json::json;
@@ -534,7 +472,7 @@ mod tests {
 
     #[test]
     fn pump_merges_a_batch_into_one_change_and_drains_completion() {
-        let mut pump = EnginePump::new();
+        let mut pump = ReplayEngine::new();
         let outcome = pump.ingest(&batch(vec![
             room_line("m-1"),
             connect_line(),
@@ -555,7 +493,7 @@ mod tests {
 
     #[test]
     fn restarted_batch_resets_engine_state() {
-        let mut pump = EnginePump::new();
+        let mut pump = ReplayEngine::new();
         pump.ingest(&batch(vec![room_line("m-1"), connect_line()]));
         assert!(!pump.state().my_initial_deck.is_empty());
 
@@ -572,7 +510,7 @@ mod tests {
 
     #[test]
     fn initial_replay_drops_old_completions() {
-        let mut pump = EnginePump::new();
+        let mut pump = ReplayEngine::new();
         let outcome = pump.ingest(&batch(vec![
             room_line("m-old"),
             connect_line(),
@@ -594,7 +532,7 @@ mod tests {
 
     #[test]
     fn unrelated_lines_do_not_report_a_change() {
-        let mut pump = EnginePump::new();
+        let mut pump = ReplayEngine::new();
         let outcome = pump.ingest(&batch(vec!["[UnityCrossThreadLogger]not json".to_string()]));
         assert!(!outcome.changed);
         assert!(outcome.completed.is_empty());

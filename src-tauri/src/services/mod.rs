@@ -3,6 +3,8 @@
 pub mod draft_tracker;
 pub mod limited_ratings_service;
 pub mod match_service;
+pub(crate) mod replay_archive;
+pub(crate) mod replay_service;
 pub mod match_snapshot;
 pub mod threat_service;
 
