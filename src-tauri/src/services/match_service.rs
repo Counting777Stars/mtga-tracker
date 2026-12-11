@@ -11,16 +11,16 @@ use std::time::{Duration, Instant};
 
 use chrono::Utc;
 use tauri::{AppHandle, Emitter};
-use tracing::{debug, info, warn};
+use tracing::{info, warn};
 
 use crate::db::{repo, Database};
-use crate::engine::{CompletedMatch, MatchEngine, MatchState};
-use crate::log_parser::watcher::{PlayerLogWatcher, PollBatch};
+use crate::engine::{CompletedMatch, MatchState};
+use crate::log_parser::watcher::PlayerLogWatcher;
 use crate::models::{ManualOpenManaPayload, MatchLiveSnapshot};
 
 use super::draft_tracker::DraftTracker;
 use super::replay_archive::ReplayArchive;
-use super::replay_service::{IngestOutcome, ReplayEngine};
+use super::replay_service::ReplayEngine;
 use super::match_snapshot::build_snapshot;
 use super::threat_service::ThreatService;
 
@@ -132,10 +132,9 @@ impl MatchService {
                 Ok(batch) => {
                     let outcome = pump.ingest(&batch);
                     // Issue #82 PR 82-1：累积当前对局白名单原始日志，MatchCompleted 时归档。
-                    replay_archive.observe_batch(&batch, outcome.match_id.as_deref());
-                    if outcome.restarted {
-                        replay_archive.reset();
-                    }
+                    // 完赛批次 `outcome.match_id` 已被引擎清空，由 `observe_outcome` 回退到
+                    // `completed.last().match_id`；重启清缓冲也在其内部先于累积执行。
+                    replay_archive.observe_outcome(&batch, &outcome);
                     // Phase 4A-4：同一批日志交给草稿解析/落库（独立于对局状态机）。
                     if outcome.restarted {
                         draft.reset();
