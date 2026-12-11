@@ -44,6 +44,7 @@ import {
   onMatchUpdate,
   onMockControl,
   onVisibilityChanged,
+  requestOverlayMatchAutoshow,
 } from "@/lib/tauri";
 import { overlayAppearanceCssVars } from "@/lib/overlayAppearance";
 import { buildScenarioSnapshot } from "@/mock/matchScenarios";
@@ -99,6 +100,8 @@ export function OverlayApp() {
   const dataMode = useMatchStore((s) => s.dataMode);
   const liveSnapshot = useMatchStore((s) => s.liveSnapshot);
   const hydratedArtLangRef = useRef<"zh" | "en" | null>(null);
+  // Issue #65 PR-B：每个 match_id 只请求一次自动唤醒（后端再判手动隐藏/编辑态/前台）。
+  const autoShowMatchRef = useRef<string | null>(null);
 
   // Phase 3d-3：外观（app_settings.overlay_appearance）水合 + 跨窗口实时同步。
   useEffect(() => {
@@ -205,6 +208,18 @@ export function OverlayApp() {
         const store = useMatchStore.getState();
         store.applyMatchUpdate(snapshot);
         store.ensureCards(collectSnapshotArenaIds(snapshot));
+        if (
+          snapshot.inMatch &&
+          snapshot.matchId &&
+          snapshot.matchId !== autoShowMatchRef.current
+        ) {
+          autoShowMatchRef.current = snapshot.matchId;
+          if (useSettingsStore.getState().autoShowOnMatch) {
+            void requestOverlayMatchAutoshow(snapshot.matchId).catch(
+              () => undefined
+            );
+          }
+        }
       }),
       onCardsImagesHydrated((items) => {
         useMatchStore.getState().hydrateCards(items);
@@ -293,6 +308,18 @@ export function OverlayApp() {
         const store = useMatchStore.getState();
         store.applyMatchUpdate(snapshot);
         store.ensureCards(collectSnapshotArenaIds(snapshot));
+        if (
+          snapshot.inMatch &&
+          snapshot.matchId &&
+          snapshot.matchId !== autoShowMatchRef.current
+        ) {
+          autoShowMatchRef.current = snapshot.matchId;
+          if (useSettingsStore.getState().autoShowOnMatch) {
+            void requestOverlayMatchAutoshow(snapshot.matchId).catch(
+              () => undefined
+            );
+          }
+        }
       })
       .catch(() => undefined);
 

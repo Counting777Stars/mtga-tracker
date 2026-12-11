@@ -307,6 +307,8 @@
       "followFocusHint": "Show automatically while MTGA or this app is focused; hide after leaving.",
       "showOverlayOnStart": "Show Overlay on Start",
       "showOverlayOnStartHint": "Show the overlay right after launch (off by default).",
+      "autoShowOnMatch": "Show Overlay on Match Start",
+      "autoShowOnMatchHint": "Wake the overlay once when a new match starts; respects manual hide, edit mode and foreground state (on by default).",
       "locale": "UI Language",
       "artLanguage": "Card Art Language"
     },

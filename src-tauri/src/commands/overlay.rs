@@ -5,11 +5,17 @@ use crate::models::{
     DraftGridCalibration, InteractiveHotzone, ManualOpenManaPayload, MockControlEvent,
     OverlayLayoutConfig,
 };
-use crate::overlay::manager::{
-    apply_edit_mode_and_notify, hide_overlay_and_reset, load_draft_calibration,
-    load_overlay_layout, sanitize_hotzones, show_and_align_overlay, store_draft_calibration,
-    store_overlay_layout, store_overlay_layout_preserving_follow_focus,
+use crate::overlay::autoshow::{
+    decide_auto_show, mark_autoshowed, was_autoshowed, AutoShowDecision,
 };
+use crate::overlay::manager::{
+    apply_edit_mode_and_notify, hide_overlay_and_reset, load_app_preferences,
+    load_draft_calibration,
+    load_overlay_layout, overlay_hwnd_as_isize, sanitize_hotzones, show_and_align_overlay,
+    store_draft_calibration, store_overlay_layout, store_overlay_layout_preserving_follow_focus,
+    MtgaFocusState,
+};
+use crate::overlay::poll_loop::{classify_mtga_focus, is_app_window_foreground};
 use crate::state::AppState;
 
 #[tauri::command]
@@ -99,6 +105,66 @@ pub async fn save_overlay_layout(
     let saved = store_overlay_layout_preserving_follow_focus(&state.db, &layout)?;
     let _ = app.emit("overlay:layout_saved", saved.clone());
     Ok(saved)
+}
+
+/// Issue #65 PR-B：新对局单次自动唤醒。
+///
+/// 仅当 `autoShowOnMatch` 开启、非编辑态、当前隐藏、前台属于 MTGA/本应用时执行一次；
+/// 成功后记录 match_id，本局内用户再手动隐藏不会再次弹出。
+#[tauri::command]
+pub fn request_overlay_match_autoshow(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    match_id: String,
+) -> Result<bool, AppError> {
+    let match_id = match_id.trim().to_string();
+    if match_id.is_empty() || was_autoshowed(&match_id) {
+        return Ok(false);
+    }
+    let prefs = load_app_preferences(&state.db)?;
+    let Some(overlay) = app.get_webview_window("overlay") else {
+        return Ok(false);
+    };
+    let visible = overlay.is_visible().unwrap_or(false);
+    let overlay_hwnd = overlay_hwnd_as_isize(&overlay);
+    let dashboard_hwnd = app
+        .get_webview_window("dashboard")
+        .map(|window| overlay_hwnd_as_isize(&window))
+        .unwrap_or(0);
+    let app_foreground = is_app_window_foreground(
+        state.overlay_platform.foreground_window(),
+        overlay_hwnd,
+        dashboard_hwnd,
+    );
+    let mtga = state.overlay_platform.find_mtga_window_metrics();
+    let mtga_focused = matches!(
+        classify_mtga_focus(mtga.as_ref(), app_foreground),
+        MtgaFocusState::VisibleFocused
+    );
+    let decision = decide_auto_show(
+        prefs.auto_show_on_match,
+        state.overlay_controller.user_manually_hidden(),
+        state.overlay_controller.is_edit_mode(),
+        visible,
+        app_foreground || mtga_focused,
+        false,
+    );
+    match decision {
+        AutoShowDecision::Skip => Ok(false),
+        AutoShowDecision::Show { clear_manual_hide } => {
+            if clear_manual_hide {
+                state.overlay_controller.set_user_manually_hidden(false);
+            }
+            show_and_align_overlay(
+                &app,
+                &overlay,
+                &state.overlay_controller,
+                state.overlay_platform.as_ref(),
+            )?;
+            mark_autoshowed(&match_id);
+            Ok(true)
+        }
+    }
 }
 
 #[tauri::command]

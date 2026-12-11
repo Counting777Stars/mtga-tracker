@@ -307,6 +307,8 @@
       "followFocusHint": "MTGA / 本应用聚焦时自动显示，离开后隐藏。",
       "showOverlayOnStart": "启动显示悬浮窗",
       "showOverlayOnStartHint": "开启后启动即显示悬浮窗（默认关闭）。",
+      "autoShowOnMatch": "对局开始自动显示",
+      "autoShowOnMatchHint": "进入新对局时自动唤醒悬浮窗；手动隐藏、编辑态或未在前台时不打扰（默认开启）。",
       "locale": "界面语言",
       "artLanguage": "卡牌语言"
     },
