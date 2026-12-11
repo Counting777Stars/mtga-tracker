@@ -145,7 +145,7 @@ fn resolve_within_dir(dir: &Path, candidate: &Path) -> Option<PathBuf> {
 }
 
 #[cfg(windows)]
-fn open_in_explorer(target: &Path, select: bool) -> Result<(), AppError> {
+pub(crate) fn open_in_explorer(target: &Path, select: bool) -> Result<(), AppError> {
     // canonicalize() 在 Windows 返回 `\\?\C:\...` 扩展前缀；explorer 不识别该前缀，
     // 传下去会静默打开「文档」而不是目标位置（Neon PR #32 P1）。
     let raw = target.to_string_lossy();
@@ -162,7 +162,7 @@ fn open_in_explorer(target: &Path, select: bool) -> Result<(), AppError> {
 }
 
 #[cfg(not(windows))]
-fn open_in_explorer(target: &Path, _select: bool) -> Result<(), AppError> {
+pub(crate) fn open_in_explorer(target: &Path, _select: bool) -> Result<(), AppError> {
     std::process::Command::new("xdg-open")
         .arg(target)
         .spawn()

@@ -4,7 +4,7 @@ use std::sync::Arc;
 use crate::config::AppPaths;
 use crate::db::Database;
 use crate::overlay::manager::OverlayController;
-use crate::services::{LimitedRatingsService, MatchService, ThreatService};
+use crate::services::{LimitedRatingsService, MatchService, ReplayService, ThreatService};
 use crate::sync::CardSyncService;
 use crate::traits::{InferenceProvider, OverlayPlatform};
 
@@ -21,6 +21,8 @@ pub struct AppState {
     pub inference_provider: Arc<dyn InferenceProvider>,
     /// Owner of the live match state (engine tail, snapshot broadcast, completed-match upsert).
     pub match_service: Arc<MatchService>,
+    /// Issue #82 PR 82-2：调试台离线回放（归档列表/导入/帧重建/抢占 live）。
+    pub replay_service: Arc<ReplayService>,
     /// Set once when the dashboard window is closing; background loops exit on it.
     pub shutdown: Arc<AtomicBool>,
 }

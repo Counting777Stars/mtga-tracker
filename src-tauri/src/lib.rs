@@ -31,6 +31,11 @@ use crate::commands::{
     get_match_deck_view,
     get_export_dir, get_overlay_appearance, get_overlay_layout,
     lookup_card, lookup_cards_batch, open_export_dir, preview_draft_log_replay,
+    replay_archive_overview, replay_clear_archive, replay_control_state, replay_current_frame,
+    replay_delete_entry, replay_get_settings, replay_import_log, replay_open_archive_dir,
+    replay_pause, replay_play, replay_save_settings, replay_seek, replay_set_speed,
+    replay_set_sync_overlay, replay_start_archive, replay_start_import, replay_step, replay_stop,
+    replay_toggle_play,
     request_overlay_match_autoshow,
     retry_missing_card_images,
     run_health_check, save_draft_calibration,
@@ -52,7 +57,7 @@ use crate::overlay::manager::{
 };
 use crate::overlay::poll_loop::spawn_overlay_polling_loop;
 use crate::overlay::win32::create_overlay_platform;
-use crate::services::{LimitedRatingsService, MatchService, ThreatService};
+use crate::services::{LimitedRatingsService, MatchService, ReplayService, ThreatService};
 use crate::state::AppState;
 use crate::sync::CardSyncService;
 use crate::traits::{InferenceProvider, LocalHeuristicInferenceProvider, OverlayPlatform};
@@ -197,12 +202,21 @@ pub fn run() {
 
             let player_log = crate::config::find_player_log(None)
                 .unwrap_or_else(|| paths.logs_dir.join("Player.log"));
+            // Issue #82 PR 82-2：调试台回放服务（只读，独立于 live 通道）。
+            let replay_service = Arc::new(ReplayService::new(
+                app.handle().clone(),
+                Arc::clone(&db),
+                paths.app_data_dir.join("replays"),
+                Arc::clone(&threat_service),
+                Arc::clone(&shutdown),
+            ));
             let match_service = Arc::new(MatchService::new(
                 app.handle().clone(),
                 Arc::clone(&db),
                 Arc::clone(&shutdown),
                 player_log,
                 paths.app_data_dir.join("replays"),
+                Arc::clone(&replay_service),
                 Arc::clone(&threat_service),
             ));
             match_service.start();
@@ -282,6 +296,7 @@ pub fn run() {
                 overlay_controller,
                 inference_provider,
                 match_service,
+                replay_service,
                 shutdown,
             });
             Ok(())
@@ -296,6 +311,25 @@ pub fn run() {
             lookup_card,
             lookup_cards_batch,
             preview_draft_log_replay,
+            replay_archive_overview,
+            replay_delete_entry,
+            replay_clear_archive,
+            replay_import_log,
+            replay_start_archive,
+            replay_start_import,
+            replay_play,
+            replay_pause,
+            replay_toggle_play,
+            replay_step,
+            replay_seek,
+            replay_set_speed,
+            replay_set_sync_overlay,
+            replay_stop,
+            replay_control_state,
+            replay_current_frame,
+            replay_get_settings,
+            replay_save_settings,
+            replay_open_archive_dir,
             get_live_match_snapshot,
             get_match_deck_view,
             set_match_deck_view,

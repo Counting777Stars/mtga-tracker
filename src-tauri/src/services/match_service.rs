@@ -21,6 +21,7 @@ use crate::models::{ManualOpenManaPayload, MatchLiveSnapshot};
 use super::draft_tracker::DraftTracker;
 use super::replay_archive::ReplayArchive;
 use super::replay_service::ReplayEngine;
+use super::replay_session::ReplayService;
 use super::match_snapshot::build_snapshot;
 use super::threat_service::ThreatService;
 
@@ -37,6 +38,8 @@ pub struct MatchService {
     last_state: Mutex<Option<MatchState>>,
     last_match_id: Mutex<Option<String>>,
     last_snapshot: Mutex<Option<MatchLiveSnapshot>>,
+    /// Issue #82 PR 82-2：真实对局开始时抢占调试台回放。
+    replay: Arc<ReplayService>,
     /// Phase 4A-2: per-set card/rating cache + limited threat scoring (no network I/O).
     threat: Arc<ThreatService>,
 }
@@ -48,6 +51,7 @@ impl MatchService {
         shutdown: Arc<AtomicBool>,
         log_path: PathBuf,
         replay_dir: PathBuf,
+        replay: Arc<ReplayService>,
         threat: Arc<ThreatService>,
     ) -> Self {
         Self {
@@ -60,6 +64,7 @@ impl MatchService {
             last_state: Mutex::new(None),
             last_match_id: Mutex::new(None),
             last_snapshot: Mutex::new(None),
+            replay,
             threat,
         }
     }
@@ -125,6 +130,7 @@ impl MatchService {
             *guard = Some(pump.state().clone());
         }
         let _ = self.app.emit("overlay:match_update", &initial);
+        let mut last_in_match = initial.in_match;
         let mut last: Option<MatchLiveSnapshot> = Some(initial);
 
         while !self.shutdown.load(Ordering::Acquire) {
@@ -178,6 +184,11 @@ impl MatchService {
 
                     if outcome.changed {
                         let snapshot = self.snapshot_from(pump.state());
+                        // Issue #82 PR 82-2：真实对局开始 → 抢占调试台回放并交还 live。
+                        if snapshot.in_match && !last_in_match {
+                            self.replay.force_stop("live_match_started");
+                        }
+                        last_in_match = snapshot.in_match;
                         if last.as_ref() != Some(&snapshot) {
                             let _ = self.app.emit("overlay:match_update", &snapshot);
                             last = Some(snapshot);
