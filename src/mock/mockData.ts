@@ -619,6 +619,8 @@ export const MOCK_LIMITED_TRICKS_POOL: CombatTrickCandidate[] = [
   { card: MOCK_CARDS.glenElendra, tags: ["反击", "派出仙灵"] },
 ];
 
+// DevTools Mock 演示数据：仅用于预览 S/A 徽标与悬停信息布局，非实机威胁评分。
+// reasons 必须与真实牌面一致（Issue #70：复炎灰儿曾被误标为“持续直伤引擎”）。
 export const MOCK_BOMB_THREATS: ThreatItem[] = [
   {
     instanceId: 501,
@@ -630,7 +632,7 @@ export const MOCK_BOMB_THREATS: ThreatItem[] = [
     isTapped: false,
     isToken: false,
     count: 1,
-    reasons: ["持续直伤引擎", "可转化霜缚控制"],
+    reasons: ["秘稀双面威胁", "进场/转化弃抓滤牌", "背面法术力加速（MV≥4）"],
   },
   {
     instanceId: 502,
