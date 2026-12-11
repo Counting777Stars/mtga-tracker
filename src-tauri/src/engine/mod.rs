@@ -7,6 +7,7 @@ pub mod completed;
 pub mod format;
 pub mod mana_cost;
 pub mod match_state;
+pub mod meta_types;
 pub mod opp_tracker;
 pub mod probability;
 pub mod threat_eval;
@@ -18,5 +19,6 @@ pub use format::{
 pub use match_state::{CompletedMatch, MatchEngine, MatchState, OpponentCard, OpponentPlayed};
 pub use opp_tracker::OpponentCardTracker;
 pub use probability::hypergeom_at_least_one;
+pub use meta_types::{MetaManifest, MetaSnapshotEnvelope, MetaSnapshotStatus};
 pub use threat_eval::{evaluate, CardProfile, OpenMana, RatingProfile, ThreatContext};
 pub use threat_types::{ThreatPredictionItem, ThreatPredictionSnapshot};

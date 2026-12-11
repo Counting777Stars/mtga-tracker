@@ -193,7 +193,7 @@ mod tests {
         conn.execute_batch("DROP INDEX idx_draft_picks_unique;").expect("drop index");
         conn.pragma_update(None, "user_version", 1i64).expect("v1");
         let version = Database::run_migrations(&mut conn).expect("migrate");
-        assert_eq!(version, 2);
+        assert_eq!(version, 3);
         let index_count: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_draft_picks_unique'",

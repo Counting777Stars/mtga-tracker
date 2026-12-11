@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ClipboardCopy, FolderOpen, X } from "lucide-react";
 import { LimitedDebuggerPanel } from "@/components/dashboard/LimitedDebuggerPanel";
 import { MatchDebuggerPanel } from "@/components/dashboard/MatchDebuggerPanel";
+import { MetaSnapshotPanel } from "@/components/dashboard/MetaSnapshotPanel";
 import { ReplayPanel } from "@/components/dashboard/ReplayPanel";
 import { DraftReplayDiagnostics } from "@/components/dashboard/DraftReplayDiagnostics";
 import {
@@ -45,6 +46,7 @@ const TAB_ORDER: DevToolsTab[] = [
   "replay",
   "telemetry",
   "diagnostics",
+  "meta",
 ];
 
 function readStoredTab(): DevToolsTab {
@@ -88,6 +90,7 @@ function sceneForTab(tab: DevToolsTab): "match" | "draft" | null {
   if (tab === "limited") {
     return "draft";
   }
+  // meta / telemetry / diagnostics：纯面板视图，不联动 Overlay Mock 场景。
   return null;
 }
 
@@ -405,6 +408,7 @@ export function DevToolsPage({
       {tab === "limited" && (
         <LimitedDebuggerPanel onEnsureOverlayOpen={onEnsureOverlayOpen} />
       )}
+      {tab === "meta" && <MetaSnapshotPanel />}
       {tab === "replay" && (
         <ReplayPanel onEnsureOverlayOpen={onEnsureOverlayOpen} />
       )}

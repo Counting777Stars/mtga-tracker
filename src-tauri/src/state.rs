@@ -4,7 +4,9 @@ use std::sync::Arc;
 use crate::config::AppPaths;
 use crate::db::Database;
 use crate::overlay::manager::OverlayController;
-use crate::services::{LimitedRatingsService, MatchService, ReplayService, ThreatService};
+use crate::services::{
+    LimitedRatingsService, MatchService, MetaSnapshotService, ReplayService, ThreatService,
+};
 use crate::sync::CardSyncService;
 use crate::traits::{InferenceProvider, OverlayPlatform};
 
@@ -16,6 +18,8 @@ pub struct AppState {
     pub limited_ratings: Arc<LimitedRatingsService>,
     /// Phase 4A-2：威胁/开放费用互动预测缓存（只读本地 SQLite，零网络）。
     pub threat_service: Arc<ThreatService>,
+    /// Phase 4B-1：构筑/争锋 Meta 静态快照缓存（manifest-first，启动静默检查）。
+    pub meta_snapshot: Arc<MetaSnapshotService>,
     pub overlay_platform: Arc<dyn OverlayPlatform>,
     pub overlay_controller: Arc<OverlayController>,
     pub inference_provider: Arc<dyn InferenceProvider>,

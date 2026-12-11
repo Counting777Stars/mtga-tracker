@@ -468,7 +468,8 @@
       "limited": "Limited",
       "replay": "Replay",
       "telemetry": "Telemetry",
-      "diagnostics": "System & Cards"
+      "diagnostics": "System & Cards",
+      "meta": "Meta"
     },
     "controls": {
       "showOverlay": "Show Overlay",
@@ -511,6 +512,59 @@
       "ratingsSkipped": "Cache is still within the 7-day TTL; skipped the network request.",
       "ratingsSynced": "Synced {{formats}} format(s) / {{rows}} rows.",
       "ratingsHint": "Source: 17Lands. Site ratings follow the Usage Guidelines; public datasets are CC BY 4.0. In-match threat scoring is live (4A-2); the interaction section lands in 4A-3."
+    },
+    "meta": {
+      "title": "Constructed Meta Snapshot",
+      "desc": "Source: offline aggregate static snapshots generated weekly from MTGTop8 and official magic.gg / melee.gg event decklists (no raw decklists or card art shipped). Local cache uses a 7-day TTL; expired snapshots remain readable as stale.",
+      "refresh": "Refresh Status",
+      "sync": "Update Now",
+      "force": "Force Update",
+      "inFlight": "Syncing…",
+      "unavailable": "Desktop app only",
+      "empty": "No snapshot status available (desktop app only).",
+      "checkedAt": "Checked: {{time}}",
+      "ttl": "Cache TTL: {{days}} day(s)",
+      "lastError": "Last error: {{message}}",
+      "loadError": "Failed to load meta snapshot status: {{message}}",
+      "syncError": "Meta snapshot update failed: {{message}}",
+      "saveUrlError": "Failed to save custom snapshot URL: {{message}}",
+      "synced": "Updated {{formats}} format(s).",
+      "skipped": "Cache is still within the TTL; skipped the network request.",
+      "syncErrors": "{{count}} format(s) failed to update: {{errors}}",
+      "urlSaved": "Custom snapshot URL saved; it applies to the next update.",
+      "urlReset": "Restored the default data source.",
+      "customUrl": "Custom Snapshot URL",
+      "customUrlPlaceholder": "https://…/meta/standard.json (leave empty for default)",
+      "saveUrl": "Save",
+      "resetUrl": "Restore Default",
+      "hint": "Updates are explicit-only; failures never overwrite the existing cache. Default delivery order: jsDelivr → GitHub Release → local cache; the custom URL is the fallback.",
+      "formats": {
+        "standard": "Standard",
+        "pioneer": "Pioneer",
+        "historic": "Historic",
+        "historic_brawl": "Historic Brawl",
+        "timeless": "Timeless"
+      },
+      "quality": {
+        "direct": "Direct",
+        "proxy": "Proxy",
+        "none": "No source",
+        "unknown": "Unknown"
+      },
+      "columns": {
+        "format": "Format",
+        "quality": "Quality",
+        "state": "State",
+        "generated": "Generated",
+        "fetched": "Fetched",
+        "sampleSize": "Sample",
+        "sourceUrl": "Source URL"
+      },
+      "state": {
+        "fresh": "Fresh",
+        "stale": "Stale",
+        "empty": "No data"
+      }
     },
     "telemetry": {
       "title": "Interaction & Event Stream",

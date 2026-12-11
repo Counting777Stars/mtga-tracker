@@ -3,6 +3,7 @@ import {
   Activity,
   Bug,
   ClipboardCopy,
+  Cloud,
   Database,
   Download,
   Eye,
@@ -20,7 +21,8 @@ export type DevToolsTab =
   | "limited"
   | "replay"
   | "telemetry"
-  | "diagnostics";
+  | "diagnostics"
+  | "meta";
 
 const TAB_META: {
   tab: DevToolsTab;
@@ -36,6 +38,7 @@ const TAB_META: {
     labelKey: "devtools.tabs.diagnostics",
     icon: Database,
   },
+  { tab: "meta", labelKey: "devtools.tabs.meta", icon: Cloud },
 ];
 
 interface DevToolsControlBarProps {

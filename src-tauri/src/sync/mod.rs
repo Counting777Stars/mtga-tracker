@@ -1,4 +1,5 @@
 pub mod image_cache;
+pub mod meta_snapshot;
 pub mod mtga_db;
 pub mod mtgch;
 pub mod scryfall;

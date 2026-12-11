@@ -25,6 +25,13 @@
 - 署名：应用内（Dashboard 页脚/限制赛相关面板）与本文档保留「数据来自 17Lands」的可见署名与链接；本项目与 17Lands 无关联，署名不代表 17Lands 背书
 - 测试样本：`src-tauri/tests/fixtures/seventeen_lands_*.json` 为最小响应子集/结构示例（见该目录 README），仅用于离线测试
 
+## MTGTop8 赛事结果聚合统计（Phase 4B 起）
+
+- 来源：MTGTop8（https://www.mtgtop8.com），公开赛事/牌表页面；robots.txt 允许抓取（仅 `/compare` 禁止），管线遵守 `Crawl-delay: 5`，不抓取 magic.gg / melee.gg。
+- 使用方式：离线 GitHub Actions 仅在每周生成**聚合统计**（原型占比、卡名纳入率、样本量），不包含原始牌表、牌手名、卡图或规则文本；客户端只拉取静态聚合 JSON 并缓存，不直连源站。
+- 署名：快照 JSON 内保留 `source`/`license`/`attribution` 字段；应用内 Meta 相关 UI（Phase 4B-3）展示「数据来自 MTGTop8」与链接；本项目与 MTGTop8 无关联，署名不代表其背书。
+- 合规边界：若未来上线第三方数据源，须先按 ADR-004 流程核查 robots/ToS 并由用户确认。
+
 ## Rust / npm 依赖
 
 - Rust crate 与 npm 包各自遵循其仓库/包内声明的开源许可（MIT / Apache-2.0 / BSD / ISC 等）；随安装包分发时以各依赖自身许可为准。

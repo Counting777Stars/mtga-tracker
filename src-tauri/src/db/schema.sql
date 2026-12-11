@@ -105,3 +105,12 @@ CREATE TABLE IF NOT EXISTS app_settings (
     key             TEXT PRIMARY KEY,
     value_json      TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS meta_snapshots (
+    format_key      TEXT PRIMARY KEY,
+    schema_version  INTEGER NOT NULL,
+    generated_at    INTEGER NOT NULL,
+    fetched_at      INTEGER NOT NULL,
+    source_url      TEXT NOT NULL,
+    payload_json    TEXT NOT NULL
+);

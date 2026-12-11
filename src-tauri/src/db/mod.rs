@@ -1,6 +1,7 @@
 pub mod draft_repo;
 pub mod limited_ratings_repo;
 pub mod match_repo;
+pub mod meta_repo;
 pub mod repo;
 pub mod threat_repo;
 
@@ -19,7 +20,7 @@ use serde::Deserialize;
 use crate::error::AppError;
 use crate::models::ProviderCardData;
 
-pub const LATEST_SCHEMA_VERSION: i64 = 2;
+pub const LATEST_SCHEMA_VERSION: i64 = 3;
 
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct SeedOracleEntry {
@@ -155,6 +156,25 @@ impl Database {
             )
             .map_err(|e| AppError::db(e.to_string()))?;
             tx.pragma_update(None, "user_version", 2i64)
+                .map_err(|e| AppError::db(e.to_string()))?;
+            tx.commit().map_err(|e| AppError::db(e.to_string()))?;
+        }
+
+        if current_version < 3 {
+            // Phase 4B-1：Meta 静态快照缓存（每赛制一行；payload 原样存 JSON）。
+            let tx = conn.transaction().map_err(|e| AppError::db(e.to_string()))?;
+            tx.execute_batch(
+                "CREATE TABLE IF NOT EXISTS meta_snapshots (
+                     format_key     TEXT PRIMARY KEY,
+                     schema_version INTEGER NOT NULL,
+                     generated_at   INTEGER NOT NULL,
+                     fetched_at     INTEGER NOT NULL,
+                     source_url     TEXT NOT NULL,
+                     payload_json   TEXT NOT NULL
+                 );",
+            )
+            .map_err(|e| AppError::db(e.to_string()))?;
+            tx.pragma_update(None, "user_version", 3i64)
                 .map_err(|e| AppError::db(e.to_string()))?;
             tx.commit().map_err(|e| AppError::db(e.to_string()))?;
         }

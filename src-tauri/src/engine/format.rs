@@ -125,8 +125,9 @@ pub fn classify_event_format(event_name: &str, has_commander: bool) -> FormatCla
 /// Maps a runtime `format_key` to the frozen 4B Meta-data source key (ADR-004).
 ///
 /// `constructed.ladder` / `constructed.play` / `constructed.traditional_bo3` are the
-/// Arena Standard queues; Alchemy (to be retired), AI-bot matches and unknown formats
-/// deliberately return `None` so no Meta prediction is shown for them.
+/// Arena Standard queues; Alchemy (to be retired), Standard Brawl (removed by the
+/// 4B-1 final RFC), AI-bot matches and unknown formats deliberately return `None`
+/// so no Meta prediction is shown for them.
 pub fn meta_format_key(format_key: &str) -> Option<&'static str> {
     match format_key.trim() {
         "constructed.play" | "constructed.ladder" | "constructed.traditional_bo3" => {
@@ -135,7 +136,6 @@ pub fn meta_format_key(format_key: &str) -> Option<&'static str> {
         "constructed.explorer" | "constructed.pioneer" => Some("pioneer"),
         "constructed.historic" => Some("historic"),
         "constructed.timeless" => Some("timeless"),
-        "brawl.standard" => Some("standard_brawl"),
         "brawl.historic" => Some("historic_brawl"),
         _ => None,
     }
@@ -220,8 +220,9 @@ mod tests {
         assert_eq!(meta_format_key("constructed.pioneer"), Some("pioneer"));
         assert_eq!(meta_format_key("constructed.historic"), Some("historic"));
         assert_eq!(meta_format_key("constructed.timeless"), Some("timeless"));
-        assert_eq!(meta_format_key("brawl.standard"), Some("standard_brawl"));
         assert_eq!(meta_format_key("brawl.historic"), Some("historic_brawl"));
+        // 4B-1 final RFC removed Standard Brawl from the Meta whitelist.
+        assert_eq!(meta_format_key("brawl.standard"), None);
         assert_eq!(meta_format_key("constructed.alchemy"), None);
         assert_eq!(meta_format_key("constructed.ai_bot"), None);
         assert_eq!(meta_format_key("brawl.generic"), None);
