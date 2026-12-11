@@ -474,7 +474,6 @@ pub fn evaluate(
         items,
         archetype_candidates: Vec::new(),
         selected_archetype_id: None,
-        selected_archetype_locked: None,
         bomb_alert: None,
         bomb_alert_until_ms: None,
     }

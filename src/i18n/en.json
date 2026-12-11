@@ -160,22 +160,12 @@
       "cardDraw": "Card draw",
       "removal": "Potential removal",
       "counter": "Counterspell",
-      "flash": "Flash",
-      "metaInclusion": "Inclusion {{value}}%"
+      "flash": "Flash"
     },
     "threatSection": {
       "title": "Threats & Open Mana",
       "manual": "Manual",
       "auto": "Auto",
-      "archetypeHeading": "Archetype candidates",
-      "archetypeAuto": "Auto top-1",
-      "archetypeLocked": "Manually locked",
-      "archetypeConfidence": "Confidence {{value}}%",
-      "sideboardBadge": "Side",
-      "sideboardDetail": "Sideboard · inclusion {{value}}%",
-      "attributionMeta": "Meta snapshot · {{source}}",
-      "attributionMetaDirect": "direct aggregate",
-      "attributionMetaProxy": "proxy sample",
       "collapsedTricks": "{{count}} tricks",
       "manaToggle": "{{color}} mana {{count}}",
       "decrease": "Decrease open mana",
@@ -188,6 +178,13 @@
       "trick": "Interaction",
       "attribution": "Ratings from 17Lands cache",
       "attributionLocal": "Local heuristic (17Lands ratings not synced)"
+    },
+    "archetypeIdentify": {
+      "title": "Opponent Deck ID",
+      "candidates": "Deck candidates",
+      "confidence": "Confidence {{value}}%",
+      "commander": "Opponent commander: {{name}}",
+      "notice": "Identified from revealed cards and Meta aggregate; for reference only."
     },
     "replay": {
       "capsule": "REPLAY",
@@ -609,9 +606,8 @@
       "sacredCatAfterPlay": "Boundary · Sacred Cat In Play",
       "twoCopies": "Boundary · Two Real Copies (×2)",
       "emptyState": "Empty State · No Match",
-      "constructedMeta": "Constructed · Archetypes/Threats",
-      "constructedSideboard": "Constructed · BO3 Sideboard",
-      "brawlStaples": "Brawl · Commander Staples"
+      "constructedMeta": "Constructed · Deck ID",
+      "brawlStaples": "Brawl · Commander ID"
     },
     "stepper": {
       "label": "Scenario Preset",
