@@ -13,8 +13,9 @@ pub use self::match_cmd::{
 };
 pub use self::overlay::{
     dispatch_overlay_mock_control, get_draft_calibration, get_overlay_layout,
-    save_draft_calibration, save_overlay_layout, set_interactive_hotzones, set_manual_open_mana,
-    set_overlay_edit_mode, set_overlay_follow_focus, show_dashboard_window, toggle_overlay_window,
+    request_overlay_match_autoshow, save_draft_calibration, save_overlay_layout,
+    set_interactive_hotzones, set_manual_open_mana, set_overlay_edit_mode,
+    set_overlay_follow_focus, show_dashboard_window, toggle_overlay_window,
 };
 pub use self::settings::{
     get_app_preferences, get_overlay_appearance, save_overlay_appearance, set_app_preferences,

@@ -1,3 +1,4 @@
+pub mod autoshow;
 pub mod appearance;
 pub mod calibration;
 pub mod manager;

@@ -205,9 +205,22 @@ export async function toggleOverlayWindow(visible?: boolean): Promise<boolean> {
   return result;
 }
 
-/** Issue #57：跨窗口触发缺图重试（Dashboard 只负责发指令，Overlay 执行水合）。 */
-export async function retryMissingCardImages(): Promise<void> {
+/** Issue #65 PR-B：新对局单次自动唤醒（后端负责手动隐藏/编辑态/前台判定）。 */
+export async function requestOverlayMatchAutoshow(
+  matchId: string
+): Promise<boolean> {
   if (!isTauriRuntime()) {
+    return false;
+  }
+  const shown = await invoke<boolean>("request_overlay_match_autoshow", {
+    matchId,
+  });
+  recordDevtoolsEvent("ipc", "request_overlay_match_autoshow", `shown=${shown}`);
+  return shown;
+}
+
+/** Issue #57：跨窗口触发缺图重试（Dashboard 只负责发指令，Overlay 执行水合）。 */
+export async function retryMissingCardImages(): Promise<void> {  if (!isTauriRuntime()) {
     return;
   }
   await invoke<void>("retry_missing_card_images");

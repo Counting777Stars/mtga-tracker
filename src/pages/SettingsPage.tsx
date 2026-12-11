@@ -64,6 +64,8 @@ export function SettingsPage() {
   const setPreferredArtLang = useSettingsStore((s) => s.setPreferredArtLang);
   const showOverlayOnStart = useSettingsStore((s) => s.showOverlayOnStart);
   const setShowOverlayOnStart = useSettingsStore((s) => s.setShowOverlayOnStart);
+  const autoShowOnMatch = useSettingsStore((s) => s.autoShowOnMatch);
+  const setAutoShowOnMatch = useSettingsStore((s) => s.setAutoShowOnMatch);
   const developerMode = useSettingsStore((s) => s.developerMode);
   const setDeveloperMode = useSettingsStore((s) => s.setDeveloperMode);
 
@@ -110,6 +112,12 @@ export function SettingsPage() {
             hint={t("settings.behavior.showOverlayOnStartHint")}
             checked={showOverlayOnStart}
             onChange={setShowOverlayOnStart}
+          />
+          <ToggleRow
+            label={t("settings.behavior.autoShowOnMatch")}
+            hint={t("settings.behavior.autoShowOnMatchHint")}
+            checked={autoShowOnMatch}
+            onChange={setAutoShowOnMatch}
           />
           <div className="flex items-center justify-between rounded-lg border border-hairline bg-card-bar/50 px-3 py-2.5">
             <span className="text-xs font-medium text-text-primary">

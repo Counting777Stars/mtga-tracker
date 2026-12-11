@@ -375,6 +375,7 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
         locale: "en-US".to_string(),
         preferred_art_lang: "en".to_string(),
                 show_overlay_on_start: false,
+        auto_show_on_match: true,
         developer_mode: false,
     };
     store_app_preferences(&db, &custom_prefs).expect("save custom prefs");
@@ -390,6 +391,7 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
             locale: "fr-FR".to_string(),
             preferred_art_lang: "zh".to_string(),
                         show_overlay_on_start: false,
+            auto_show_on_match: true,
             developer_mode: false,
         })
         .unwrap_err()
@@ -401,6 +403,7 @@ fn test_calibration_and_layout_persistence_validation_and_camel_case_ipc() {
             locale: "zh-CN".to_string(),
             preferred_art_lang: "jp".to_string(),
                         show_overlay_on_start: false,
+            auto_show_on_match: true,
             developer_mode: false,
         })
         .unwrap_err()

@@ -479,9 +479,16 @@ pub struct AppPreferences {
     /// 启动即显示悬浮窗（默认 false：无 MTGA 时不打扰）。
     #[serde(default)]
     pub show_overlay_on_start: bool,
+    /// 新对局自动唤醒悬浮窗（默认 true；尊重手动隐藏/编辑态/前台判定）。
+    #[serde(default = "default_auto_show_on_match")]
+    pub auto_show_on_match: bool,
     /// 开发者模式（默认 false；仅用于收纳 Mock/诊断 UI，不是安全边界）。
     #[serde(default)]
     pub developer_mode: bool,
+}
+
+fn default_auto_show_on_match() -> bool {
+    true
 }
 
 impl Default for AppPreferences {
@@ -490,6 +497,7 @@ impl Default for AppPreferences {
             locale: "zh-CN".to_string(),
             preferred_art_lang: "zh".to_string(),
             show_overlay_on_start: false,
+            auto_show_on_match: true,
             developer_mode: false,
         }
     }
@@ -620,5 +628,6 @@ mod tests {
         let prefs: AppPreferences =
             serde_json::from_str(legacy).expect("legacy prefs must keep loading");
         assert!(!prefs.show_overlay_on_start);
+        assert!(prefs.auto_show_on_match);
     }
 }

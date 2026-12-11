@@ -5,6 +5,8 @@ export interface AppPreferences {
   preferredArtLang: "zh" | "en";
   /** 启动即显示悬浮窗（默认关；编辑态/MTGA 聚焦会自动显示） */
   showOverlayOnStart: boolean;
+  /** 新对局自动唤醒悬浮窗（默认开；尊重手动隐藏/编辑态/前台判定） */
+  autoShowOnMatch: boolean;
   /** 开发者模式（默认关；仅收纳 Mock/诊断 UI，不是安全边界） */
   developerMode: boolean;
 }
