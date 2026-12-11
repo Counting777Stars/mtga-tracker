@@ -357,6 +357,17 @@
     }
   },
   "devtools": {
+    "draftReplay": {
+      "title": "轮抓日志回放诊断",
+      "hint": "选择本地 Player.log 或脱敏 fixture；临时内存 DB 双回放，不写正式数据库。",
+      "choose": "选择日志文件",
+      "loading": "回放中…",
+      "sessions": "临时回放 session：{{count}}",
+      "idempotent": "重复回放幂等：{{ok}}",
+      "official": "正式 DB：{{sessions}} sessions / {{picks}} picks",
+      "none": "未检测到轮抓 session（日志没有 EventJoin 或不是轮抓日志）",
+      "sessionStats": "{{picks}} picks · pool {{pool}}"
+    },
     "title": "开发者调试台",
     "subtitle": "仅开发者模式可见：驱动真实悬浮窗、对照数据口径、查看诊断信息。",
     "tabs": {

@@ -205,6 +205,13 @@ export async function toggleOverlayWindow(visible?: boolean): Promise<boolean> {
   return result;
 }
 
+/** Issue #79：调试台历史轮抓日志回放（临时内存 DB，只读脱敏摘要）。 */
+export async function previewDraftLogReplay(
+  path: string
+): Promise<import("@/types/tracker").DraftReplaySummary> {
+  return invoke("preview_draft_log_replay", { path });
+}
+
 /** Issue #65 PR-B：新对局单次自动唤醒（后端负责手动隐藏/编辑态/前台判定）。 */
 export async function requestOverlayMatchAutoshow(
   matchId: string

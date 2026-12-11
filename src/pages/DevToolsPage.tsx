@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ClipboardCopy, FolderOpen, X } from "lucide-react";
 import { LimitedDebuggerPanel } from "@/components/dashboard/LimitedDebuggerPanel";
 import { MatchDebuggerPanel } from "@/components/dashboard/MatchDebuggerPanel";
+import { DraftReplayDiagnostics } from "@/components/dashboard/DraftReplayDiagnostics";
 import {
   DevToolsControlBar,
   type DevToolsTab,
@@ -428,6 +429,7 @@ export function DevToolsPage({
           </div>
         </div>
       )}
+      <DraftReplayDiagnostics />
     </div>
   );
 }

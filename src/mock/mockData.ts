@@ -674,7 +674,7 @@ export const MOCK_BOMB_THREATS: ThreatItem[] = [
     ptText: "5/5",
     isTapped: true,
     isToken: false,
-    count: 1,
+    count: 2,
     reasons: ["高攻飞行系命", "生物召集提速"],
   },
 ];
