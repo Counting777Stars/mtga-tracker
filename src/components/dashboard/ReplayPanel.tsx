@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   ChevronLeft,
@@ -16,35 +17,20 @@ import {
 
 import { isTauriRuntime } from "@/lib/tauri";
 import { useReplayPanel } from "@/lib/useReplayPanel";
+import {
+  formatArchiveBytes,
+  ReplayArchiveList,
+} from "@/components/dashboard/ReplayArchiveList";
 
 interface ReplayPanelProps {
   onEnsureOverlayOpen: () => void | Promise<void>;
 }
 
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(0)} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatTime(millis: number): string {
-  if (!millis) {
-    return "—";
-  }
-  const date = new Date(millis);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate()
-  )} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
-}
-
 /** Issue #82 PR 82-2：调试台「历史回放」Tab（状态/副作用见 `useReplayPanel`）。 */
 export function ReplayPanel({ onEnsureOverlayOpen }: ReplayPanelProps) {
   const { t } = useTranslation();
+  const PAGE_SIZE = 10;
+  const [page, setPage] = useState(1);
   const model = useReplayPanel(onEnsureOverlayOpen);
   const {
     overview,
@@ -63,6 +49,21 @@ export function ReplayPanel({ onEnsureOverlayOpen }: ReplayPanelProps) {
     handDelta,
   } = model;
 
+  const totalEntries = overview?.entries.length ?? 0;
+  const pageCount = Math.max(1, Math.ceil(totalEntries / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageEntries =
+    overview?.entries.slice(
+      (currentPage - 1) * PAGE_SIZE,
+      currentPage * PAGE_SIZE
+    ) ?? [];
+
+  useEffect(() => {
+    if (page > pageCount) {
+      setPage(pageCount);
+    }
+  }, [page, pageCount]);
+
   if (!isTauriRuntime()) {
     return (
       <section className="rounded-xl border border-hairline bg-surface/70 p-4 text-xs text-text-secondary">
@@ -70,15 +71,6 @@ export function ReplayPanel({ onEnsureOverlayOpen }: ReplayPanelProps) {
       </section>
     );
   }
-
-  const resultText = (result: string) =>
-    result === "win"
-      ? t("devtools.replay.resultWin")
-      : result === "loss"
-        ? t("devtools.replay.resultLoss")
-        : result === "draw"
-          ? t("devtools.replay.resultDraw")
-          : t("devtools.replay.resultUnknown");
 
   const currentIndex = frameIndex;
 
@@ -216,7 +208,7 @@ export function ReplayPanel({ onEnsureOverlayOpen }: ReplayPanelProps) {
               <div className="text-text-secondary">
                 {t("devtools.replay.usage", {
                   count: overview.count,
-                  size: formatBytes(overview.totalBytes),
+                  size: formatArchiveBytes(overview.totalBytes),
                 })}
               </div>
             )}
@@ -224,82 +216,19 @@ export function ReplayPanel({ onEnsureOverlayOpen }: ReplayPanelProps) {
         )}
       </section>
 
-      <section className="rounded-xl border border-hairline bg-surface/70 p-4">
-        <h4 className="text-xs font-semibold text-text-primary">
-          {t("devtools.replay.archive")}
-        </h4>
-        {!overview || overview.entries.length === 0 ? (
-          <p className="mt-2 text-[11px] text-text-secondary">
-            {t("devtools.replay.empty")}
-          </p>
-        ) : (
-          <div className="mt-2 divide-y divide-hairline overflow-hidden rounded-lg border border-hairline">
-            {overview.entries.map((entry) => (
-              <div
-                key={entry.fileName}
-                className="flex flex-wrap items-center gap-2 px-2 py-1.5 text-[11px] text-text-secondary"
-              >
-                <span className="min-w-0 flex-1 truncate text-text-primary">
-                  {entry.eventName} · {resultText(entry.result)} · T{entry.turns}
-                </span>
-                <span className="tabular-nums">{formatBytes(entry.bytes)}</span>
-                <span className="tabular-nums">
-                  {formatTime(entry.createdAt)}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => void model.startArchive(entry.fileName)}
-                  className="inline-flex items-center gap-1 rounded border border-accent-trick/40 bg-accent-trick/10 px-2 py-0.5 text-accent-trick"
-                >
-                  <Play className="h-3 w-3" />
-                  {t("devtools.replay.start")}
-                </button>
-                <button
-                  type="button"
-                  aria-label={t("devtools.replay.delete")}
-                  onClick={() => void model.deleteEntry(entry.fileName)}
-                  className="rounded border border-hairline p-0.5 hover:text-threat-A"
-                >
-                  <Trash2 className="h-3 w-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-hairline pt-3">
-          <button
-            type="button"
-            onClick={() => void model.chooseLog()}
-            className="rounded-lg border border-hairline bg-card-bar px-2.5 py-1 text-[11px] text-text-secondary hover:text-text-primary"
-          >
-            {t("devtools.replay.import")}
-          </button>
-          {importInfo && importInfo.matches.length === 0 && (
-            <span className="text-[11px] text-threat-A">
-              {t("devtools.replay.noMatches")}
-            </span>
-          )}
-          {importInfo?.matches.map((match) => (
-            <span
-              key={`${importInfo.source}-${match.index}`}
-              className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-card-bar/50 px-2 py-1 text-[11px] text-text-secondary"
-            >
-              #{match.index + 1} {match.eventName} · {resultText(match.result)}{" "}
-              · T{match.turns}
-              <button
-                type="button"
-                onClick={() => void model.startImport(match.index)}
-                className="inline-flex items-center gap-1 rounded border border-accent-trick/40 bg-accent-trick/10 px-1.5 py-0.5 text-accent-trick"
-              >
-                <Play className="h-3 w-3" />
-                {t("devtools.replay.start")}
-              </button>
-            </span>
-          ))}
-        </div>
-      </section>
-
+      <ReplayArchiveList
+        overview={overview}
+        importInfo={importInfo}
+        pageEntries={pageEntries}
+        totalEntries={totalEntries}
+        currentPage={currentPage}
+        pageCount={pageCount}
+        onPageChange={setPage}
+        onStartArchive={(fileName) => void model.startArchive(fileName)}
+        onDeleteEntry={(fileName) => void model.deleteEntry(fileName)}
+        onChooseLog={() => void model.chooseLog()}
+        onStartImport={(index) => void model.startImport(index)}
+      />
       <section className="rounded-xl border border-hairline bg-surface/70 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
@@ -347,9 +276,9 @@ export function ReplayPanel({ onEnsureOverlayOpen }: ReplayPanelProps) {
             </button>
             <button
               type="button"
-              onClick={model.play}
+              onClick={() => void model.play()}
               className={`rounded border p-1 ${
-                playing
+                !playing
                   ? "border-accent-trick/40 bg-accent-trick/10 text-accent-trick"
                   : "border-hairline hover:text-text-primary"
               }`}
@@ -359,9 +288,9 @@ export function ReplayPanel({ onEnsureOverlayOpen }: ReplayPanelProps) {
             </button>
             <button
               type="button"
-              onClick={model.pause}
+              onClick={() => void model.pause()}
               className={`rounded border p-1 ${
-                !playing
+                playing
                   ? "border-accent-trick/40 bg-accent-trick/10 text-accent-trick"
                   : "border-hairline hover:text-text-primary"
               }`}

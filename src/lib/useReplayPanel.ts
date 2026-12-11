@@ -168,7 +168,7 @@ export function useReplayPanel(
     setFrames(result.frames);
     setControl((current) => ({
       active: true,
-      playing: true,
+      playing: false,
       frameIndex: 0,
       frameTotal: result.frames.length,
       speed: 1,

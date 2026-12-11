@@ -189,7 +189,11 @@
       "newBadge": "NEW",
       "noCards": "No cards",
       "revealed": "Revealed",
-      "hiddenSlots": "{{count}} hidden"
+      "hiddenSlots": "{{count}} hidden",
+      "battlefield": "Battlefield",
+      "graveyard": "Graveyard",
+      "exile": "Exile",
+      "deckSection": "Deck · {{count}}"
     }
   },
   "health": {
@@ -429,7 +433,10 @@
       "noFrame": "Pick a match to start replaying",
       "stopForced": "Live match started — replay exited automatically",
       "archiveOnly": "Desktop (Tauri) only",
-      "loading": "Working…"
+      "loading": "Working…",
+      "pageInfo": "Page {{page}}/{{pages}} · {{count}} total",
+      "prevPage": "Previous",
+      "nextPage": "Next"
     },
     "title": "Developer Debug Console",
     "subtitle": "Visible in developer mode only: drive the real overlay, compare data semantics and inspect diagnostics.",
