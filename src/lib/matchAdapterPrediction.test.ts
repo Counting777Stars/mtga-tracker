@@ -132,6 +132,9 @@ describe("matchAdapter threat prediction mapping", () => {
     expect(state.limitedTricks).toHaveLength(1);
     expect(state.limitedTricks[0].card.nameEn).toBe("Counter");
     expect(state.limitedTricks[0].tags[0]).toBe("overlay.threatReasons.counter");
+    expect(state.limitedTricks[0].tagKeys).toEqual([
+      "overlay.threatReasons.counter",
+    ]);
 
     expect(state.recentBombAlert?.card.arenaId).toBe(101);
   });

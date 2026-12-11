@@ -233,32 +233,74 @@ pub fn tier_for_score(score: i32) -> &'static str {
     }
 }
 
-fn trick_reasons(card: &CardProfile, rating: Option<&RatingProfile>) -> Vec<ThreatPredictionReason> {
-    let mut reasons = vec![ThreatPredictionReason {
-        key: "overlay.threatReasons.instantInteraction".to_string(),
+fn push_trick_reason(reasons: &mut Vec<ThreatPredictionReason>, key: &str) {
+    reasons.push(ThreatPredictionReason {
+        key: format!("overlay.threatReasons.{key}"),
         value: None,
-    }];
+    });
+}
+
+fn trick_reasons(card: &CardProfile, rating: Option<&RatingProfile>) -> Vec<ThreatPredictionReason> {
+    let mut reasons = Vec::new();
+
+    // 按 Issue #72 规范的战术优先级输出功能类标签；仅命中 8 类中的第 1 个会用于行内 pill。
     if card.has_text("counter target") {
-        reasons.push(ThreatPredictionReason {
-            key: "overlay.threatReasons.counter".to_string(),
-            value: None,
-        });
+        push_trick_reason(&mut reasons, "counter");
     }
-    if card.has_text("destroy")
-        || card.has_text("exile")
-        || card.has_text("deals ")
-        || card.has_text("return target")
+    let blink_protection = card.has_text("exile target creature you control")
+        && card.has_text("return");
+    let removal = card.has_text("destroy target")
+        || (card.has_text("exile target") && !blink_protection)
+        || card.has_text("target creature gets -")
+        || (card.has_text("deals ") && card.has_text("damage to"))
+        || card.has_text("target player sacrifices")
+        || card.has_text("fights target");
+    if removal {
+        push_trick_reason(&mut reasons, "removal");
+    }
+    if card.has_text("return target")
+        && (card.has_text("owner's hand") || card.has_text("owners' hands"))
     {
-        reasons.push(ThreatPredictionReason {
-            key: "overlay.threatReasons.removal".to_string(),
-            value: None,
-        });
+        push_trick_reason(&mut reasons, "bounce");
     }
-    if card.has_text("flash") {
-        reasons.push(ThreatPredictionReason {
-            key: "overlay.threatReasons.flash".to_string(),
-            value: None,
-        });
+    if card.has_text("gains hexproof")
+        || card.has_text("gains indestructible")
+        || card.has_text("gains protection")
+        || card.has_text("phases out")
+        || blink_protection
+    {
+        push_trick_reason(&mut reasons, "protection");
+    }
+    let combat_trick = card.has_text("gets +")
+        || card.has_text("gains first strike")
+        || card.has_text("gains double strike")
+        || card.has_text("gains deathtouch")
+        || card.has_text("gains lifelink")
+        || card.has_text("gains trample")
+        || card.has_text("put a +1/+1 counter")
+        || card.has_text("+1/+1 counters on");
+    if combat_trick {
+        push_trick_reason(&mut reasons, "combatTrick");
+    }
+    if card.has_text("tap target")
+        || card.has_text("tap up to")
+        || card.has_text("doesn't untap")
+        || card.has_text("stun counter")
+    {
+        push_trick_reason(&mut reasons, "tapControl");
+    }
+    let card_draw = card.has_text("draw a card")
+        || card.has_text("draw two")
+        || (card.has_text("draw ") && card.has_text(" cards"))
+        || card.has_text("scry ")
+        || card.has_text("surveil ")
+        || card.has_text("look at the top");
+    if card_draw {
+        push_trick_reason(&mut reasons, "cardDraw");
+    }
+    // 闪现只作为“纯闪现生物”的兜底提示；有 1–7 类主动战场互动时不重复标。
+    if reasons.is_empty() && card.is_creature() && card.has_text("flash") {
+        push_trick_reason(&mut reasons, "flash");
     }
     if let Some(rating) = rating {
         if let Some(gih) = rating.gih_wr {
