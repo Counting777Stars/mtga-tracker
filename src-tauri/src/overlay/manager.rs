@@ -409,7 +409,9 @@ pub fn store_draft_calibration(
 pub fn load_overlay_layout(db: &Database) -> Result<OverlayLayoutConfig, AppError> {
     match repo::get_setting(db, SETTINGS_KEY_OVERLAY_LAYOUT)? {
         Some(raw) => match serde_json::from_str::<OverlayLayoutConfig>(&raw) {
-            Ok(layout) if validate_overlay_layout(&layout).is_ok() => Ok(layout),
+            Ok(layout) if validate_overlay_layout(&layout).is_ok() => {
+                Ok(layout.migrate_legacy_waiting_status())
+            }
             Ok(_) | Err(_) => {
                 warn!("Invalid overlay_layout_config in settings; falling back to defaults");
                 Ok(OverlayLayoutConfig::default())

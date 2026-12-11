@@ -26,6 +26,7 @@ const DEBUG_HOTZONES_ENABLED = (() => {
 })();
 import { OpponentPanel } from "@/components/overlay/OpponentPanel";
 import { PlayerDeckPanel } from "@/components/overlay/PlayerDeckPanel";
+import { WaitingStatusCapsule } from "@/components/overlay/WaitingStatusCapsule";
 import {
   getLiveMatchSnapshot,
   isTauriRuntime,
@@ -317,8 +318,9 @@ export function OverlayApp() {
     setPreviewBackdrop,
   ]);
 
-  const isWaitingForMatch =
-    dataMode === "live" && (liveSnapshot === null || liveSnapshot.inMatch === false);
+  const showMatchPanels =
+    dataMode === "mock" ||
+    (liveSnapshot?.inMatch === true && liveSnapshot.playerDeck.length > 0);
 
   return (
     <div
@@ -391,12 +393,19 @@ export function OverlayApp() {
 
       {/* Scene A: Match Deck & Limited Assist Overlay */}
       {activeScene === "match" &&
-        (isWaitingForMatch ? (
+        (showMatchPanels ? (
           <>
-            {/* F5：无对局时不再显示等待悬浮栏，保持透明干净 */}
-            {/* D-Q4④：编辑态且无对局时给出主面板占位骨架，方便提前拖位置 */}
-            {isEditMode && (
+            <BombAlertToast />
+            <OpponentPanel />
+            <PlayerDeckPanel />
+          </>
+        ) : (
+          <>
+            {/* Issue #65：大厅/进房同步期极简状态胶囊（锁定态纯穿透零热区）。 */}
+            <WaitingStatusCapsule />
+            {isEditMode && liveSnapshot?.inMatch !== true && (
               <>
+                {/* D-Q4④：编辑态且无对局时给出主面板占位骨架，方便提前拖位置 */}
                 <EditPlaceholderPanel
                   panelKey="playerDeck"
                   title="overlay.playerDeckTitle"
@@ -411,12 +420,6 @@ export function OverlayApp() {
                 />
               </>
             )}
-          </>
-        ) : (
-          <>
-            <BombAlertToast />
-            <OpponentPanel />
-            <PlayerDeckPanel />
           </>
         ))}
 

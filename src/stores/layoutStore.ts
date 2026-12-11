@@ -78,7 +78,7 @@ export function createDefaultOverlayLayout(): OverlayLayoutConfig {
     playerDeck: { x: 990, y: 56 },
     opponent: { x: 16, y: 56 },
     draftBrief: { x: 16, y: 56 },
-    waitingStatus: { x: 150, y: 44 },
+    waitingStatus: { x: 16, y: 68 },
   };
 }
 
