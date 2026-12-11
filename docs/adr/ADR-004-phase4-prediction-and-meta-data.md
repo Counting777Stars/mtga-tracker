@@ -55,7 +55,7 @@ Phase 4 拆成 4A（限制赛免费战术引擎）与 4B（全赛制 Meta 原型
 
 ### 3b. 互动 trick 功能标签（Issue #72）
 
-- `engine/threat_eval.rs::trick_reasons` 按固定战术优先级输出 8 类功能 key：`counter → removal → bounce → protection → combatTrick → tapControl → cardDraw → flash`，不再输出泛化 `instantInteraction`（可互动牌本来就是瞬间/闪现，无信息量）。
+- `engine/threat_eval.rs::trick_reasons` 按固定战术优先级输出 8 类功能 key：`counter → removal → bounce → protection → combatTrick → tapControl → cardDraw → flash`，不再输出泛化 `instantInteraction`（可互动牌本来就是瞬间/闪现，无信息量）。`counter` 还覆盖软反击/放逐咒语/回手咒语（`spell an opponent controls + exile it`、`exile target ... spell`、`return target spell ... owner's hand`，Issue #77）。
 - 行内 pill 只取第一个命中功能类；无功能类（仅 `rating`）时不渲染 pill。悬停仍展示全部命中标签 + 17Lands rating。
 - 前端按 reason key 映射颜色（`src/lib/trickTags.ts`），不依赖翻译文案；`CombatTrickCandidate.tagKeys` 携带后端 key（不改变 IPC 契约），Mock 示例同步补 key。
 - 威胁行不再重复显示生物身材（`rightSubtext` 移除），身材统一在悬停卡面查看。

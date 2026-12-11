@@ -243,14 +243,22 @@ fn push_trick_reason(reasons: &mut Vec<ThreatPredictionReason>, key: &str) {
 fn trick_reasons(card: &CardProfile, rating: Option<&RatingProfile>) -> Vec<ThreatPredictionReason> {
     let mut reasons = Vec::new();
 
-    // 按 Issue #72 规范的战术优先级输出功能类标签；仅命中 8 类中的第 1 个会用于行内 pill。
-    if card.has_text("counter target") {
+    // 按 Issue #72/#77 规范的战术优先级输出功能类标签；仅命中 8 类中的第 1 个会用于行内 pill。
+    let exile_spell = card.has_text("exile target") && card.has_text("spell");
+    let return_spell = card.has_text("return target")
+        && card.has_text("spell")
+        && (card.has_text("owner's hand") || card.has_text("owners' hands"));
+    let soft_counter = (card.has_text("spell an opponent controls")
+        && card.has_text("exile it"))
+        || exile_spell
+        || return_spell;
+    if card.has_text("counter target") || soft_counter {
         push_trick_reason(&mut reasons, "counter");
     }
     let blink_protection = card.has_text("exile target creature you control")
         && card.has_text("return");
     let removal = card.has_text("destroy target")
-        || (card.has_text("exile target") && !blink_protection)
+        || (card.has_text("exile target") && !blink_protection && !exile_spell)
         || card.has_text("target creature gets -")
         || (card.has_text("deals ") && card.has_text("damage to"))
         || card.has_text("target player sacrifices")
@@ -260,6 +268,7 @@ fn trick_reasons(card: &CardProfile, rating: Option<&RatingProfile>) -> Vec<Thre
     }
     if card.has_text("return target")
         && (card.has_text("owner's hand") || card.has_text("owners' hands"))
+        && !card.has_text("spell")
     {
         push_trick_reason(&mut reasons, "bounce");
     }
