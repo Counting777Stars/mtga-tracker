@@ -343,11 +343,27 @@ mod tests {
     }
 
     fn gre_line(turn: i32, game_over: bool) -> String {
-        let mut gsm = json!({
-            "turnInfo": { "turnNumber": turn, "activePlayer": 1 },
-            "zones": [],
-            "gameObjects": [],
-        });
+        let mut gsm = if game_over {
+            json!({
+                "turnInfo": { "turnNumber": turn, "activePlayer": 1 },
+                "zones": [],
+                "gameObjects": [],
+            })
+        } else {
+            // 含手牌：验证归档保留 player_hand 所需的 ZoneType_Hand 数据。
+            json!({
+                "turnInfo": { "turnNumber": turn, "activePlayer": 1 },
+                "zones": [
+                    { "zoneId": 2, "type": "ZoneType_Hand", "ownerSeatId": 1, "objectInstanceIds": [5000] },
+                    { "zoneId": 3, "type": "ZoneType_Hand", "ownerSeatId": 2, "objectInstanceIds": [6000, 6001] }
+                ],
+                "gameObjects": [
+                    { "instanceId": 5000, "grpId": 98501, "ownerSeatId": 1, "type": "GameObjectType_Card" },
+                    { "instanceId": 6000, "grpId": 98502, "ownerSeatId": 2, "type": "GameObjectType_Card" },
+                    { "instanceId": 6001, "grpId": 98503, "ownerSeatId": 2, "type": "GameObjectType_Card" }
+                ],
+            })
+        };
         if game_over {
             gsm["gameInfo"] = json!({
                 "stage": "GameStage_GameOver",
@@ -446,6 +462,10 @@ mod tests {
         assert!(
             archived.contains("MatchState_MatchComplete"),
             "归档必须包含完赛批次（P1 回归）"
+        );
+        assert!(
+            archived.contains("ZoneType_Hand") && archived.contains("98501"),
+            "含手牌的 GRE 数据必须保留在脱敏归档中"
         );
         for marker in ["<redacted>", "<redacted-path>", "<redacted-email>"] {
             assert!(archived.contains(marker), "缺少脱敏占位符: {marker}");
