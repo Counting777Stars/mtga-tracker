@@ -26,6 +26,9 @@ pub async fn sync_meta_snapshot(
         .await?;
     // 4B-2：新快照落地后，威胁引擎的构筑上下文必须重新解析。
     state.threat_service.invalidate();
+    // Immediate refresh so an in-match manual update is visible before the next
+    // Player.log GRE event arrives.
+    state.match_service.broadcast_now();
     Ok(result)
 }
 
@@ -36,6 +39,9 @@ pub fn set_selected_archetype(
     archetype_id: Option<String>,
 ) -> Result<(), AppError> {
     state.threat_service.set_selected_archetype(archetype_id);
+    // The overlay must switch to the newly selected archetype's threat list
+    // immediately; otherwise it waits for the next GRE event.
+    state.match_service.broadcast_now();
     Ok(())
 }
 

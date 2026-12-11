@@ -170,6 +170,43 @@
     }
 
     #[test]
+    fn constructed_seen_threshold_keeps_cards_until_four_copies() {
+        let mut resolved_cards = HashMap::new();
+        resolved_cards.insert(
+            "counterspell".to_string(),
+            resolved(2, "Counterspell", &["instant"], "{1}{U}"),
+        );
+        let mut observed = HashMap::new();
+        observed.insert(2, card_profile(2, "Counterspell", &["instant"], "{1}{U}"));
+        let mana = OpenMana {
+            total: 2,
+            colors: [("U".to_string(), 2)].into_iter().collect(),
+            manual: false,
+        };
+        let archetypes = vec![archetype()];
+        let mut ctx = input(&resolved_cards, &observed, &mana, 1);
+        ctx.archetypes = &archetypes;
+        ctx.selected_archetype_id = Some("a1");
+
+        let mut seen_once = MatchState::default();
+        seen_once.active = true;
+        seen_once.opponent_played_cards = vec![OpponentPlayed {
+            grp_id: 2,
+            count: 1,
+            zone: "graveyard".to_string(),
+        }];
+        let first = evaluate_constructed(&seen_once, &ctx);
+        assert!(first
+            .items
+            .iter()
+            .any(|item| item.arena_id == 2 && item.timing == "open_mana"));
+
+        seen_once.opponent_played_cards[0].count = 4;
+        let exhausted = evaluate_constructed(&seen_once, &ctx);
+        assert!(!exhausted.items.iter().any(|item| item.arena_id == 2));
+    }
+
+    #[test]
     fn observed_battlefield_cards_are_emitted_as_now_threats() {
         let mut resolved_cards = HashMap::new();
         resolved_cards.insert(

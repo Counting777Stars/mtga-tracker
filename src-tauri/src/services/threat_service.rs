@@ -182,11 +182,7 @@ impl ThreatService {
         if snapshot_file.quality == META_QUALITY_NONE {
             let mut snapshot = ThreatPredictionSnapshot::empty(now_ms);
             snapshot.meta_format_key = meta_key;
-            snapshot.ratings_source = if snapshot_file.quality == "proxy" {
-                "meta_snapshot_proxy".to_string()
-            } else {
-                "meta_snapshot".to_string()
-            };
+            snapshot.ratings_source = "meta_snapshot".to_string();
             return snapshot;
         }
 

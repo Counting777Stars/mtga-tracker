@@ -133,6 +133,13 @@ impl MetaSnapshotService {
         }
         let _guard = InFlightGuard(&self.in_flight);
         let now = Utc::now().timestamp();
+        if let Some(failed_at) = read_i64(&self.db, SETTING_LAST_ERROR_AT)?
+            .filter(|value| *value > 0)
+        {
+            if failure_within_backoff(failed_at, now) {
+                return Ok(false);
+            }
+        }
         let custom = normalize_optional(&read_string(&self.db, SETTING_CUSTOM_URL)?);
         let manifest_url = custom.unwrap_or_else(|| DEFAULT_MANIFEST_URL.to_string());
         let cached = meta_repo::get(&self.db, format_key)?;
@@ -163,7 +170,13 @@ impl MetaSnapshotService {
                 return Ok(false);
             }
         }
-        let (payload, raw) = self.client.fetch_format(&manifest_url, format_key).await?;
+        let (payload, raw) = match self.client.fetch_format(&manifest_url, format_key).await {
+            Ok(result) => result,
+            Err(err) => {
+                record_last_error(&self.db, now, &err.message)?;
+                return Err(err);
+            }
+        };
         let source_url = format_url(&manifest_url, format_key)
             .map(|url| redact_url(&url))
             .unwrap_or_else(|_| redact_url(&manifest_url));
@@ -178,11 +191,13 @@ impl MetaSnapshotService {
                 payload_json: raw,
             },
         )?;
+        clear_last_error(&self.db)?;
         Ok(true)
     }
 
     /// Persist a custom manifest URL (empty/None restores the default source).
-    pub fn set_custom_url(&self, url: Option<String>) -> Result<MetaSnapshotStatus, AppError> {        let normalized = normalize_optional(&url);
+    pub fn set_custom_url(&self, url: Option<String>) -> Result<MetaSnapshotStatus, AppError> {
+        let normalized = normalize_optional(&url);
         if let Some(value) = &normalized {
             let parsed = Url::parse(value)
                 .map_err(|err| AppError::invalid_input(format!("invalid meta snapshot URL: {err}")))?;

@@ -1,6 +1,7 @@
     use super::{
-        checked_within_interval, failure_within_backoff, format_status, write_i64, write_string,
-        MetaSnapshotService, SETTING_CHECKED_AT, SETTING_CUSTOM_URL, SETTING_MANIFEST_JSON,
+        checked_within_interval, failure_within_backoff, format_status, record_last_error,
+        write_i64, write_string, MetaSnapshotService, SETTING_CHECKED_AT, SETTING_CUSTOM_URL,
+        SETTING_MANIFEST_JSON,
     };
     use crate::db::{meta_repo, Database};
     use std::sync::atomic::Ordering;
@@ -203,6 +204,15 @@
         let fetched = block_on(service.ensure_format("standard")).expect("ensure");
         assert!(!fetched);
         service.in_flight.store(false, Ordering::Release);
+    }
+
+    #[test]
+    fn ensure_format_respects_the_failure_backoff_without_network() {
+        let (db, service) = service_with_db();
+        let now = chrono::Utc::now().timestamp();
+        record_last_error(&db, now - 60, "previous failure").expect("write failure");
+        let fetched = block_on(service.ensure_format("standard")).expect("ensure");
+        assert!(!fetched);
     }
 
     #[test]

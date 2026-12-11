@@ -9,7 +9,7 @@
 //! - BO3 G2/G3 sideboard cards: `is_sideboard=Some(true)`, inclusion >= 0.25;
 //! - at most 10 items.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap};
 
 use crate::engine::archetype_matcher::{match_archetypes, selected_archetype_id};
 use crate::engine::mana_cost::{from_cmc, is_castable, parse_mana_cost};
@@ -65,7 +65,8 @@ pub fn evaluate_constructed(
         return ConstructedEvaluation::default();
     }
     let is_brawl = input.format_key == "historic_brawl";
-    let observed_names = observed_names(state, input.observed_cards);
+    let (observed_names, observed_counts) =
+        observed_names_and_counts(state, input.observed_cards);
     let candidates = if is_brawl {
         Vec::new()
     } else {
@@ -82,7 +83,10 @@ pub fn evaluate_constructed(
     let inclusion = selected_archetype
         .map(rate_map)
         .unwrap_or_default();
-    let seen_names: HashSet<String> = observed_names.iter().cloned().collect();
+    let max_copies = if is_brawl { 1 } else { 4 };
+    let is_exhausted = |name: &str| -> bool {
+        observed_counts.get(name).copied().unwrap_or(0) >= max_copies
+    };
 
     let mut items: Vec<ThreatPredictionItem> = Vec::new();
     let mut seen: BTreeMap<i64, usize> = BTreeMap::new();
@@ -139,14 +143,11 @@ pub fn evaluate_constructed(
             let Some(resolved) = input.resolved_cards.get(&key) else {
                 continue;
             };
-            if seen_names.contains(&key) {
-                continue;
-            }
             pool.push((key, resolved.clone(), card.inclusion_rate, sideboard, "constructed_meta"));
         }
     }
     for (key, resolved, rate, sideboard, source_kind) in pool {
-        if seen_names.contains(&key) || resolved.profile.is_land() {
+        if is_exhausted(&key) || resolved.profile.is_land() {
             continue;
         }
         let profile = &resolved.profile;
@@ -199,7 +200,7 @@ pub fn evaluate_constructed(
             }
         }
         for (name, rate, is_sideboard) in threats {
-            if seen_names.contains(&name) {
+            if is_exhausted(&name) {
                 continue;
             }
             let Some(resolved) = input.resolved_cards.get(&name) else {
@@ -242,32 +243,34 @@ pub fn evaluate_constructed(
     }
 }
 
-fn observed_names(state: &MatchState, observed: &HashMap<i64, CardProfile>) -> Vec<String> {
-    let mut names: Vec<String> = Vec::new();
-    let mut seen: HashSet<i64> = HashSet::new();
-    for card in &state.opponent_cards {
-        let grp = i64::from(card.grp_id);
-        if seen.insert(grp) {
-            if let Some(profile) = observed.get(&grp) {
-                if !is_basic_land(&profile.name_en) {
-                    names.push(profile.name_en.trim().to_lowercase());
-                }
-            }
+fn observed_names_and_counts(
+    state: &MatchState,
+    observed: &HashMap<i64, CardProfile>,
+) -> (Vec<String>, HashMap<String, i32>) {
+    let mut counts: HashMap<String, i32> = HashMap::new();
+    let mut note = |grp_id: i32, at_least: i32| {
+        let grp = i64::from(grp_id);
+        let Some(profile) = observed.get(&grp) else {
+            return;
+        };
+        if is_basic_land(&profile.name_en) {
+            return;
         }
+        let key = profile.name_en.trim().to_lowercase();
+        counts
+            .entry(key)
+            .and_modify(|current| *current = (*current).max(at_least))
+            .or_insert(at_least);
+    };
+    for card in &state.opponent_cards {
+        note(card.grp_id, 1);
     }
     for card in &state.opponent_played_cards {
-        let grp = i64::from(card.grp_id);
-        if seen.insert(grp) {
-            if let Some(profile) = observed.get(&grp) {
-                if !is_basic_land(&profile.name_en) {
-                    names.push(profile.name_en.trim().to_lowercase());
-                }
-            }
-        }
+        note(card.grp_id, card.count.max(1));
     }
+    let mut names: Vec<String> = counts.keys().cloned().collect();
     names.sort();
-    names.dedup();
-    names
+    (names, counts)
 }
 
 fn select_archetype(
