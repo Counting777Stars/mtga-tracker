@@ -1,0 +1,226 @@
+{
+  "nav": {
+    "devtools": "Dev Tools"
+  },
+  "services": {
+    "checking": "Checking…",
+    "failed": "Check failed. Review your server settings.",
+    "unknown": "Not checked yet. Test the configured connection on demand.",
+    "setup": "Server settings"
+  },
+  "settings": {
+    "devMode": "Developer Mode",
+    "devModeLabel": "Enable Developer Mode",
+    "devModeHint": "Off by default; reveals the mock console, diagnostics and card lookup tools.",
+    "aiServer": {
+      "title": "AI Inference Server",
+      "hint": "Optional local/LAN FastAPI inference server (DraftBot / DeckBuilder / Synergy). Leave empty for fully offline 5A local fallback. The Bearer token is read only from MTGA_AI_BEARER_TOKEN.",
+      "url": "Server URL",
+      "save": "Save",
+      "test": "Test connection",
+      "token": "Environment token detected",
+      "online": "Online",
+      "offline": "Unreachable",
+      "disabled": "Disabled (offline local mode)"
+    },
+    "devTools": "Developer Tools",
+    "matchDebugger": {
+      "title": "Match Tracker Debugger",
+      "desc": "Developer-only: drive the real overlay with mock data and compare backend raw data against the frontend merge (read-only, never persisted).",
+      "modeLabel": "Mode",
+      "turnLabel": "Turn",
+      "mockScene": "Mock Match Scene",
+      "simulateDraw": "Simulate Draw",
+      "resetMock": "Reset Mock",
+      "showOverlay": "Show Overlay",
+      "playerDeck": "Player Deck (sorted)",
+      "opponentMerged": "Opponent Deck (frontend ×N)",
+      "opponentRaw": "Opponent Raw (backend opponentPlayed)",
+      "rawShort": "raw",
+      "empty": "No data",
+      "stateTitle": "Raw State JSON (copyable)",
+      "copy": "Copy",
+      "copied": "Copied",
+      "backToLive": "Back to Live",
+      "hideOverlay": "Hide Overlay"
+    }
+  },
+  "devtools": {
+    "draftReplay": {
+      "title": "Draft log replay diagnostics",
+      "hint": "Pick a local Player.log or redacted fixture; replays in a temporary in-memory DB without touching the real DB.",
+      "choose": "Choose log file",
+      "loading": "Replaying…",
+      "sessions": "Sandbox sessions: {{count}}",
+      "idempotent": "Replay idempotent: {{ok}}",
+      "official": "Real DB: {{sessions}} sessions / {{picks}} picks",
+      "none": "No draft session found (missing EventJoin or not a draft log)",
+      "sessionStats": "{{picks}} picks · pool {{pool}}"
+    },
+    "title": "Developer Debug Console",
+    "subtitle": "Visible in developer mode only: drive the real overlay, compare data semantics and inspect diagnostics.",
+    "tabs": {
+      "match": "Match",
+      "limited": "Limited",
+      "replay": "Replay",
+      "telemetry": "Telemetry",
+      "diagnostics": "System & Cards",
+      "meta": "Meta"
+    },
+    "controls": {
+      "showOverlay": "Show Overlay",
+      "hideOverlay": "Hide Overlay",
+      "editMode": "Edit Mode",
+      "editModeOn": "Exit Edit",
+      "followFocus": "Follow Focus",
+      "backToLive": "Back to Live",
+      "enterMock": "Enter Mock",
+      "copyDiagnostics": "Copy Diagnostics",
+      "diagnosticsCopied": "Diagnostics Copied",
+      "exportDiagnostics": "Export JSON",
+      "diagnosticsHint": "Whitelisted & redacted (no local paths / Player.log / tokens)"
+    },
+    "limited": {
+      "title": "Limited Debug Console",
+      "desc": "Draft scene / layout / frame highlight debugger; match-only controls moved to the Match tab.",
+      "sceneDraft": "Mock Draft Scene",
+      "layoutBottom": "Bottom Deck",
+      "layoutRight": "Right Deck",
+      "frameTop3": "Frame Top3",
+      "frameTop1": "Frame Top1",
+      "frameOff": "Frame Off",
+      "reset": "Reset Draft Mock",
+      "placeholder2": "Picked Pool Curve & Two-Color Advice",
+      "placeholder3": "Raw Draft State JSON",
+      "placeholderHint": "Read-only observation slots; the remaining ones land in later phases.",
+      "ratingsTitle": "17Lands Limited Ratings Cache",
+      "ratingsUnavailable": "Desktop app only",
+      "ratingsInFlight": "Syncing…",
+      "ratingsSetCode": "Set code",
+      "ratingsRefresh": "Refresh status",
+      "ratingsSync": "Sync 17Lands",
+      "ratingsForce": "Force refetch",
+      "ratingsEmpty": "Not synced",
+      "ratingsStale": "Stale",
+      "ratingsFresh": "Cached",
+      "ratingsCards": "{{count}} cards",
+      "ratingsFetched": "Updated {{time}}",
+      "ratingsSkipped": "Cache is still within the 7-day TTL; skipped the network request.",
+      "ratingsSynced": "Synced {{formats}} format(s) / {{rows}} rows.",
+      "ratingsHint": "Source: 17Lands. Site ratings follow the Usage Guidelines; public datasets are CC BY 4.0. In-match threat scoring is live (4A-2); the interaction section lands in 4A-3.",
+      "replayTitle": "TRK Draft Stepper",
+      "replayHint": "Step through the 4A-4 redacted TRK Quick Draft fixture in the overlay. Read-only in-memory preview; never writes the production DB.",
+      "replayLoad": "Load TRK sample",
+      "replayPrev": "Previous pick",
+      "replayNext": "Next pick",
+      "replayExit": "Exit preview",
+      "replayStep": "Frame {{index}}/{{total}} · P{{pack}}P{{pick}}"
+    },
+    "meta": {
+      "title": "Constructed Meta Snapshot",
+      "desc": "Source: offline aggregate static snapshots generated weekly from MTGTop8 (no raw decklists or card art shipped). Local cache uses a 7-day TTL; expired snapshots remain readable as stale.",
+      "refresh": "Refresh Status",
+      "sync": "Update Now",
+      "force": "Force Update",
+      "inFlight": "Syncing…",
+      "unavailable": "Desktop app only",
+      "empty": "No snapshot status available (desktop app only).",
+      "checkedAt": "Checked: {{time}}",
+      "ttl": "Cache TTL: {{days}} day(s)",
+      "lastError": "Last error: {{message}}",
+      "loadError": "Failed to load meta snapshot status: {{message}}",
+      "syncError": "Meta snapshot update failed: {{message}}",
+      "saveUrlError": "Failed to save custom snapshot URL: {{message}}",
+      "synced": "Updated {{formats}} format(s).",
+      "skipped": "Cache is still within the TTL; skipped the network request.",
+      "syncErrors": "{{count}} format(s) failed to update: {{errors}}",
+      "urlSaved": "Custom snapshot URL saved; it applies to the next update.",
+      "urlReset": "Restored the default data source.",
+      "customUrl": "Custom Snapshot URL",
+      "customUrlPlaceholder": "https://…/meta/standard.json (leave empty for default)",
+      "saveUrl": "Save",
+      "resetUrl": "Restore Default",
+      "hint": "Updates are explicit-only; failures never overwrite the existing cache. Default delivery: jsDelivr (meta-data branch) → local cache; the custom URL is the fallback.",
+      "formats": {
+        "standard": "Standard",
+        "pioneer": "Pioneer",
+        "historic": "Historic",
+        "historic_brawl": "Historic Brawl",
+        "timeless": "Timeless"
+      },
+      "quality": {
+        "direct": "Direct",
+        "proxy": "Proxy",
+        "none": "No source",
+        "unknown": "Unknown"
+      },
+      "columns": {
+        "format": "Format",
+        "quality": "Quality",
+        "state": "State",
+        "generated": "Generated",
+        "fetched": "Fetched",
+        "sampleSize": "Sample",
+        "sourceUrl": "Source URL"
+      },
+      "state": {
+        "fresh": "Fresh",
+        "stale": "Stale",
+        "empty": "No data"
+      }
+    },
+    "telemetry": {
+      "title": "Interaction & Event Stream",
+      "hint": "Recorded in developer mode only: in-memory ring buffer (max 200 entries, never persisted). Explicitly instrumented at control bar actions and IPC/Match boundaries.",
+      "filters": {
+        "all": "All",
+        "overlay": "Overlay",
+        "ipc": "IPC",
+        "match": "Match",
+        "error": "Error"
+      },
+      "clear": "Clear",
+      "copy": "Copy",
+      "copied": "Copied",
+      "export": "Export JSON",
+      "empty": "No events yet; use the control bar or apply a scenario."
+    },
+    "status": {
+      "overlayShown": "Overlay: Shown",
+      "overlayHidden": "Overlay: Hidden",
+      "scene": "Scene",
+      "sceneMatch": "Match",
+      "sceneDraft": "Draft",
+      "mode": "Mode"
+    },
+    "scenarios": {
+      "standardStart": "Standard Match · Opening",
+      "standardDraw": "Standard Match · Draw",
+      "standardOpponentPlay": "Standard Match · Opponent Play",
+      "standardTurn": "Standard Match · Next Turn",
+      "sacredCatBounce": "Boundary · Sacred Cat Bounce (×1)",
+      "sacredCatAfterPlay": "Boundary · Sacred Cat In Play",
+      "twoCopies": "Boundary · Two Real Copies (×2)",
+      "emptyState": "Empty State · No Match"
+    },
+    "stepper": {
+      "label": "Scenario Preset",
+      "prev": "Prev",
+      "next": "Next",
+      "reset": "Restart"
+    },
+    "export": {
+      "savedTo": "Saved:",
+      "openFolder": "Open Folder",
+      "copyPath": "Copy Path",
+      "copied": "Copied",
+      "failed": "Export failed",
+      "dismiss": "Dismiss"
+    }
+  },
+  "limited": {
+    "workbench": {
+      "loadTrk": "Load TRK sample pool"
+    }
+  }
+}

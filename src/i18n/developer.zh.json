@@ -1,0 +1,226 @@
+{
+  "nav": {
+    "devtools": "调试台"
+  },
+  "services": {
+    "checking": "正在检测…",
+    "failed": "检测失败，请检查服务设置",
+    "unknown": "尚未检测，点击测试连接检查当前服务。",
+    "setup": "服务设置"
+  },
+  "settings": {
+    "devMode": "开发者模式",
+    "devModeLabel": "启用开发者模式",
+    "devModeHint": "默认关闭；开启后显示 Mock 控制台、诊断与查卡工具。",
+    "aiServer": {
+      "title": "AI 推理服务",
+      "hint": "可选：连接本地/局域网 FastAPI 推理服务（DraftBot / DeckBuilder / Synergy）。留空则完全离线，使用 5A 本地引擎。Bearer Token 仅从环境变量 MTGA_AI_BEARER_TOKEN 读取。",
+      "url": "推理服务地址",
+      "save": "保存",
+      "test": "测试连接",
+      "token": "已检测到环境变量 Token",
+      "online": "在线",
+      "offline": "不可达",
+      "disabled": "未启用（离线本地模式）"
+    },
+    "devTools": "开发者工具",
+    "matchDebugger": {
+      "title": "对局记牌器调试台",
+      "desc": "开发者模式专用：Mock 驱动真实 Overlay，并对照后端原始数据与前端合并口径（只读，不落盘）。",
+      "modeLabel": "数据模式",
+      "turnLabel": "回合",
+      "mockScene": "切到对局 Mock",
+      "simulateDraw": "模拟抽牌",
+      "resetMock": "重置 Mock",
+      "showOverlay": "显示悬浮窗",
+      "playerDeck": "己方牌库（排序后）",
+      "opponentMerged": "对方牌库（前端合并 ×N）",
+      "opponentRaw": "对方原始（后端 opponentPlayed）",
+      "rawShort": "原始",
+      "empty": "暂无数据",
+      "stateTitle": "原始状态 JSON（可一键复制）",
+      "copy": "复制",
+      "copied": "已复制",
+      "backToLive": "切回实时",
+      "hideOverlay": "隐藏悬浮窗"
+    }
+  },
+  "devtools": {
+    "draftReplay": {
+      "title": "轮抓日志回放诊断",
+      "hint": "选择本地 Player.log 或脱敏 fixture；临时内存 DB 双回放，不写正式数据库。",
+      "choose": "选择日志文件",
+      "loading": "回放中…",
+      "sessions": "临时回放 session：{{count}}",
+      "idempotent": "重复回放幂等：{{ok}}",
+      "official": "正式 DB：{{sessions}} sessions / {{picks}} picks",
+      "none": "未检测到轮抓 session（日志没有 EventJoin 或不是轮抓日志）",
+      "sessionStats": "{{picks}} picks · pool {{pool}}"
+    },
+    "title": "开发者调试台",
+    "subtitle": "仅开发者模式可见：驱动真实悬浮窗、对照数据口径、查看诊断信息。",
+    "tabs": {
+      "match": "对局调试",
+      "limited": "限制赛调试",
+      "replay": "历史回放",
+      "telemetry": "事件流",
+      "diagnostics": "系统与卡库",
+      "meta": "构筑 Meta"
+    },
+    "controls": {
+      "showOverlay": "显示悬浮窗",
+      "hideOverlay": "隐藏悬浮窗",
+      "editMode": "编辑模式",
+      "editModeOn": "退出编辑",
+      "followFocus": "焦点跟随",
+      "backToLive": "切回实时",
+      "enterMock": "进入 Mock",
+      "copyDiagnostics": "复制诊断包",
+      "diagnosticsCopied": "已复制诊断包",
+      "exportDiagnostics": "导出 JSON",
+      "diagnosticsHint": "字段白名单脱敏（不含本机路径/Player.log/token）"
+    },
+    "limited": {
+      "title": "限制赛调试台",
+      "desc": "轮抓场景 / 布局 / 框选高亮调试；对局相关按钮已移至「对局调试」。",
+      "sceneDraft": "切到轮抓 Mock",
+      "layoutBottom": "底部牌库",
+      "layoutRight": "右侧牌库",
+      "frameTop3": "框选 Top3",
+      "frameTop1": "框选 Top1",
+      "frameOff": "框选关闭",
+      "reset": "重置轮抓 Mock",
+      "placeholder2": "已抓牌池曲线 & 双色建议",
+      "placeholder3": "轮抓原始状态 JSON",
+      "placeholderHint": "只读观察槽位；其余槽位在后续阶段接入。",
+      "ratingsTitle": "17Lands 限制赛评分缓存",
+      "ratingsUnavailable": "仅桌面端可同步",
+      "ratingsInFlight": "同步中…",
+      "ratingsSetCode": "系列代码",
+      "ratingsRefresh": "刷新状态",
+      "ratingsSync": "同步 17Lands",
+      "ratingsForce": "强制重拉",
+      "ratingsEmpty": "未同步",
+      "ratingsStale": "已过期",
+      "ratingsFresh": "已缓存",
+      "ratingsCards": "{{count}} 张",
+      "ratingsFetched": "更新于 {{time}}",
+      "ratingsSkipped": "缓存仍在 7 天有效期内，已跳过网络请求。",
+      "ratingsSynced": "已同步 {{formats}} 个格式 / {{rows}} 行。",
+      "ratingsHint": "数据源 17Lands：站点评分按 Usage Guidelines 使用（公开数据集 CC BY 4.0）；对局内威胁评分已接入（4A-2），互动区在 4A-3 落地。",
+      "replayTitle": "TRK 轮抓步进器",
+      "replayHint": "用 4A-4 脱敏 TRK Quick Draft fixture 在悬浮窗逐步预览选牌；只读内存，不写正式 DB。",
+      "replayLoad": "载入 TRK 示例",
+      "replayPrev": "上一抓",
+      "replayNext": "下一抓",
+      "replayExit": "退出预览",
+      "replayStep": "第 {{index}}/{{total}} 帧 · P{{pack}}P{{pick}}"
+    },
+    "meta": {
+      "title": "构筑 Meta 快照",
+      "desc": "数据源：MTGTop8 离线聚合静态快照（每周生成，不含原始牌表/卡图）；本地缓存 7 天 TTL，过期仍可按 stale 只读使用。",
+      "refresh": "刷新状态",
+      "sync": "立即更新",
+      "force": "强制更新",
+      "inFlight": "同步中…",
+      "unavailable": "仅桌面端可用",
+      "empty": "暂无快照状态（仅桌面端可读取）。",
+      "checkedAt": "上次检查：{{time}}",
+      "ttl": "缓存 TTL：{{days}} 天",
+      "lastError": "最近错误：{{message}}",
+      "loadError": "读取 Meta 快照状态失败：{{message}}",
+      "syncError": "Meta 快照更新失败：{{message}}",
+      "saveUrlError": "保存自定义快照 URL 失败：{{message}}",
+      "synced": "已更新 {{formats}} 个赛制。",
+      "skipped": "缓存仍在 TTL 内，已跳过网络请求。",
+      "syncErrors": "{{count}} 个赛制更新失败：{{errors}}",
+      "urlSaved": "已保存自定义快照 URL，将在下次更新时生效。",
+      "urlReset": "已恢复默认数据源。",
+      "customUrl": "自定义快照 URL",
+      "customUrlPlaceholder": "https://…/meta/standard.json（留空使用默认源）",
+      "saveUrl": "保存",
+      "resetUrl": "恢复默认",
+      "hint": "仅显式触发更新；失败不覆盖既有缓存。默认分发：jsDelivr（meta-data 分支）→ 本地缓存；自定义 URL 作为兜底。",
+      "formats": {
+        "standard": "标准",
+        "pioneer": "先驱",
+        "historic": "史迹",
+        "historic_brawl": "史迹争锋",
+        "timeless": "永恒"
+      },
+      "quality": {
+        "direct": "直接",
+        "proxy": "参考",
+        "none": "暂无数据源",
+        "unknown": "未知"
+      },
+      "columns": {
+        "format": "赛制",
+        "quality": "数据质量",
+        "state": "状态",
+        "generated": "生成时间",
+        "fetched": "拉取时间",
+        "sampleSize": "样本数",
+        "sourceUrl": "来源 URL"
+      },
+      "state": {
+        "fresh": "有效",
+        "stale": "已过期",
+        "empty": "无数据"
+      }
+    },
+    "telemetry": {
+      "title": "交互与事件流",
+      "hint": "仅开发者模式记录：内存环形缓冲区（最多 200 条，不落盘）。显式插桩于公共条操作与 IPC/Match 边界。",
+      "filters": {
+        "all": "全部",
+        "overlay": "悬浮窗",
+        "ipc": "IPC",
+        "match": "对局",
+        "error": "错误"
+      },
+      "clear": "清空",
+      "copy": "复制",
+      "copied": "已复制",
+      "export": "导出 JSON",
+      "empty": "暂无事件；操作公共条或应用场景后会出现在这里。"
+    },
+    "status": {
+      "overlayShown": "悬浮窗：已显示",
+      "overlayHidden": "悬浮窗：已隐藏",
+      "scene": "场景",
+      "sceneMatch": "对局",
+      "sceneDraft": "轮抓",
+      "mode": "模式"
+    },
+    "scenarios": {
+      "standardStart": "标准对局 · 起手",
+      "standardDraw": "标准对局 · 抽牌",
+      "standardOpponentPlay": "标准对局 · 对手出牌",
+      "standardTurn": "标准对局 · 下一回合",
+      "sacredCatBounce": "边界 · 圣堂猫回手（应 ×1）",
+      "sacredCatAfterPlay": "边界 · 圣堂猫在场",
+      "twoCopies": "边界 · 真实两张同名牌（应 ×2）",
+      "emptyState": "空态 · 无对局"
+    },
+    "stepper": {
+      "label": "场景预设",
+      "prev": "上一步",
+      "next": "下一步",
+      "reset": "回到起点"
+    },
+    "export": {
+      "savedTo": "已保存：",
+      "openFolder": "打开文件夹",
+      "copyPath": "复制路径",
+      "copied": "已复制",
+      "failed": "导出失败",
+      "dismiss": "关闭提示"
+    }
+  },
+  "limited": {
+    "workbench": {
+      "loadTrk": "载入 TRK 示例池"
+    }
+  }
+}

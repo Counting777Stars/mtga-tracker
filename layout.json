@@ -1,0 +1,36 @@
+{
+  "_说明": "check_layout.py 规则。root_allow 是根目录白名单（只列目录与无法移动的元数据文件）；exempt 跳过内容检查；baseline 是已知且认账的路径。",
+  "root_allow": [
+    "README.md",
+    "LICENSE",
+    ".gitignore",
+    ".github",
+    "layout.json",
+    "package.json",
+    "tsconfig.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "config",
+    "docs",
+    "src",
+    "src-tauri",
+    "refs",
+    "out",
+    "_scratch",
+    "_inbox",
+    "_junk",
+    "tools"
+  ],
+  "exempt": [
+    "docs/archive",
+    "src",
+    "src-tauri",
+    "pnpm-lock.yaml"
+  ],
+  "baseline": [],
+  "out_dirs": [
+    "out",
+    "_scratch"
+  ],
+  "debt": []
+}

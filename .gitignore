@@ -1,0 +1,58 @@
+# 产物与草稿
+out/
+_scratch/
+_inbox/
+_junk/
+
+# 临时文件
+*.log
+*.tmp
+*.bak
+~$*
+# 脱敏回放样本属于源码，不是运行产物
+!src-tauri/tests/fixtures/*.log
+
+# 密钥与本地数据库（红线 6：不入库）
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# AI 模型资产（只经 MTGA_ASSETS_DIR 挂载，绝不入库）
+ai-server/assets/
+ai-server/processed/
+ai-server/checkpoints/
+ai-server/.venv/
+ai-server/.env
+ai-server/.env.*
+*.pem
+*.pt
+*.pth
+*.npz
+*.npy
+
+# Python（仅工具脚本）
+__pycache__/
+*.pyc
+.venv/
+
+# Tauri / 前端
+node_modules/
+dist/
+src-tauri/target/
+src-tauri/gen/
+*.tsbuildinfo
+
+# 系统与编辑器
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/

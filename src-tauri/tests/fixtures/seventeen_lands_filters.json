@@ -1,0 +1,11 @@
+{
+  "expansions": ["BLB", "ECL"],
+  "start_dates": {
+    "BLB": "2024-07-30T15:00:00Z",
+    "ECL": "2026-01-20T15:00:00Z"
+  },
+  "formats_by_expansion": {
+    "BLB": ["PremierDraft", "TradDraft", "QuickDraft", "Sealed", "TradSealed"],
+    "ECL": ["PremierDraft", "TradDraft", "QuickDraft", "PickTwoDraft", "Sealed", "TradSealed"]
+  }
+}

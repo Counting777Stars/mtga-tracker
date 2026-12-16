@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Banishing Light",
+    "mtga_id": 91537,
+    "color": "W",
+    "rarity": "common",
+    "ever_drawn_win_rate": null,
+    "drawn_improvement_win_rate": null,
+    "avg_seen": null,
+    "avg_pick": null
+  },
+  {
+    "name": "Brightblade Stoat",
+    "mtga_id": 91540,
+    "color": "W",
+    "rarity": "uncommon",
+    "ever_drawn_win_rate": null,
+    "drawn_improvement_win_rate": null,
+    "avg_seen": null,
+    "avg_pick": null
+  },
+  {
+    "name": "Carrot Cake",
+    "mtga_id": 91543,
+    "color": "W",
+    "rarity": "common",
+    "ever_drawn_win_rate": null,
+    "drawn_improvement_win_rate": null,
+    "avg_seen": null,
+    "avg_pick": null
+  }
+]

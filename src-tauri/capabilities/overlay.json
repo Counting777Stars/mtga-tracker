@@ -1,0 +1,9 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "overlay",
+  "description": "Least-privilege capabilities for non-activating overlay window",
+  "windows": ["overlay"],
+  "permissions": [
+    "core:event:default"
+  ]
+}

@@ -1,0 +1,199 @@
+@import "mana-font/css/mana.min.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-overlay-panel: rgba(20, 22, 27, 0.86);
+  --bg-card-bar: #181a20;
+  --bg-dashboard: #0f1115;
+  --bg-surface: #171a21;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --border-edit-mode: rgba(56, 189, 248, 0.75);
+  --text-primary: #f3f4f6;
+  --text-secondary: #9ca3af;
+  --threat-S: #ef4444;
+  --threat-A: #f59e0b;
+  --accent-trick: #38bdf8;
+  --accent-picked: #22c55e;
+  --accent-pro: #eab308;
+  --accent-pro-purple: #a855f7;
+  --mana-W: #f8f4e3;
+  --mana-U: #3b82f6;
+  --mana-B: #7c3aed;
+  --mana-R: #ef4444;
+  --mana-G: #22c55e;
+  --mana-M: #eab308;
+  --mana-C: #94a3b8;
+  --mana-L: #a16207;
+  --ease-hdt: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Phase 3d-3：overlay 外观（OverlayApp 根节点按 app_settings 覆盖） */
+  --overlay-font-scale: 1;
+  --overlay-card-scale: 1;
+  --overlay-panel-width: 270px;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  font-family: Inter, "Segoe UI", "PingFang SC", "Noto Sans SC", "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+body.overlay-window,
+html.overlay-window {
+  background: transparent !important;
+  overflow: hidden;
+  user-select: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Phase 3d-3：overlay 字号缩放（仅 overlay 窗口；默认 1 与原样式等价） */
+.overlay-window .text-\[8px\] {
+  font-size: calc(8px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-\[9px\] {
+  font-size: calc(9px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-\[10px\] {
+  font-size: calc(10px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-\[11px\] {
+  font-size: calc(11px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-\[12px\] {
+  font-size: calc(12px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-\[13px\] {
+  font-size: calc(13px * var(--overlay-font-scale, 1));
+}
+.overlay-window .text-xs {
+  font-size: calc(0.75rem * var(--overlay-font-scale, 1));
+  line-height: calc(1rem * var(--overlay-font-scale, 1));
+}
+
+.frosted-panel {
+  background-color: var(--bg-overlay-panel);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--border-hairline);
+}
+
+.overlay-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.overlay-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+@keyframes card-sweep {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateX(120%);
+    opacity: 0;
+  }
+}
+
+.animate-card-sweep {
+  animation: card-sweep 550ms var(--ease-hdt) forwards;
+}
+
+@keyframes draw-flash {
+  0% {
+    opacity: 0.92;
+  }
+  15% {
+    opacity: 0.92;
+  }
+  60% {
+    opacity: 0.78;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.animate-draw-flash {
+  animation: draw-flash 2000ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes count-pop {
+  0% {
+    transform: scale(1);
+  }
+  18% {
+    transform: scale(1.28);
+  }
+  55% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-count-pop {
+  animation: count-pop 600ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes draft-gold-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 14px rgba(234, 179, 8, 0.45),
+      inset 0 0 8px rgba(234, 179, 8, 0.16);
+  }
+  50% {
+    box-shadow: 0 0 20px rgba(234, 179, 8, 0.68),
+      inset 0 0 12px rgba(234, 179, 8, 0.24);
+  }
+}
+
+.draft-frame-top1 {
+  border: 2px solid #eab308;
+  border-radius: 8px;
+  background: transparent;
+  animation: draft-gold-breathe 2.4s ease-in-out infinite;
+}
+
+.draft-frame-top3 {
+  border: 2px solid rgba(56, 189, 248, 0.95);
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: 0 0 14px rgba(56, 189, 248, 0.56),
+    inset 0 0 8px rgba(56, 189, 248, 0.22);
+}
+
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-toast-progress {
+  transform-origin: left center;
+  animation: toast-progress 3s linear forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draft-frame-top1,
+  .animate-toast-progress,
+  .animate-draw-flash,
+  .animate-count-pop {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
